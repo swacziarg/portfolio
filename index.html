@@ -198,11 +198,12 @@
   else if (art.complete) play();
   else { art.addEventListener('load', play, {once:true}); art.addEventListener('error', play, {once:true}); }
 })();
-</script><canvas class="turn-paper" data-base="/portfolio/" aria-hidden="true"></canvas><script>(() => {
+</script><canvas class="turn-paper" data-base="/portfolio/" data-revision="68522eda5567" aria-hidden="true"></canvas><script>(() => {
  const sheet = document.querySelector('.turn-paper');
  const root = document.documentElement;
  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
  const base = sheet?.dataset.base;
+ const revision = sheet?.dataset.revision;
  if (!sheet || !base) return;
  const pendingKey = 'portfolio-turn-destination';
  const lastKey = 'portfolio-turn-last';
@@ -367,10 +368,13 @@
   if(!a||a.hasAttribute('download')||a.target&&a.target!=='_self')return;
   const url=new URL(a.href);
   if(!internal(url)||url.pathname===location.pathname)return;
+  // A freshly opened document must not navigate to an older cached slider.
+  // Only version real internal documents; canonical links stay clean in HTML.
+  if(revision)url.searchParams.set('paper',revision);
   if(busy){e.preventDefault();return}
+  if(root.classList.contains('desk-intro'))return;
   const direction=directionFor(location.pathname,url.pathname);
   if(!put(pendingKey,{href:url.href,direction,time:Date.now()}))return;
-  if(root.classList.contains('desk-intro'))return;
   e.preventDefault();
   stop();
   busy=true;
