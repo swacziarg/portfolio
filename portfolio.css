@@ -90,22 +90,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 }
 .paper-rip{display:none}
 @media (prefers-reduced-motion:no-preference){
- @supports (clip-path:polygon(0 0,100% 0,0 100%)){
-  .desk-intro .paper-rip{display:block;position:fixed;inset:0;z-index:9;pointer-events:none;overflow:hidden}
-  .tear-playing .paper-rip{animation:paper-clear .82s step-end both}
-  .paper-rip-top,.paper-rip-bottom{position:absolute;inset:-1px;filter:drop-shadow(0 2px 0 #fff3da) drop-shadow(0 7px 9px #35231225)}
-  .tear-playing .paper-rip-top{animation:paper-top .82s cubic-bezier(.48,.04,.36,1) both}
-  .tear-playing .paper-rip-bottom{animation:paper-bottom .82s cubic-bezier(.48,.04,.36,1) both}
-  .paper-rip-top::before,.paper-rip-bottom::before{content:"";position:absolute;inset:0;background:#e7cfaa}
-  .paper-rip-bottom::before{background:#dcbc93}
-  @keyframes paper-top{0%,8%{transform:none}34%{transform:translate(-1%,-12%) rotate(-2.5deg)}100%{transform:translate(-8%,-110%) rotate(-9deg)}}
-  @keyframes paper-bottom{0%,8%{transform:none}34%{transform:translate(3%,17%) rotate(3deg)}100%{transform:translate(11%,110%) rotate(8deg)}}
-  @keyframes paper-clear{from{visibility:visible}to{visibility:hidden}}
- }
+ .desk-intro .paper-rip{display:block;position:fixed;inset:0;width:100%;height:100%;z-index:9;pointer-events:none;overflow:hidden}
 }
-
-.paper-rip-top::before{clip-path:polygon(0 0,100% 0,100% 27%,97% 28%,94% 31%,92% 29%,89% 32%,86% 32%,82% 34%,79% 33%,76% 35%,73% 35%,70% 39%,68% 37%,65% 40%,61% 39%,58% 43%,54% 42%,51% 44%,48% 43%,46% 47%,42% 46%,39% 49%,37% 48%,34% 51%,32% 49%,29% 54%,26% 52%,22% 53%,20% 56%,18% 54%,16% 56%,12% 56%,10% 59%,8% 58%,5% 61%,3% 60%,0% 62%)}
-.paper-rip-bottom::before{clip-path:polygon(0% 62%,3% 60%,5% 61%,8% 58%,10% 59%,12% 56%,16% 56%,18% 54%,20% 56%,22% 53%,26% 52%,29% 54%,32% 49%,34% 51%,37% 48%,39% 49%,42% 46%,46% 47%,48% 43%,51% 44%,54% 42%,58% 43%,61% 39%,65% 40%,68% 37%,70% 39%,73% 35%,76% 35%,79% 33%,82% 34%,86% 32%,89% 32%,92% 29%,94% 31%,97% 28%,100% 27%,100% 100%,0 100%)}
 
 /* Same-origin pages settle like a sheet placed on the desk. */
 .desk-links a,.desk-return,.desk-object span{transition:color .14s ease,background-color .14s ease}
