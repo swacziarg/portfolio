@@ -37,6 +37,7 @@ a{color:inherit;text-underline-offset:.24em;text-decoration-thickness:1px}a:hove
 .desk-home{position:relative;isolation:isolate}
 .desk-heading{position:absolute;z-index:2;top:clamp(1.55rem,5vw,4.6rem);left:13.9%;pointer-events:none}
 .desk-heading h1{font-size:clamp(2.9rem,6vw,5.85rem);font-weight:650;line-height:1;letter-spacing:-.065em}
+.desk-heading p a{pointer-events:auto;font-weight:580}
 .desk-heading p{color:var(--gray);font-size:clamp(.99rem,1.65vw,1.22rem);margin-top:.35rem}
 .desk-scene{position:relative;width:100%;aspect-ratio:3/2}
 .desk-scene picture,.desk-nav{position:absolute;inset:0}.desk-scene img{display:block;height:100%;width:100%;object-fit:contain}
@@ -75,18 +76,17 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .about-heading h1{font-size:clamp(3.9rem,6.7vw,6.6rem);letter-spacing:-.067em;line-height:.94}
 .about-heading p{margin-top:1rem;color:var(--gray);font-size:clamp(1rem,1.7vw,1.18rem)}
 .about-work{border-top:1px solid var(--line);padding-top:.9rem;align-self:start}
+.about-work+.about-work{margin-top:1.5rem}
 .about-work h2{font-size:.95rem;letter-spacing:0;font-weight:570;color:var(--gray);margin-bottom:.55rem}
 .about-entries{list-style:none;padding:0}
 .about-entries li{display:grid;grid-template-columns:minmax(5.95rem,.37fr) minmax(0,1fr);align-items:center;gap:0 .8rem;padding:.12rem 0}
 .about-entries li>a{justify-self:start;font-weight:665;display:inline-flex;align-items:center;min-height:44px}
-.about-entries p,.about-experience{color:var(--gray);font-size:.98rem;line-height:1.4}
-.about-experience{border-top:1px solid var(--line);margin-top:1rem;padding-top:1rem}
-.about-experience a{font-weight:620}
+.about-entries p{color:var(--gray);font-size:.98rem;line-height:1.4}
 @media(max-width:48rem){
  .about-page{display:block;margin-top:clamp(1.2rem,6vw,3.3rem)}
  .about-heading h1{font-size:clamp(2.35rem,11vw,5.3rem)}
  .about-heading p{margin-top:.7rem}
- .about-work{margin-top:2.25rem}
+ .about-page>div{margin-top:2.25rem}
 }
 .paper-rip{display:none}
 @media (prefers-reduced-motion:no-preference){
@@ -129,3 +129,5 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .shotz-notes{display:block}
  .shotz-notes p{margin-top:.25rem;margin-bottom:1.35rem}
 }
+
+.job{scroll-margin-top:1rem}
