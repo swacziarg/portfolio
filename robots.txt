@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://swacziarg.github.io/portfolio/sitemap.xml
