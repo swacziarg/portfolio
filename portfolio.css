@@ -62,3 +62,59 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .desk-footer{padding-bottom:max(1.15rem,env(safe-area-inset-bottom,0px))}
  .desk-heading{margin-top:max(2.5rem,env(safe-area-inset-top,0px))}
 }
+
+/* The opened folder from the desk. */
+.home-main{padding-bottom:1rem}
+.interior-main{padding-bottom:clamp(3rem,8vw,6rem)}
+.desk-return{display:inline-flex;min-height:44px;align-items:center;gap:.45rem}
+.about-file{max-width:55rem;margin:clamp(.35rem,3vw,2.5rem) auto 0;color:#2a2017}
+.about-tab{width:max-content;min-width:7.5rem;padding:.52rem 1.17rem .4rem;background:#c9a876;border-radius:.4rem .4rem 0 0;font-size:.92rem;font-weight:640}
+.about-sheet{background:#fcf8ee;border:solid #c9a876;border-width:clamp(.45rem,1.25vw,.8rem);padding:clamp(1.15rem,5.5vw,4.5rem)}
+.about-heading h1{font-size:clamp(2.25rem,7vw,5.8rem);letter-spacing:-.065em;line-height:.98;text-wrap:balance}
+.about-heading p{margin-top:.75rem;color:#56412d}
+.about-entries{list-style:none;padding:0;margin-top:clamp(1.6rem,5vw,3.8rem);border-top:1px solid #cfc1ab}
+.about-entries li{display:grid;grid-template-columns:minmax(8rem,.45fr) minmax(0,1fr);align-items:baseline;gap:0 1rem;border-bottom:1px solid #cfc1ab;padding:.64rem 0}
+.about-entries li>a{justify-self:start;font-weight:660;display:inline-flex;align-items:center;min-height:44px}
+.about-entries p{color:#56412d}
+.about-links{display:flex;flex-wrap:wrap;gap:0 1.3rem;margin-top:clamp(1rem,3.5vw,2rem);font-size:.95rem}
+.about-links a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:35rem){
+ .about-entries li{display:block;padding:.22rem 0 .83rem}
+ .about-entries p{margin-top:-.25rem}
+}
+.about-experience{font-size:.97rem;margin-top:1.35rem;color:#56412d}
+.about-experience a{display:inline-block;font-weight:590}
+.about-links{margin-top:.4rem}
+.paper-rip{display:none}
+@media (prefers-reduced-motion:no-preference){
+ @supports (clip-path:polygon(0 0,100% 0,0 100%)){
+  .desk-intro .paper-rip{display:block;position:fixed;inset:0;z-index:9;pointer-events:none;overflow:hidden;animation:paper-clear .68s step-end both}
+  .desk-intro:focus-within .paper-rip{display:none}
+  .paper-rip-top,.paper-rip-bottom{position:absolute;inset:-1px;filter:drop-shadow(0 2px 0 #fff3da) drop-shadow(0 7px 9px #35231225)}
+  .paper-rip-top{animation:paper-top .68s cubic-bezier(.52,.04,.38,1) both}
+  .paper-rip-bottom{animation:paper-bottom .68s cubic-bezier(.52,.04,.38,1) both}
+  .paper-rip-top::before,.paper-rip-bottom::before{content:"";position:absolute;inset:0;background:#ebd8b8}
+  .paper-rip-bottom::before{background:#e7d2af}
+  @keyframes paper-top{0%,10%{transform:none}27%{transform:translate(-.5%,-3%) rotate(-.8deg)}100%{transform:translate(-8%,-110%) rotate(-9deg)}}
+  @keyframes paper-bottom{0%,10%{transform:none}27%{transform:translate(.5%,4%) rotate(.8deg)}100%{transform:translate(11%,110%) rotate(8deg)}}
+  @keyframes paper-clear{from{visibility:visible}to{visibility:hidden}}
+ }
+}
+
+.paper-rip-top::before{clip-path:polygon(0 0,100% 0,100% 27%,97% 28%,94% 31%,92% 29%,89% 32%,86% 32%,82% 34%,79% 33%,76% 35%,73% 35%,70% 39%,68% 37%,65% 40%,61% 39%,58% 43%,54% 42%,51% 44%,48% 43%,46% 47%,42% 46%,39% 49%,37% 48%,34% 51%,32% 49%,29% 54%,26% 52%,22% 53%,20% 56%,18% 54%,16% 56%,12% 56%,10% 59%,8% 58%,5% 61%,3% 60%,0% 62%)}
+.paper-rip-bottom::before{clip-path:polygon(0% 62%,3% 60%,5% 61%,8% 58%,10% 59%,12% 56%,16% 56%,18% 54%,20% 56%,22% 53%,26% 52%,29% 54%,32% 49%,34% 51%,37% 48%,39% 49%,42% 46%,46% 47%,48% 43%,51% 44%,54% 42%,58% 43%,61% 39%,65% 40%,68% 37%,70% 39%,73% 35%,76% 35%,79% 33%,82% 34%,86% 32%,89% 32%,92% 29%,94% 31%,97% 28%,100% 27%,100% 100%,0 100%)}
+
+/* Same-origin pages settle like a sheet placed on the desk. */
+.about-links a,.desk-return,.desk-object span{transition:color .14s ease,background-color .14s ease}
+.desk-return:hover,.about-links a:hover{color:#77502b}
+@media (prefers-reduced-motion:no-preference){
+ @view-transition{navigation:auto}
+ ::view-transition-old(root){animation:paper-away .13s ease-out both}
+ ::view-transition-new(root){animation:paper-settle .23s ease-out both}
+ @keyframes paper-away{to{opacity:0}}
+ @keyframes paper-settle{from{opacity:.55;transform:translateY(5px)}to{opacity:1;transform:none}}
+}
+@media (prefers-reduced-motion:reduce){
+ .about-links a,.desk-return,.desk-object span{transition:none}
+ ::view-transition-old(root),::view-transition-new(root){animation:none}
+}
