@@ -51,11 +51,13 @@ permalink: /experience/
   grain=tile;
   return tile;
  };
- function turn(direction,phase,done=stop) {
+ // The homepage tear animates for one second: 18 frames at 18 fps.
+ const introPace = 1000;
+ function turn(direction,phase,done=stop,onePass=false) {
   if (reduced.matches) { done(); return; }
   try { g = sheet.getContext('2d'); } catch { /* no canvas */ }
   if (!g) { root.classList.remove('turn-paper-wait'); done(); return; }
-  const ms=phase==='exit'?160:320;
+  const ms=onePass?introPace:phase==='exit'?introPace*.25:introPace*.75;
   let start;
   root.classList.add('turning-page');
   sheet.dataset.direction=direction;
@@ -155,7 +157,7 @@ permalink: /experience/
     if(internal(from)&&from.pathname!==here.pathname)direction=directionFor(from.pathname,here.pathname);
    }catch{/* no referrer */}
   }
-  if(direction)turn(direction,'enter');
+  if(direction)turn(direction,'enter',stop,historyTrip);
  }
  addEventListener('pagehide',stop);
  addEventListener('pageshow',e=>{if(e.persisted)enter(true)});
