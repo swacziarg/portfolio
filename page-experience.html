@@ -187,7 +187,9 @@ permalink: /experience/
     if(internal(from)&&from.pathname!==here.pathname)direction=directionFor(from.pathname,here.pathname);
    }catch{/* no referrer */}
   }
-  if(direction)reveal(direction);
+  // Keep the stored navigation direction compatible across deployments.
+  // The visible tear travels left on opening, and right on return.
+  if(direction)reveal(direction==='right'?'left':'right');
  }
  addEventListener('pagehide',stop);
  addEventListener('pageshow',e=>{if(e.persisted)enter(true)});
