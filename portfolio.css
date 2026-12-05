@@ -93,26 +93,16 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .desk-intro .paper-rip{display:block;position:fixed;inset:0;width:100%;height:100%;z-index:9;pointer-events:none;overflow:hidden}
 }
 
-/* Same-origin pages settle like a sheet placed on the desk. */
+/* Directional torn-paper motion between actual document navigations. */
 .desk-links a,.desk-return,.desk-object span{transition:color .14s ease,background-color .14s ease}
 .desk-return:hover,.desk-links a:hover{color:#77502b}
-@media (prefers-reduced-motion:no-preference) and (min-width:46rem) and (hover:hover) and (pointer:fine){
- @view-transition{navigation:auto}
- ::view-transition-old(root){animation:paper-away .13s ease-out both}
- ::view-transition-new(root){animation:paper-settle .23s ease-out both}
- @keyframes paper-away{to{opacity:0}}
- @keyframes paper-settle{from{opacity:.55;transform:translateY(5px)}to{opacity:1;transform:none}}
-}
+.turn-paper{display:none}
 @media (prefers-reduced-motion:no-preference){
- .mobile-settle{animation:mobile-paper-settle .36s cubic-bezier(.23,.72,.25,1) both}
- @keyframes mobile-paper-settle{
-  from{opacity:.28;transform:translate3d(0,17px,0)}
-  to{opacity:1;transform:none}
- }
+ .turn-paper-wait::before{content:"";position:fixed;inset:0;z-index:8;pointer-events:none;background:#ecdcc1}
+ .turning-page .turn-paper{display:block;position:fixed;inset:0;width:100%;height:100%;z-index:8;pointer-events:none}
 }
 @media (prefers-reduced-motion:reduce){
  .desk-links a,.desk-return,.desk-object span{transition:none}
- ::view-transition-old(root),::view-transition-new(root){animation:none}
 }
 
 /* Shotz: the app screen is the only graphic. */
