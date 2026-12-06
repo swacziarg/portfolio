@@ -107,7 +107,7 @@ export function mount(root){
     if(index===4)return fmt(plan.intermediate)+' joined pairs';
     return plan.copyCount?'Input copy: '+duration(sum('copy')):'No new input copy';
   }
-  reveal.onclick=()=>{
+  reveal.onclick=event=>{
     cancelAnimationFrame(playback);
     const item=lessons[index];
     const plans=calculatePairs(item);
@@ -180,7 +180,7 @@ export function mount(root){
       function go(i){
         cancelAnimationFrame(playback);playing=false;
         at(starts[i]+travel[i]);
-        player.textContent=i===2?'Replay':'Play steps';
+        player.textContent=i===2?'Replay':'Play';
       }
       function auto(){
         cancelAnimationFrame(playback);
@@ -211,6 +211,7 @@ export function mount(root){
         else auto();
       };
       if(reduced.matches)go(0);else {at(0);auto();}
+      if(event.isTrusted&&matchMedia('(max-width: 550px)').matches)selectors[0].focus({preventScroll:true});
       return;
     }
     scrub.max=String(max);
@@ -244,6 +245,11 @@ export function mount(root){
     pause.onclick=()=>{if(pause.textContent==='Pause')stopPlayer();else startPlayer();};
     scrub.oninput=()=>{seek(Number(scrub.value));stopPlayer();};
     take(root,'skip-motion').onclick=()=>{seek(max);stopPlayer();};
+    const parallel=take(root,'parallel-frame');
+    const wave=index===1?plans[1].steps.find(step=>step.kind==='filter'&&step.units.length===costs.gpuWorkers&&step.end<plans[0].end):null;
+    parallel.hidden=!wave;
+    parallel.onclick=wave?()=>{seek((wave.start+wave.end)/2);stopPlayer();}:null;
+    if(event.isTrusted&&matchMedia('(max-width: 550px)').matches)scrub.focus({preventScroll:true});
     if(reduced.matches){seek(max);stopPlayer();return;}
     seek(0);startPlayer();
   };

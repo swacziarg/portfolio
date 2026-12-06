@@ -211,157 +211,105 @@ export function comparisonInput(plan,metric,limit){
   return {node:figure,frame(step){piece.toggleAttribute('data-current',step?.kind==='copy'||step?.kind==='reuse');}};
 }
 
-// The branches correspond to the model's simultaneous slots, not a serial route.
-function makeOrderFlow(plan){
-  const graphic=make('div','qp-order-flow');
-  graphic.setAttribute('aria-hidden','true');
-  const svg=(name,attrs={})=>{
-    const el=document.createElementNS('http://www.w3.org/2000/svg',name);
-    for(const [key,value] of Object.entries(attrs))el.setAttribute(key,String(value));
-    return el;
-  };
+// A fixed three-station board. The two lanes receive the same shared clock.
+function makeOrderBench(plan,{prices=false}={}){
   const gpu=plan.device==='gpu';
-  const canvas=svg('svg',{viewBox:'0 0 260 104',preserveAspectRatio:'none'});
-  const origin=gpu?67:20, destination=244;
-  const transfer=svg('path',{d:'M19 52H67',class:'qp-transfer-wire'});
-  const transferPacket=make('span','qp-copy-ticket');
-  transferPacket.hidden=true;
-  const directTip=svg('path',{d:'M62 48l5 4-5 4',class:gpu?'qp-transfer-wire':'qp-direct-wire'});
-  if(gpu)canvas.append(transfer,directTip);
-  else canvas.append(svg('path',{d:'M19 52H67',class:'qp-direct-wire'}),directTip);
-  canvas.append(svg('path',{d:'M67 52H86',class:'qp-intake-wire'}));
-  const rows=Array.from({length:gpu?machine.gpuWorkers:machine.cpuWorkers},(_,i)=>{
-    const x=165, y=gpu?9+i*10.75:18+i*34;
-    const start=86, bend=(start+x)/2, end=x-12;
-    const wire=svg('path',{d:'M'+start+' 52 C'+bend+' 52 '+bend+' '+y+' '+end+' '+y,class:'qp-worker-in'});
-    const ticket=make('span','qp-worker-ticket');
-    ticket.hidden=true;
-    const out=svg('path',{d:'M'+(x+10)+' '+y+' C'+(x+36)+' '+y+' '+(destination-18)+' 52 '+destination+' 52',class:'qp-worker-out'});
-    const worker=make('span','qp-processor','');
-    worker.style.left=x/260*100+'%';worker.style.top=y/104*100+'%';
-    return {x,y,start,bend,end,wire,out,ticket,worker};
-  });
-  canvas.append(...rows.map(obj=>obj.out),...rows.map(obj=>obj.wire));
-  const returnWire=svg('path',{d:'M176 52H244',class:'qp-return-wire'});
-  const returnPacket=make('span','qp-return-token','Result');
-  returnPacket.hidden=true;
-  if(gpu)canvas.append(returnWire);
-  const start=make('i','qp-flow-node qp-flow-input');
-  const intake=make('i','qp-flow-node qp-flow-intake');
-  intake.style.left=origin===20?'26%':origin/260*100+'%';
-  const sink=make('i','qp-flow-node qp-flow-sink');
-  graphic.append(canvas,start,intake,sink,...rows.map(obj=>obj.worker),...rows.map(obj=>obj.ticket));
-  if(gpu)graphic.append(transferPacket,returnPacket);
-  const captions=make('div','qp-flow-labels');
-  captions.append(make('span','','Orders'),make('span','',gpu?'GPU memory':'Direct read'),make('strong','',rows.length+' workers'),make('span','','Done'));
   const wrapper=make('div','qp-order-path');
-  wrapper.append(graphic,captions);
-  const clamp=t=>Math.min(1,Math.max(0,t));
-  const ease=t=>t*t*(3-2*t);
-  const label=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
-  function place(node,x,y,scale=1){
-    node.style.setProperty('--x',x/260*100+'%');
-    node.style.setProperty('--y',y/104*100+'%');
-    node.style.setProperty('--scale',String(scale));
+  const graphic=make('div','qp-order-flow qp-sorting-board');
+  const input=make('div','qp-bench-source');
+  const volume=make('strong','qp-bench-number',String(plan.source.length));
+  const sourceNote=make('span','qp-bench-note','In CPU memory');
+  input.append(make('span','qp-bench-label','INPUT'),volume,sourceNote);
+
+  const work=make('div','qp-bench-work');
+  const slots=make('div','qp-bench-slots');
+  slots.setAttribute('aria-hidden','true');
+  const workers=Array.from({length:gpu?machine.gpuWorkers:machine.cpuWorkers},()=>make('span','qp-processor',''));
+  slots.append(...workers);
+  const workNote=make('span','qp-bench-note','');
+  work.append(make('span','qp-bench-label',workers.length+' WORKERS'),slots,workNote);
+
+  const output=make('div','qp-bench-output');
+  const count=make('strong','qp-bench-number','–');
+  const outputNote=make('span','qp-bench-note','Matches');
+  const amounts=make('span','qp-bench-prices','');
+  const priced=new Map(plan.source.map(row=>[row.id,row.total]));
+  output.append(make('span','qp-bench-label','RESULT'),count,outputNote,amounts);
+
+  const inlet=make('span','qp-bench-arrow qp-bench-inlet','→');
+  const outlet=make('span','qp-bench-arrow qp-bench-outlet','→');
+  const copy=make('span','qp-copy-ticket');
+  const returning=make('span','qp-return-token','Matches');
+  for(const decorative of [inlet,outlet,copy,returning])decorative.setAttribute('aria-hidden','true');
+  graphic.append(input,work,output,inlet,outlet,copy,returning);
+  wrapper.append(graphic);
+
+  function set(node,label){if(node.textContent!==label)node.textContent=label;}
+  function slide(node,ratio,start,end){
+    const eased=ratio*ratio*(3-2*ratio);
+    const x=start+(end-start)*eased;
+    node.style.setProperty('--position',x+'%');
   }
-  function frame(kind,step,ratio){
-    const work=kind==='filter'||kind==='sort';
-    const units=work?step.units:[];
-    if(graphic.dataset.flow!==kind)graphic.dataset.flow=kind;
-    if(gpu){
-      transfer.toggleAttribute('data-active',kind==='copy');
-      directTip.toggleAttribute('data-active',kind==='copy');
-      transferPacket.hidden=kind!=='copy';
-      if(kind==='copy'){
-        label(transferPacket,step.rows+' rows');
-        const moving=ease(clamp(ratio/.88));
-        place(transferPacket,19+48*moving,52,.78+.22*Math.sin(Math.PI*moving));
-      }
-      returnPacket.hidden=kind!=='return';
-      if(kind==='return'){
-        const x=176+68*ease(ratio);
-        place(returnPacket,x,52,.94);
-        returnPacket.dataset.position=String(x);
-      }
+  function frame(kind,step,ratio,checked){
+    const busy=kind==='filter'||kind==='sort';
+    const units=busy?step.units:[];
+    graphic.dataset.flow=kind;
+    graphic.style.setProperty('--wave',Math.max(0,(ratio-.12)/.88)*100+'%');
+    copy.hidden=kind!=='copy';
+    returning.hidden=kind!=='return';
+    if(kind==='copy'){
+      set(copy,step.rows+' rows');
+      slide(copy,ratio,14,50);
     }
-    const landed=ratio>=.36;
-    for(const [i,row] of rows.entries()){
-      const unit=units[i], active=Boolean(unit);
-      row.worker.toggleAttribute('data-active',active);
-      row.worker.toggleAttribute('data-docked',active&&landed);
-      row.wire.toggleAttribute('data-active',active);
-      row.out.toggleAttribute('data-active',active&&ratio>.84);
-      row.ticket.hidden=!active||landed;
-      if(!active){label(row.worker,'');continue;}
-      const price='$'+unit.total;
-      label(row.worker,landed?price:'');
-      if(!landed){
-        label(row.ticket,price);
-        // Open the fan from its first visible fork. Tickets move in one cohort,
-        // while the tiny visual offset prevents every price occupying one pixel.
-        const t=.27+.73*ease(clamp((ratio-i*.006)/(.36-i*.006))), u=1-t;
-        const x=u*u*u*row.start+3*u*u*t*row.bend+3*u*t*t*row.bend+t*t*t*row.x;
-        const y=(u*u*u+3*u*u*t)*52+(3*u*t*t+t*t*t)*row.y;
-        place(row.ticket,x,y,.8+.2*t);
-      }
-      row.worker.style.setProperty('--done',String(Math.round(clamp((ratio-.36)/.64)*100))+'%');
+    if(kind==='return')slide(returning,ratio,52,85);
+    set(sourceNote,kind==='copy'?'Copying to GPU':kind==='reuse'?'Copy already on GPU':'In CPU memory');
+    set(workNote,busy?units.length+' at once':kind==='copy'?'Waiting for copy':kind==='launch'?'Starting up':
+      kind==='return'?'Done checking':kind==='prepare'?'Preparing input':kind==='done'?'Finished':'');
+    const landed=kind==='done';
+    output.toggleAttribute('data-result',landed);
+    set(count,landed?String(plan.total):'–');
+    set(amounts,landed&&prices?plan.ids.map(id=>'$'+priced.get(id)).join(' · '):'');
+    for(const [i,node] of workers.entries()){
+      const unit=units[i];
+      node.toggleAttribute('data-active',Boolean(unit));
+      set(node,unit?'$'+unit.total:'');
     }
+    set(outputNote,landed?(plan.total===1?'Match':'Matches'):kind==='return'?'Coming back':'Matches');
+    work.setAttribute('aria-label',busy?units.length+' orders checking together':checked+' orders checked');
   }
   return {wrapper,frame};
 }
 
-// One diagram per plan, driven by the same ordered steps as its score.
 export function makeDemonstration(plan,label,hot,{rows=false,input=null}={}){
-  const panel=make('section','qz-demo');
+  const panel=make('section','qz-demo qp-bench-lane');
   const header=make('div','qz-demo-head');
   const badge=make('span','qp-stage-stamp','Ready');
-  header.append(make('h3','',label));
-  header.append(badge);
-  const flow=makeOrderFlow(plan);
+  header.append(make('h3','',label),badge);
+  const flow=makeOrderBench(plan,{prices:rows});
   const reading=make('div','qp-flow-reading');
   const caption=make('strong','');
   const output=make('span','');
   reading.append(caption,output);
-  const info=make('p','qz-state');
-  const critical=make('p','qz-critical',hot);
+  const critical=make('span','qz-critical',hot);
   panel.dataset.device=plan.device;
-  const resultRows=rows?make('div','qz-result-rows'):null;
-  if(resultRows){
-    resultRows.setAttribute('aria-hidden','true');
-    resultRows.append(...plan.source.map(row=>make('i','', '$'+row.total)));
-  }
-  panel.append(header,flow.wrapper,reading);
-  if(resultRows)panel.append(resultRows);
-  panel.append(info,critical);
+  panel.append(header,flow.wrapper,reading,critical);
   if(input)panel.append(input.node);
   const assign=(element,text)=>{if(element.textContent!==text)element.textContent=text;};
+  const workSteps=plan.steps.filter(s=>s.kind==='filter'||s.kind==='sort');
   function frame(ms){
     const time=Math.min(plan.end,ms);
     const step=plan.steps.find(x=>x.end>time);
     const kind=step?.kind??'done';
     const ratio=step?Math.min(1,Math.max(0,(time-step.start)/(step.end-step.start))):1;
+    const checked=workSteps.filter(s=>s.end<=time).reduce((n,s)=>n+s.units.length,0);
     panel.dataset.phase=kind;
     input?.frame(step,ratio);
+    flow.frame(kind,step,ratio,checked);
     assign(badge,kind==='done'?'Done':kind==='copy'?'Waiting':kind==='filter'?'Checking':kind==='launch'?'Starting':kind==='prepare'?'Preparing':kind==='return'?'Returning':'Working');
-    flow.frame(kind,step,ratio);
-    const active=kind==='filter'||kind==='sort'?step.units.length:0;
-    assign(caption,kind==='copy'?'Copy '+step.index+' / '+step.batches:
-      kind==='launch'?'Starting workers':kind==='reuse'?'Use saved rows':kind==='prepare'?'Prepare input':
-      kind==='filter'?active+' checking together':kind==='return'?'Return results': kind==='done'?'Finished':'Working');
-    const checked=plan.steps.filter(s=>(s.kind==='filter'||s.kind==='sort')&&s.end<=time).reduce((n,s)=>n+s.units.length,0);
-    if(resultRows){
-      const activeIds=new Set(kind==='filter'?step.units.map(unit=>unit.id):[]);
-      const completed=new Map(plan.steps.filter(s=>s.kind==='filter'&&s.end<=time).flatMap(s=>s.units).map(unit=>[unit.id,unit.matching]));
-      for(const [i,cell] of [...resultRows.children].entries()){
-        const id=plan.source[i].id;
-        cell.dataset.row=completed.has(id)?(completed.get(id)?'match':'rejected'):activeIds.has(id)?'active':'waiting';
-      }
-    }
-    assign(output,(kind==='copy'?'Workers idle':checked+' / '+plan.checked+' checked'));
-    assign(info,kind==='done'?plan.total+' matches · done':
-      kind==='copy'?'GPU workers cannot start until the copy arrives.':
-      kind==='filter'?'':
-      names[kind]??kind);
+    assign(caption,kind==='copy'?'Transfer '+step.index+' of '+step.batches:
+      kind==='launch'?'Start workers':kind==='reuse'?'Reuse saved rows':kind==='prepare'?'Prepare input':
+      kind==='filter'?'Check orders':kind==='return'?'Return results':kind==='done'?'Finished':names[kind]??'Working');
+    assign(output,checked+' / '+plan.checked+' checked');
   }
   frame(0);
   return {panel,frame};

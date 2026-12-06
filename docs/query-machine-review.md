@@ -105,3 +105,12 @@ GPU result returns as a labeled piece, with no moving trace while a machine is
 idle. The factory's numbered job ticket now arrives, stops at its machine while
 the work happens, and moves to Results. Both still use the same simulation,
 scoring, and reduced-motion controls.
+
+## Compare board redesign
+
+Compare now uses the same three stations for both machines: Input, Workers, and
+Result. The crossing branches and duplicate price lists were removed. Only the
+GPU batch and returned result travel between stations; the worker slots stay in
+place, with one price in each active slot. The 24-order lesson offers a held
+frame where three CPU and nine GPU workers are checking at the same instant.
+The shared clock, simulation, and Factory animation are unchanged.

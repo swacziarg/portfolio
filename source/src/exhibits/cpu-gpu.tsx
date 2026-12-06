@@ -80,8 +80,8 @@ function Comparison() {
           <button type="button" data-beat-play>Pause</button>
         </div>
       </section>
-      <div className="qz-scrub" data-scrub-panel><label htmlFor="qz-time">Scrub the run <output data-clock /></label><input id="qz-time" type="range" min="0" max="1" step="any" defaultValue="0" data-scrub /><button type="button" data-pause-motion>Pause</button> <button type="button" data-skip-motion>Show result</button></div>
-      <p className="qp-flow-guide">One lit worker per order. The lines show which workers are checking at the same time.</p>
+      <div className="qz-scrub" data-scrub-panel><label htmlFor="qz-time">Scrub the run <output data-clock /></label><input id="qz-time" type="range" min="0" max="1" step="any" defaultValue="0" data-scrub /><button type="button" data-pause-motion>Pause</button> <button type="button" data-skip-motion>Show result</button> <button type="button" data-parallel-frame hidden>See 3 vs. 9 working</button></div>
+      <p className="qp-flow-guide">Each card is one order. All filled slots are checking at the same time.</p>
       <div className="qz-panes" data-panes />
       <p className="qz-explain" role="status" data-takeaway />
     </div>
