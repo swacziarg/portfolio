@@ -59,7 +59,7 @@ function Comparison() {
     <div data-evidence hidden>
       <div className="qz-panes" data-panes />
       <p className="qz-explain" role="status" data-takeaway />
-      <div className="qz-scrub"><label htmlFor="qz-time">Drag through both runs <output data-clock /></label><input id="qz-time" type="range" min="0" max="1" defaultValue="0" data-scrub /><div data-snapshots className="qz-snapshots" /></div>
+      <div className="qz-scrub"><label htmlFor="qz-time">Run position <output data-clock /></label><input id="qz-time" type="range" min="0" max="1" defaultValue="0" data-scrub /><button type="button" data-skip-motion>Skip to result</button></div>
     </div>
     <div className="qz-navigation">
       <button type="button" data-back>← Back</button><button type="button" className="qm-primary" data-next>Next →</button>
@@ -105,13 +105,26 @@ function Workload() {
   return <section className="qm-workload" aria-labelledby="qm-workload-title" data-workload hidden>
     <p className="qz-kicker">Final challenge</p>
     <h2 id="qm-workload-title" tabIndex={-1}>Run the whole shift.</h2>
-    <p>Five jobs. Same machine. Beat your last total time without changing any answers.</p>
-    <p className="qz-constraint">Jobs run in order, one at a time. The GPU has 96 cells to share between saved data and new batches.</p>
-    <ol data-jobs className="qm-jobs" />
-    <div className="qz-actions"><button type="button" className="qm-primary" data-run-queue>Score this plan</button><button type="button" data-reset-plan>Reset to CPU</button></div>
-    <p className="qm-score" role="status" data-queue-score />
-    <div className="qz-job-detail" data-job-detail hidden />
-    <ol data-attempts className="qm-attempts" aria-label="Recent workload attempts" />
+    <p>Beat the all-CPU time. Keep every answer correct.</p>
+    <div className="qz-first-job" data-first-job>
+      <p className="qz-kicker">First job</p>
+      <h3>Find order #3</h3>
+      <p>One row. Where would you look it up?</p>
+      <div className="qz-actions">
+        <button type="button" className="qm-primary" data-first-route="cpu">Run on CPU</button>
+        <button type="button" data-first-route="gpu">Run on GPU</button>
+      </div>
+      <p role="status" data-first-score />
+      <button type="button" className="qm-primary" data-open-queue hidden>Open the full queue →</button>
+    </div>
+    <div data-full-queue hidden>
+      <p className="qz-constraint">Pick a route for each job. Jobs run top to bottom and share GPU memory.</p>
+      <ol data-jobs className="qm-jobs" />
+      <div className="qz-actions"><button type="button" className="qm-primary" data-run-queue>Score this plan</button><button type="button" data-reset-plan>Reset to CPU</button></div>
+      <p className="qm-score" role="status" data-queue-score />
+      <div className="qz-job-detail" data-job-detail hidden />
+      <ol data-attempts className="qm-attempts" aria-label="Recent workload attempts" />
+    </div>
   </section>;
 }
 

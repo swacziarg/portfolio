@@ -115,3 +115,58 @@ export function drawSnapshot(plan,time){
   const checked=plan.steps.filter(s=>s.kind==='filter'&&s.end<=time).reduce((count,s)=>count+s.units.length,0);
   return (step?names[step.kind]:'Finished')+' · '+checked+' checked';
 }
+
+// One diagram per plan, driven by the same ordered steps as its score.
+export function makeDemonstration(plan,label,hot){
+  const panel=make('section','qz-demo');
+  const header=make('div','qz-demo-head');
+  const elapsed=make('strong','','0 ms');
+  header.append(make('h3','',label),elapsed);
+  const source=make('div','qz-source');
+  source.append(make('span','','Input'),make('strong','',String(plan.source.length)));
+  const path=make('div','qz-path');
+  const link=make('div','qz-link');
+  const packets=Array.from({length:3},()=>make('i',''));
+  link.append(...packets);
+  const caption=make('small','');
+  path.append(link,caption);
+  const tray=make('div','qz-worktray');
+  const slots=Array.from({length:plan.device==='gpu'?9:3},()=>make('i',''));
+  const workers=make('div','qz-workers');workers.append(...slots);
+  const output=make('small','');
+  tray.append(workers,output);
+  const info=make('p','qz-state');
+  const critical=make('p','qz-critical',hot);
+  panel.dataset.device=plan.device;
+  panel.append(header,source,path,tray,info,critical);
+  const assign=(element,text)=>{if(element.textContent!==text)element.textContent=text;};
+  function frame(ms){
+    const time=Math.min(plan.end,ms);
+    const step=plan.steps.find(x=>x.end>time);
+    const kind=step?.kind??'done';
+    const ratio=step?Math.min(1,Math.max(0,(time-step.start)/(step.end-step.start))):1;
+    panel.dataset.phase=kind;
+    assign(elapsed,duration(time));
+    assign(source.querySelector('strong'),String(kind==='prepare'&&step.after?Math.round(step.before+(step.after-step.before)*ratio):plan.checked));
+    assign(caption,kind==='copy'?'Copy '+step.index+' of '+step.batches:plan.device==='cpu'?'No GPU copy':kind==='reuse'?'Already in GPU memory':kind==='launch'?'Starting GPU workers':kind==='return'?'Return answer':kind==='prepare'?'Reducing input':kind==='done'?'Input complete':'GPU has the input');
+    for(const [i,packet] of packets.entries()){
+      const visible=kind==='copy'||kind==='return';
+      packet.hidden=!visible;
+      if(visible){
+        const x=(ratio+i*.19)%1;
+        packet.style.left=((kind==='return'?1-x:x)*92+2)+'%';
+      }
+    }
+    const active=kind==='filter'||kind==='sort'?step.units.length:0;
+    workers.style.setProperty('--qz-work',String(Math.round(ratio*100))+'%');
+    for(const [i,slot] of slots.entries())slot.toggleAttribute('data-working',i<active);
+    const checked=plan.steps.filter(s=>(s.kind==='filter'||s.kind==='sort')&&s.end<=time).reduce((n,s)=>n+s.units.length,0);
+    assign(output,kind==='copy'?'Workers idle':checked+' checked');
+    assign(info,kind==='done'?plan.total+' matches · done':
+      kind==='copy'?'Workers are waiting for data.':
+      kind==='filter'?(step.label??'Checking rows')+' · '+active+' active':
+      names[kind]??kind);
+  }
+  frame(0);
+  return {panel,frame};
+}

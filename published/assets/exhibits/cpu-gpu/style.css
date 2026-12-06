@@ -159,3 +159,31 @@ button[data-guide]{outline:2px solid #8a5c2c;outline-offset:2px}
  .qz-package{display:block}
  .qz-cells{grid-template-columns:repeat(16,minmax(0,1fr))}
 }
+
+/* Animated execution lanes on a shared clock. */
+.qz-demo { min-width:0;background:var(--paper);border:1px solid var(--line);border-top:3px solid var(--blue);padding:.45rem;border-radius:4px }
+.qz-demo[data-device=gpu] { border-top-color:var(--green) }
+.qz-demo-head,.qz-source { display:flex;justify-content:space-between;gap:.14rem .3rem;flex-wrap:wrap;align-items:baseline;font-size:.76rem }
+.qz-demo-head h3 { font-size:.85rem;line-height:1.12 }
+.qz-demo-head strong { font-variant-numeric:tabular-nums;font-size:.73rem;white-space:nowrap }
+.qz-source { margin:.3rem 0 .13rem;background:#ece3ce;padding:.17rem .27rem;border-radius:3px }
+.qz-path { min-height:2.01rem }
+.qz-link { height:.62rem;position:relative;background:linear-gradient(transparent 45%,#a69e87 46%,#a69e87 58%,transparent 59%) }
+.qz-demo[data-phase=copy] .qz-link,.qz-demo[data-phase=return] .qz-link { background:linear-gradient(transparent 32%,#a8692b 34%,#a8692b 66%,transparent 68%) }
+.qz-link i { position:absolute;top:0;width:.57rem;height:.57rem;border-radius:2px;background:#b47534;border:1px solid #7c4b24 }
+.qz-path small,.qz-worktray small { display:block;font-size:.67rem;color:var(--muted);line-height:1.15 }
+.qz-workers { display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px;margin:.1rem 0 .18rem }
+.qz-workers i { height:11px;border:1px solid var(--blue);border-radius:2px }
+[data-device=gpu] .qz-workers i { border-color:var(--green) }
+.qz-workers i[data-working] { background:var(--blue) }
+[data-device=gpu] .qz-workers i[data-working] { background:var(--green) }
+.qz-demo .qz-state,.qz-demo .qz-critical { font-size:.72rem;line-height:1.18;margin:.27rem 0 0;min-height:2.17em }
+.qz-demo .qz-critical { font-weight:720;padding:.24rem .3rem;background:#efe2c9 }
+.qz-cost-details { grid-column:1/-1;font-size:.76rem }
+.qz-cost-details summary { cursor:pointer;padding:.24rem 0 }
+.qz-scrub button { min-height:34px!important }
+.qz-first-job { border:1px solid var(--line);border-left:3px solid var(--blue);background:var(--paper);padding:.48rem;margin-top:.48rem }
+.qz-first-job h3 { font-size:1.04rem }
+.qz-first-job [data-open-queue] { margin-top:.4rem }
+.qz-workers i[data-working] { background:linear-gradient(90deg,var(--blue) var(--qz-work,0%),#dbe6ec 0) }
+[data-device=gpu] .qz-workers i[data-working] { background:linear-gradient(90deg,var(--green) var(--qz-work,0%),#dae7dc 0) }

@@ -1,7 +1,7 @@
 import { datasets } from './store.mjs';
 import { basic, west, lessons, jobs } from './campaign.mjs';
 import { fmt, costs, planQuery, runWorkload, routesFor, workloadFloor } from './model.mjs';
-import { take, make, duration, drawStore, drawCard, drawJob, queueRows, drawSnapshot } from './board.mjs';
+import { take, make, duration, drawStore, drawCard, drawJob, queueRows, makeDemonstration } from './board.mjs';
 
 import { mountMemoryLab } from './lab.mjs';
 
@@ -16,9 +16,10 @@ export function mount(root){
   const reveal=take(root,'reveal');
   const example=take(root,'example');
   const demo=planQuery({size:'small',query:basic},{device:'cpu'});
-  let page='intro',index=0,exampleShown=false,packSolved=false, queue=[...jobs], settings={}, history=[], best=Infinity, floor, initial=true;
+  let page='intro',index=0,exampleShown=false,packSolved=false, playback=0, queue=[...jobs], settings={}, history=[], best=Infinity, floor, initial=true;
 
   function show(name,{focus=true}={}){
+    cancelAnimationFrame(playback);
     page=name;
     for(const [key,node] of Object.entries(pages))node.hidden=key!==page;
     take(root,'store').hidden=page!=='intro';
@@ -74,27 +75,57 @@ export function mount(root){
     lessonCards.replaceChildren();
   }
   const scrub=take(root,'scrub');
-  reveal.onclick=()=>{
-    const item=lessons[index];
-    const plans=item.options.map(option=>{
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  function calculatePairs(item){
+    return item.options.map(option=>{
       const cache=option.reuse?planQuery({...item,query:west},{...option,pin:true}).nextCache:null;
       return planQuery(item,option,cache);
     });
+  }
+  function criticalText(plan,idx){
+    const sum=(...kinds)=>plan.steps.filter(step=>kinds.includes(step.kind)).reduce((n,step)=>n+step.end-step.start,0);
+    if(index===0)return idx===0?'Checks immediately':'Copy + launch: '+duration(sum('copy','launch'));
+    if(index===1)return (idx===0?'CPU':'GPU')+' checking: '+duration(sum('filter'));
+    if(index===2)return plan.copyCount+' copy-and-launch cycles';
+    if(index===3)return fmt(plan.inputCells)+' cells sent';
+    if(index===4)return fmt(plan.intermediate)+' joined pairs';
+    return plan.copyCount?'Input copy: '+duration(sum('copy')):'No new input copy';
+  }
+  reveal.onclick=()=>{
+    cancelAnimationFrame(playback);
+    const item=lessons[index];
+    const plans=calculatePairs(item);
     const max=Math.max(...plans.map(plan=>plan.end));
     const min=Math.min(...plans.map(plan=>plan.end));
     const agree=plans.every(plan=>plan.correct)&&JSON.stringify(plans[0].ids)===JSON.stringify(plans[1].ids);
-    lessonCards.replaceChildren(...plans.map((plan,i)=>drawCard(plan,item.options[i].label,item.metric,max,plan.end===min)));
+    const demos=plans.map((plan,i)=>makeDemonstration(plan,item.options[i].label,criticalText(plan,i)));
+    const detail=make('details','qz-cost-details');
+    detail.append(make('summary','','Time breakdown'));
+    const breakdown=make('div','qz-panes');
+    breakdown.append(...plans.map((plan,i)=>drawCard(plan,item.options[i].label,item.metric,max,plan.end===min)));
+    detail.append(breakdown);
+    lessonCards.replaceChildren(...demos.map(demo=>demo.panel),detail);
     take(root,'evidence').hidden=false;
+    take(root,'takeaway').textContent=(agree?'Same answer: '+fmt(plans[0].total)+' matches. ':'The plans disagree. ')+item.takeaway;
     scrub.max=String(Math.ceil(max));
-    scrub.value='0';
-    function renderCursor(){
-      const time=Number(scrub.value);
+    function seek(time){
+      scrub.value=String(Math.floor(time));
       take(root,'clock').textContent=duration(time);
-      take(root,'snapshots').replaceChildren(...plans.map((plan,i)=>make('p','',item.options[i].label+': '+drawSnapshot(plan,time))));
+      for(const demo of demos)demo.frame(time);
     }
-    scrub.oninput=renderCursor;
-    renderCursor();
-    take(root,'takeaway').textContent=(agree?'Same answer: '+fmt(plans[0].total)+' matches. ':'The plans disagree; do not use these timings. ')+item.takeaway;
+    scrub.oninput=()=>{cancelAnimationFrame(playback);seek(Number(scrub.value));};
+    take(root,'skip-motion').onclick=()=>{cancelAnimationFrame(playback);seek(max);};
+    if(reduced.matches){seek(max);return;}
+    seek(0);
+    const length=Math.min(4300,Math.max(2200,max*1.3));
+    let base;
+    const tick=now=>{
+      base??=now;
+      const ratio=Math.min(1,(now-base)/length);
+      seek(ratio*max);
+      if(ratio<1)playback=requestAnimationFrame(tick);
+    };
+    playback=requestAnimationFrame(tick);
   };
   take(root,'back').onclick=()=>{if(index===0)show('intro');else{index--;show('lesson');}};
   take(root,'next').onclick=()=>{if(index===lessons.length-1)show('game');else{index++;show('lesson');}};
@@ -112,6 +143,23 @@ export function mount(root){
       (list.children[i-1].querySelector('button:enabled')??list.children[i-1].querySelector('select')).focus();
     },(id,route)=>{settings[id]=route;planChanged();});
   }
+  for(const first of root.querySelectorAll('[data-first-route]')){
+    first.onclick=()=>{
+      const route=first.dataset.firstRoute;
+      const job=jobs[0], plan=planQuery(job,{device:route});
+      settings[job.id]=route==='cpu'?0:1;
+      for(const button of root.querySelectorAll('[data-first-route]'))button.setAttribute('aria-pressed',String(button===first));
+      take(root,'first-score').textContent=plan.correct?'Found it in '+duration(plan.end)+' on '+route.toUpperCase()+'. '+(route==='gpu'?'This route also copied the row and started the GPU.':'No GPU copy needed.'):'This route did not return the expected row.';
+      take(root,'open-queue').hidden=false;
+    };
+  }
+  take(root,'open-queue').onclick=()=>{
+    drawQueue();
+    take(root,'first-job').hidden=true;
+    take(root,'full-queue').hidden=false;
+    list.querySelector('select').focus({preventScroll:true});
+    list.scrollIntoView({block:'nearest'});
+  };
   drawQueue();
   take(root,'reset-plan').onclick=()=>{queue=[...jobs];settings={};drawQueue();planChanged();};
   take(root,'run-queue').onclick=()=>{
