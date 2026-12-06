@@ -43,16 +43,10 @@ function Store() {
 
 function FirstQuery() {
   return <section className="qm-query" data-intro aria-labelledby="qm-question">
-    <h2 id="qm-question" tabIndex={-1}>How many orders cost more than $100?</h2>
-    <div className="qz-example">
-      <div><strong>Orders</strong><div className="qz-tiles" data-example-source /></div>
-      <div className="qz-filter" aria-label="Filter: total over 100 dollars">Over $100 <span aria-hidden="true">→</span></div>
-      <div><strong>Matches</strong><div className="qz-tiles" data-example-result /><p data-example-answer role="status" /></div>
-    </div>
-    <div className="qz-actions">
-      <button type="button" className="qm-primary" data-example disabled>Show the answer</button>
-      <button type="button" className="qm-primary" data-play-memory disabled>Play the memory puzzle →</button>
-    </div>
+    <h2 id="qm-question" tabIndex={-1}>Which orders are over $100?</h2>
+    <div className="qz-intro-orders" data-example-source />
+    <p data-example-answer role="status" />
+    <button type="button" className="qm-primary" data-example disabled>Check the orders</button>
   </section>;
 }
 
@@ -75,40 +69,35 @@ function Comparison() {
 
 function MemoryPuzzle() {
   return <section className="qz-memory-lab" data-lab hidden aria-labelledby="qz-lab-title">
-    <p className="qz-kicker">Memory puzzle</p>
-    <h2 id="qz-lab-title" tabIndex={-1}>Make it fit in one copy.</h2>
-    <p>Count West orders over $100. The GPU has room for 48 cells. Keep the answer right.</p>
+    <h2 id="qz-lab-title" tabIndex={-1}>West orders over $100</h2>
+    <p className="qz-current-action" data-pack-note role="status"></p>
     <div className="qz-pack">
       <div className="qz-package">
-        <h3>Pack the input</h3>
-        <button type="button" className="qz-west" data-west aria-pressed="false">Filter to West on CPU <span data-west-count>60 rows</span></button>
-        <p>Tap a field to move it, or drag it to the other tray.</p>
+        <button type="button" className="qz-west" data-west aria-pressed="false">Keep West orders <span data-west-count>60 orders</span></button>
         <div className="qz-dock" data-dock="gpu">
-          <h4>Copy to GPU <small>one cell per field, per row</small></h4>
+          <h3>Send to GPU</h3>
           <div data-fields="gpu" />
         </div>
-        <div className="qz-dock" data-dock="cpu">
-          <h4>Leave on CPU</h4>
+        <div className="qz-dock" data-dock="cpu" hidden>
+          <h3>Leave behind</h3>
           <div data-fields="cpu" />
         </div>
       </div>
       <div className="qz-bin">
         <h3>GPU memory <span data-cell-count>0 / 48</span></h3>
         <div className="qz-cells" aria-hidden="true" data-gpu-cells>{Array.from({length:48},(_,i)=><i key={i} />)}</div>
-        <div className="qz-batch-nav">
-          <button type="button" data-prev-batch aria-label="Previous copy">←</button>
-          <p data-batch-legend />
-          <button type="button" data-next-batch aria-label="Next copy">→</button>
-        </div>
-        <p className="qz-pack-metrics" data-pack-metrics />
-        <p className="qz-pack-note" data-pack-note role="status" />
+        <p className="qz-copy-count" data-batch-legend />
       </div>
     </div>
     <div className="qz-actions">
-      <button type="button" className="qm-primary" data-check-pack>Try this pack</button>
-      <button type="button" data-reset-pack>Reset pack</button>
+      <button type="button" className="qm-primary" data-check-pack hidden>Check the answer</button>
+      <button type="button" data-reset-pack hidden>Start over</button>
     </div>
     <p className="qz-pack-result" role="status" data-pack-result />
+    <div className="qz-actions" data-after-pack hidden>
+      <button type="button" className="qm-primary" data-open-compare>Compare CPU and GPU →</button>
+      <button type="button" data-open-game>Optimize a workload →</button>
+    </div>
   </section>;
 }
 
@@ -128,8 +117,8 @@ function Workload() {
 
 export function CpuGpu() {
   return <article className="query-lab" data-query-lab>
-    <header className="qm-head"><p>CPU vs. GPU databases</p><h1>The Query Machine</h1></header>
-    <nav className="qz-nav" aria-label="Exhibit pages">
+    <header className="qm-head"><h1>The Query Machine</h1></header>
+    <nav className="qz-nav" aria-label="Exhibit pages" data-secondary-nav hidden>
       <button type="button" data-mode="intro" aria-pressed="true" disabled>Store</button>
       <button type="button" data-mode="lab" aria-pressed="false" disabled>Play</button>
       <button type="button" data-mode="lesson" aria-pressed="false" disabled>Compare</button>

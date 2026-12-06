@@ -141,3 +141,21 @@ button.qz-west { display:flex;justify-content:space-between;align-items:center;g
 .qz-field[data-field=id]{--cell:#61869a}
 .qz-field[data-field=region]{--cell:#ab8eaa}
 .qz-field[data-field=total]{--cell:#71936a}
+
+/* The guided opening only shows the action that matters now. */
+.qm-query .qm-primary{margin-top:.38rem}
+.qz-intro-orders{display:flex;gap:.27rem;flex-wrap:wrap;margin:.45rem 0}
+.qz-intro-orders .qz-tile{min-width:2.7rem;padding:.26rem}
+.qm-query [data-example-answer]{color:var(--green);font-weight:700;font-size:.82rem}
+.qz-memory-lab .qz-current-action{font-size:clamp(.97rem,2.8vw,1.13rem);font-weight:730;min-height:1.35em;margin-top:.36rem}
+button[data-guide]{outline:2px solid #8a5c2c;outline-offset:2px}
+.qz-copy-count{font-size:.87rem!important;font-weight:730;color:var(--green);margin:.38rem 0 0!important}
+.qz-pack-result{font-weight:700}
+.qz-package .qz-west{margin:0 0 .34rem}
+.qz-memory-lab .qz-dock{min-height:0}
+.qz-memory-lab .qz-dock h3{font-size:.8rem}
+.qz-memory-lab .qz-dock:has([data-fields]:empty){min-height:3rem}
+@media(max-width:525px){
+ .qz-package{display:block}
+ .qz-cells{grid-template-columns:repeat(16,minmax(0,1fr))}
+}

@@ -16,14 +16,15 @@ export function mount(root){
   const reveal=take(root,'reveal');
   const example=take(root,'example');
   const demo=planQuery({size:'small',query:basic},{device:'cpu'});
-  let page='intro',index=0, queue=[...jobs], settings={}, history=[], best=Infinity, floor, initial=true;
+  let page='intro',index=0,exampleShown=false,packSolved=false, queue=[...jobs], settings={}, history=[], best=Infinity, floor, initial=true;
 
   function show(name,{focus=true}={}){
     page=name;
     for(const [key,node] of Object.entries(pages))node.hidden=key!==page;
     take(root,'store').hidden=page!=='intro';
     nav.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.mode===page)));
-    hint.hidden=page==='intro';
+    hint.hidden=page==='intro'||page==='lab';
+    take(root,'secondary-nav').hidden=!packSolved||page==='intro'||page==='lab';
     if(initial){
       initial=false;
       const assumptions=make('details','qz-assumptions');
@@ -31,7 +32,7 @@ export function mount(root){
         make('p','',`One work group: CPU checks up to ${costs.cpuWorkers} rows for ${costs.cpuWave} ms; GPU up to ${costs.gpuWorkers} for ${costs.gpuWave} ms. A GPU batch costs ${costs.launch} ms to launch. Copy cost is ${costs.copyStart} ms setup + ${costs.copyCell} ms per cell. A full Orders row occupies four cells. Join and sort also charge for their intermediate work; ranking returns rows, not just a count.`));
       hint.after(assumptions);
     }
-    root.querySelector('.qz-assumptions').hidden=page==='intro';
+    root.querySelector('.qz-assumptions').hidden=page==='intro'||page==='lab';
     if(page==='lesson')prepareLesson();
     if(focus){const heading=pages[page].querySelector('h2');heading.focus({preventScroll:true});heading.scrollIntoView({block:'nearest'});}
   }
@@ -46,15 +47,19 @@ export function mount(root){
   }));
   example.disabled=false;
   example.onclick=()=>{
+    if(exampleShown){show('lab');return;}
     drawStore(root,'orders','query');
     const ids=new Set(demo.ids);
     for(const tile of take(root,'example-source').children)tile.toggleAttribute('data-match',ids.has(Number(tile.dataset.orderId)));
-    take(root,'example-result').replaceChildren(...demo.source.filter(row=>ids.has(row.id)).map(row=>make('span','qz-tile','$'+row.total)));
-    take(root,'example-answer').textContent=demo.total+' matches. Exactly $100 does not count.';
+    take(root,'example-answer').textContent=demo.total+' orders match.';
+    exampleShown=true;
+    example.textContent='Next: pack a GPU copy →';
   };
-  take(root,'play-memory').disabled=false;
-  take(root,'play-memory').onclick=()=>show('lab');
-  mountMemoryLab(pages.lab);
+  mountMemoryLab(pages.lab,{
+    solved:()=>{packSolved=true;},
+    compare:()=>{index=0;show('lesson');},
+    game:()=>show('game'),
+  });
 
   function prepareLesson(){
     const item=lessons[index];
