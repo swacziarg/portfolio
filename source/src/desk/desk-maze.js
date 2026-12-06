@@ -2,6 +2,7 @@
  const link=document.querySelector('.desk-maze');
  const runner=document.querySelector('.desk-maze-preview');
  if(!link||!runner)return;
+ const scene=link.closest('.desk-scene');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const resting=runner.getAttribute('transform');
  const graph=new Map();
@@ -22,7 +23,8 @@
 
  let pointer=false,keyboard=false,frame=0,last=0,node='0',prior='',leg,travel=0;
  let speed=176,targetSpeed=176;
- const allowed=()=>!reduced.matches&&!document.hidden&&(pointer||keyboard);
+ const allowed=()=>!reduced.matches&&!document.hidden&&(pointer||keyboard)&&
+  (!scene?.dataset.deskState||scene.dataset.deskState==='idle');
  function choose(){
   const all=graph.get(node);
   const forward=all.filter(edge=>edge.to!==prior);
@@ -65,6 +67,13 @@
  link.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch'){pointer=false;sync()}});
  link.addEventListener('focus',()=>{keyboard=link.matches(':focus-visible');sync()});
  link.addEventListener('blur',()=>{keyboard=false;sync()});
+ if(scene)new MutationObserver(()=>{
+  if(scene.dataset.deskState==='idle'){
+   pointer=matchMedia('(hover:hover)').matches&&link.matches(':hover');
+   keyboard=link.matches(':focus-visible');
+  }
+  sync();
+ }).observe(scene,{attributes:true,attributeFilter:['data-desk-state']});
  document.addEventListener('visibilitychange',sync);
  reduced.addEventListener('change',sync);
  addEventListener('pagehide',reset);

@@ -121,8 +121,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .desk-return:hover,.desk-links a:hover{color:#77502b}
 .turn-paper{display:none}
 @media (prefers-reduced-motion:no-preference){
- .turn-paper-wait::before{content:"";position:fixed;inset:0;z-index:8;pointer-events:none;background:#ecdcc1}
- .turning-page .turn-paper{display:block;position:fixed;inset:0;width:100%;height:100%;z-index:8;pointer-events:none}
+ /* Paint past the browser bars, which can move independently of the fixed viewport. */
+ .turn-paper-wait::before,.turning-page .turn-paper{position:fixed;top:-2rem;left:0;width:100%;height:calc(100vh + 8rem);height:calc(100lvh + 8rem);z-index:8;pointer-events:none}
+ .turn-paper-wait::before{content:"";background:#ecdcc1}
+ .turning-page .turn-paper{display:block}
 }
 @media (prefers-reduced-motion:reduce){
  .desk-links a,.desk-return,.desk-object span{transition:none}

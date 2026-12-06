@@ -8,8 +8,23 @@
  const status=scene?.querySelector('.desk-flip-status');
  const g=canvas?.getContext('2d');
  if(!button||!g||!image||!nav||!status||typeof Path2D==='undefined')return;
- const W=800,H=533, WAIT=5000, IMPACT=12, STEP=1/144;
+ const W=800,H=533, WAIT=5000, IMPACT=12, STEP=1/120;
  const scale=canvas.width/W;
+ // Keep the desk at its original size; give the animation the spare space around it.
+ let gutterX=0,gutterTop=0,gutterBottom=0;
+ function fitField(){
+  const box=scene.getBoundingClientRect(),unit=box.width/W;
+  const viewW=document.documentElement.clientWidth;
+  gutterX=Math.max(0,Math.floor(Math.min(145,box.left/unit,(viewW-box.right)/unit)-3));
+  gutterTop=Math.max(0,Math.floor(Math.min(106,box.top/unit)-5));
+  gutterBottom=Math.max(0,Math.floor(Math.min(165,(document.documentElement.clientHeight-box.bottom)/unit)-5));
+  canvas.width=Math.round((W+2*gutterX)*scale);
+  canvas.height=Math.round((H+gutterTop+gutterBottom)*scale);
+  Object.assign(canvas.style,{
+   left:`${-gutterX/W*100}%`,top:`${-gutterTop/H*100}%`,
+   width:`${(W+2*gutterX)/W*100}%`,height:`${(H+gutterTop+gutterBottom)/H*100}%`,
+  });
+ }
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  let clicks=0, pieces, shards, impactPoint, cascade, contactsPaint, plume, burstLength, assemblyLength, active=false, frame, timer, shake, run=0, burstSerial=0, art;
  const clip=(n)=>Math.max(0,Math.min(1,n));
@@ -127,12 +142,19 @@
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   shards=[];
   for(const [group,p] of pieces.entries()){
-   const cols=group===0?8:group===1?2:3;
-   const rows=group===0?2:3;
-   const nodes=Array.from({length:cols*rows},(_,i)=>[
-    (i%cols+.18+rand()*.64)*p.w/cols,
-    (Math.floor(i/cols)+.2+rand()*.6)*p.h/rows,
-   ]);
+   const cols=group===0?12:group===1?3:3;
+   const rows=group===0?2:group===1?3:4;
+   const nodes=Array.from({length:cols*rows},(_,i)=>{
+    const row=Math.floor(i/cols);
+    const x=(i%cols+.07+rand()*.86)*p.w/cols;
+    // Split the wood along its grain. The lower strip divides the apron and legs.
+    const y=group===0?(row===0?4+rand()*18:28+rand()*21)
+     :(row+.12+rand()*.76)*p.h/rows;
+    return [x,y];
+   });
+   if(group===0){
+    for(const x of [48,706])for(const y of [72,110])nodes.push([x+(rand()-.5)*16,y]);
+   }
    for(const [id,point] of nodes.entries()){
     let poly=[[0,0],[p.w,0],[p.w,p.h],[0,p.h]];
     // Cut a Voronoi cell. Neighboring fragments share the exact same cut.
@@ -220,14 +242,14 @@
    const sequence=shards.filter(p=>p.group===group).sort((a,b)=>rank(a)-rank(b));
    sequence.forEach(p=>{
     const distance=Math.hypot(p.home[0]-p.end[0],p.home[1]-p.end[1]);
-    const travel=[192,145,148,161][group]+Math.min(70,distance*.13)+(group===0?Math.min(33,p.area*.012):0);
+    const travel=[73,69,64,68][group]+Math.min(33,distance*.055)+(group===0?Math.min(10,p.area*.004):0);
     p.depart=now;
     p.arrive=now+travel;
     p.order=++order;
     // Leave the joint visibly closed before the next piece even lifts.
-    now=p.arrive+[38,28,27,31][group];
+    now=p.arrive+[14,12,12,13][group];
    });
-   now+=group===0?132:104;
+   now+=group===0?84:68;
   }
   assemblyLength=now;
   scene.dataset.deskShards=String(shards.length);
@@ -238,7 +260,7 @@
   const dx=x*sx,dy=y*sy;
   return [cx+dx*Math.cos(angle)-dy*Math.sin(angle),cy+dx*Math.sin(angle)+dy*Math.cos(angle),angle,sx,sy];
  }
- function clear(){g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);g.scale(scale,canvas.height/H);}
+ function clear(){g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);g.setTransform(scale,0,0,scale,gutterX*scale,gutterTop*scale);}
  function piece(p,pose,alpha=1){
   if(alpha<=0)return;
   g.save();g.globalAlpha=alpha;
@@ -322,7 +344,7 @@
  async function simulateScatter([ix,iy],token){
   const now=performance.now();
   const density=[2.1,2.65,.58,.91], air=[.60,.43,1.38,1.08];
-  const ground=[289,207,440,323], restitution=[.29,.38,.10,.19];
+  const ground=[430,395,595,520], restitution=[.33,.37,.11,.20];
   const edgeFriction=[.46,.26,.37,.38];
   const thickness=[14,10,3,5];
   const entropy=typeof globalThis.crypto?.getRandomValues==='function'
@@ -336,19 +358,19 @@
   const bodies=shards.map(p=>{
    const group=p.group,mass=Math.max(.32,p.area/1500)*density[group];
    const reach=Math.hypot(p.home[0]-ix,(p.home[1]-iy)*.87);
-   const release=IMPACT+Math.min(36,reach*.070)+rand()*8;
+   const release=IMPACT+Math.min(21,reach*.038)+rand()*5;
    const anchor=childPose(tip(p.parent,group,release),p.ox,p.oy);
    const comX=p.shape.cx-p.w/2,comY=p.shape.cy-p.h/2;
    const [x,y,angle,sx,sy]=childPose(anchor,comX,comY);
    const length=Math.max(1,Math.hypot(x-ix,y-iy));
    const dx=x-ix,dy=y-iy,d=Math.hypot(dx,dy),fan=[1.22,1.12,2.32,1.92][group];
-   const a=(d<8?(rand()-.5)*Math.PI:Math.atan2(dy,dx))+(rand()-.5)*fan;
-   const impulse=limit((715+1010/(1+(d/174)**1.42))*(.71+rand()*.70)*strength/Math.sqrt(.6+mass),260,1580);
+   const a=(d<8?rand()*Math.PI*2:Math.atan2(dy,dx))+(rand()-.5)*fan;
+   const impulse=limit((970+1540/(1+(d/200)**1.34))*(.57+rand()*.97)*strength/Math.sqrt(.68+mass),390,2450);
    return {p,group,release,comX,comY,x,y,z:0,stack:0,angle,sx,sy,
     im:1/mass,ii:1/(mass*p.shape.spread),
     vx:Math.cos(a)*impulse+wakeX/Math.sqrt(.7+mass),
-    vy:Math.sin(a)*impulse*.74+24+wakeY/Math.sqrt(.7+mass),
-    vz:(193+220/(1+(d/140)**1.52))*(.66+rand()*.71)/Math.sqrt(.49+mass*.44),
+    vy:Math.sin(a)*impulse*.94+28+wakeY/Math.sqrt(.7+mass),
+    vz:(292+245/(1+(d/188)**1.5))*(.56+rand()*.70)/Math.sqrt(.66+mass*.46),
     spin:limit((rand()-.5)*(group<2?20:32)/Math.sqrt(.7+mass*.42)+(x-ix)/length*3,-15,15),
     flutter:(rand()-.5)*Math.PI*2, lateral:[12,11,235,142][group]*(.65+rand()*.75),
     floorScale:group===0?-.87:.91,started:false};
@@ -367,27 +389,33 @@
   }
   function contain(o,ms){
    let edge=outline(o);
-   const top=130+o.z*.83, bottom=H-8;
-   for(const [nx,ny,amount] of [[-1,0,7-edge.x0],[1,0,edge.x1-W+7],[0,-1,top-edge.y0],[0,1,edge.y1-bottom]]){
+   const top=9-gutterTop+o.z*.83, bottom=H-8+gutterBottom;
+   const left=8-gutterX,right=W-8+gutterX;
+   for(const [nx,ny,amount] of [[-1,0,left-edge.x0],[1,0,edge.x1-right],[0,-1,top-edge.y0],[0,1,edge.y1-bottom]]){
     if(amount<=0)continue;
     let point=edge.points[0];
     for(const p of edge.points)if(p[0]*nx+p[1]*ny>point[0]*nx+point[1]*ny)point=p;
-    const power=touch(o,wall,{nx,ny,x:point[0],y:point[1]},edgeFriction[o.group],.26);
+    const power=touch(o,wall,{nx,ny,x:point[0],y:point[1]},edgeFriction[o.group],o.z>6?.41:.24);
     if(power>165)contactPaint(o,ms,power*.7,point[0],point[1]-o.z*.83);
     o.x-=nx*amount;o.y-=ny*amount;
    }
-   if(o.vx<0&&edge.x0<45)o.vx+=Math.min(40,45-edge.x0)*STEP*26;
-   if(o.vx>0&&edge.x1>W-45)o.vx-=Math.min(40,edge.x1-W+45)*STEP*26;
-   if(o.vy<0&&edge.y0<top+36)o.vy+=Math.min(36,top+36-edge.y0)*STEP*28;
-   return edge.x0>=7&&edge.x1<=W-7&&edge.y0>=top&&edge.y1<=bottom?edge:outline(o);
+   if(o.vx<0&&edge.x0<left+36)o.vx+=Math.min(36,left+36-edge.x0)*STEP*20;
+   if(o.vx>0&&edge.x1>right-36)o.vx-=Math.min(36,edge.x1-right+36)*STEP*20;
+   if(o.vy<0&&edge.y0<top+36)o.vy+=Math.min(36,top+36-edge.y0)*STEP*24;
+   return edge.x0>=left&&edge.x1<=right&&edge.y0>=top&&edge.y1<=bottom?edge:outline(o);
   }
   cascade=[];
   let slice=performance.now(),longest=0;
-  for(let tick=0;tick<=318;tick++){
+  const channel=new MessageChannel();
+  const pause=()=>new Promise(resolve=>{
+   channel.port1.onmessage=resolve;
+   channel.port2.postMessage(null);
+  });
+  for(let tick=0;tick<=264;tick++){
    if(performance.now()-slice>7){
     longest=Math.max(longest,performance.now()-slice);
-    await new Promise(resolve=>setTimeout(resolve,0));
-    if(token!==run)return false;
+    await pause();
+    if(token!==run){channel.port1.close();channel.port2.close();return false;}
     slice=performance.now();
    }
    const ms=tick*STEP*1000;
@@ -422,10 +450,12 @@
     o.sx=mix(o.sx,.94,STEP*8);o.sy=mix(o.sy,o.floorScale,STEP*(floor?13:7));
     o.bounds=contain(o,ms);
    }
-   const outlines=bodies.map(o=>o.started?o.bounds:null);
-   for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++){
-    const a=bodies[i],b=bodies[j],p=outlines[i],q=outlines[j];
-    if(!p||!q||p.x1<q.x0||q.x1<p.x0||p.y1<q.y0||q.y1<p.y0)continue;
+   // Sweep by the left edge so distant pieces never enter the polygon solver.
+   const visible=bodies.filter(o=>o.started).sort((a,b)=>a.bounds.x0-b.bounds.x0);
+   for(let i=0;i<visible.length;i++)for(let j=i+1;j<visible.length;j++){
+    const a=visible[i],b=visible[j],p=a.bounds,q=b.bounds;
+    if(q.x0>p.x1)break;
+    if(p.y1<q.y0||q.y1<p.y0)continue;
     if(Math.abs(a.z-b.z)>(thickness[a.group]+thickness[b.group])*.72+6)continue;
     const m=manifold(p,q);
     if(!m)continue;
@@ -445,7 +475,7 @@
    cascade.push(bodies.map(o=>{
     if(!o.started)return [...childPose(tip(o.p.parent,o.group,ms),o.p.ox,o.p.oy),0];
     const flutter=o.z>1&&o.group>=2 ? .075*Math.sin(ms*.029+o.angle) : 0;
-    const swell=1+o.z*.0019;
+    const swell=1+o.z*.00145;
     return [...childPose([o.x,o.y-o.z*.83-o.stack,o.angle,o.sx*swell,(o.sy+flutter)*swell],-o.comX,-o.comY),o.z+o.stack];
    }));
    if(ms>1040){
@@ -454,6 +484,7 @@
     if(settled>=10)break;
    }
   }
+  channel.port1.close();channel.port2.close();
   burstLength=(cascade.length-1)*STEP*1000;
   const end=cascade.at(-1);
   shards.forEach((p,i)=>{p.end=end[i].slice(0,5);});
@@ -632,7 +663,7 @@
    if(!pieces){await image.decode();if(token!==run)return;makeSprites();}
    else if(token!==run)return;
    shake?.cancel();
-   clear();g.drawImage(art,0,0);canvas.hidden=false;nav.inert=true;
+   fitField();clear();g.drawImage(art,0,0);canvas.hidden=false;nav.inert=true;
    if(reduced.matches){
     if(await planMotion(origin,token))fallApart(token);
     return;
