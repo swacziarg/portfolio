@@ -120,6 +120,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .desk-links a,.desk-return,.desk-object span{transition:color .14s ease,background-color .14s ease}
 .desk-return:hover,.desk-links a:hover{color:#77502b}
 .turn-paper{display:none}
+/* Preserve the focus handoff without drawing a border around the whole page
+   after a pointer click. Interactive and keyboard focus indicators are unchanged. */
+main[data-turn-pointer-focus]:focus{outline:none}
 @media (prefers-reduced-motion:no-preference){
  /* Paint both halves on the root instead of extending a content layer down
     the page. The color boundary then stays vertical to the viewport bottom. */

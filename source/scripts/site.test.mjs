@@ -161,6 +161,8 @@ test('Directional page turns work without native transitions and honor reduced m
  }
  assert.match(about,/searchParams\.set\('paper',revision\)/);
  assert.match(about,/history\.pushState/);
+ assert.match(about,/turnInPlace\(url,direction,null,e\.detail>0\)/);
+ assert.match(css,/main\[data-turn-pointer-focus\]:focus\{outline:none\}/);
  assert.match(about,/surface\.replaceWith\(page\.surface\)/);
  assert.match(about,/data-turn-init=""/);
  assert.match(about,/turn\(direction,'enter'/);

@@ -223,7 +223,7 @@
   unlock=setTimeout(stop,12000);
   try{location.assign(target.href);}catch{stop();}
  }
- function turnInPlace(url,direction,nextIndex=null){
+ function turnInPlace(url,direction,nextIndex=null,pointer=false){
   stop();busy=true;
   const token=generation;
   const fromIndex=activeIndex;
@@ -254,7 +254,14 @@
     turn(direction,'enter',()=>{
      stop();
      const main=surface.querySelector('main');
-     if(main){main.tabIndex=-1;main.focus({preventScroll:true});}
+     if(main){
+      main.tabIndex=-1;
+      if(pointer){
+       main.dataset.turnPointerFocus='';
+       main.addEventListener('blur',()=>{delete main.dataset.turnPointerFocus;},{once:true});
+      }
+      main.focus({preventScroll:true});
+     }
     });
    });
   };
@@ -331,7 +338,7 @@
   const direction=directionFor(location.pathname,url.pathname);
   e.preventDefault();
   if(localPage(new URL(location.href))&&localPage(url)){
-   turnInPlace(url,direction);
+   turnInPlace(url,direction,null,e.detail>0);
    return;
   }
   stop();
