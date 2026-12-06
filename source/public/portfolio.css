@@ -151,6 +151,17 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  :root:is(.desk-intro,.turn-paper-wait,.turning-page) body{min-height:max(100lvh,calc(100svh + 84px))}
  .desk-intro .paper-rip{position:absolute;height:calc(100lvh + 84px)}
  :root:is(.desk-intro,.turn-paper-wait,.turning-page){background:var(--bg)}
+ /* The app's top toolbar is outside the page. Blend to its stable page tint
+    over the first few pixels instead of letting it cut across the moving paper. */
+ :root:is(.desk-intro,.turn-paper-wait,.turning-page)::after{
+  content:"";
+  position:fixed;
+  inset:0 0 auto;
+  height:max(22px,env(safe-area-inset-top,0px));
+  z-index:10;
+  pointer-events:none;
+  background:linear-gradient(to bottom,var(--bg) 0%,color-mix(in srgb,var(--bg) 56%,transparent) 38%,transparent 100%)
+ }
  :root.turning-page:not(.turn-paper-wait){background:var(--bg)}
  :root:is(.turn-paper-wait,.turning-page) body{
   background-color:var(--bg);
