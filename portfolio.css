@@ -167,25 +167,33 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 }
 
 /* Object-size overlays on the original illustration, not replacement art. */
-.desk-effects{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;--maze-state:none;--pen-state:none;--blot:0;--lift:215px}
+.desk-effects{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;--maze-state:none;--pen-state:none;--blot:0;--lift:315px}
 .desk-maze-preview{offset-anchor:0 0;offset-distance:0;offset-rotate:0deg;opacity:0;animation:var(--maze-state)}
 .desk-maze-dot{transform-box:fill-box;transform-origin:center;animation:var(--maze-state-dot,none)}
 .desk-ink path{opacity:0;stroke-dasharray:1;stroke-dashoffset:1;animation:var(--pen-state) var(--pen-time) ease-out both;animation-delay:var(--pen-at)}
-.desk-phone-blot{opacity:var(--blot);transition:opacity .16s linear}
-.desk-folder-lift{transform:translateY(var(--lift));transition:transform .75s cubic-bezier(.18,.7,.24,1)}
-.desk-scene:has(.desk-maze:focus-visible) .desk-effects{--maze-state:desk-run-maze 4.25s .1s linear both;--maze-state-dot:desk-dot-spawn .24s .1s ease-out both}
-.desk-scene:has(.desk-phone:focus-visible) .desk-effects{--pen-state:desk-draw;--blot:1}
+.desk-phone-blot{opacity:var(--blot)}
+.desk-phone-pop{opacity:0;transform-box:fill-box;transform-origin:center;animation:var(--phone-pop,none)}
+.desk-folder-lift{transform:translateY(var(--lift));transition:transform .86s cubic-bezier(.18,.7,.24,1)}
+.desk-scene:has(.desk-maze:focus-visible) .desk-effects{--maze-state:desk-run-maze 18s .08s linear infinite both;--maze-state-dot:desk-dot-spawn .24s .1s ease-out both}
+.desk-scene:has(.desk-phone:focus-visible) .desk-effects{--pen-state:desk-draw;--phone-pop:desk-pop-ink .74s ease-in-out both;--blot:1}
 .desk-scene:has(.desk-folder:focus-visible) .desk-effects{--lift:0px}
 @media(hover:hover) and (pointer:fine){
- .desk-scene:has(.desk-maze:hover) .desk-effects{--maze-state:desk-run-maze 4.25s .1s linear both;--maze-state-dot:desk-dot-spawn .24s .1s ease-out both}
- .desk-scene:has(.desk-phone:hover) .desk-effects{--pen-state:desk-draw;--blot:1}
+ .desk-scene:has(.desk-maze:hover) .desk-effects{--maze-state:desk-run-maze 18s .08s linear infinite both;--maze-state-dot:desk-dot-spawn .24s .1s ease-out both}
+ .desk-scene:has(.desk-phone:hover) .desk-effects{--pen-state:desk-draw;--phone-pop:desk-pop-ink .74s ease-in-out both;--blot:1}
  .desk-scene:has(.desk-folder:hover) .desk-effects{--lift:0px}
 }
 @keyframes desk-run-maze{from{offset-distance:0%;opacity:1}to{offset-distance:100%;opacity:1}}
 @keyframes desk-dot-spawn{from{transform:scale(.12);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes desk-pop-ink{
+ 0%{opacity:1;transform:rotate(0deg) scale(1)}
+ 26%{opacity:1;transform:rotate(-48deg) scale(.91,.79)}
+ 64%{opacity:1;transform:rotate(228deg) scale(1.23,1.18)}
+ 78%{opacity:1;transform:rotate(319deg) scale(1.12)}
+ 100%{opacity:0;transform:rotate(360deg) scale(.02)}
+}
 @keyframes desk-draw{from{stroke-dashoffset:1;opacity:0}5%{opacity:1}to{stroke-dashoffset:0;opacity:1}}
 @media(prefers-reduced-motion:reduce){
- .desk-maze-preview,.desk-maze-dot,.desk-ink path{animation:none!important}
+ .desk-maze-preview,.desk-maze-dot,.desk-phone-pop,.desk-ink path{animation:none!important}
  .desk-folder-lift,.desk-phone-blot{transition:none}
  .desk-scene:has(.desk-phone:focus-visible) .desk-ink path{stroke-dashoffset:0;opacity:1}
  .desk-scene:has(.desk-maze:focus-visible) .desk-maze-preview{opacity:1}
