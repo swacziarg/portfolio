@@ -3,8 +3,8 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Frame, pages, type Page, type Paths } from '../src/portfolio/pages';
-import { person, projects, menuFit } from '../src/portfolio/data';
+import { Frame, pages, type Page, type Paths } from '../../src/portfolio/pages';
+import { person, projects, menuFit } from '../../src/portfolio/data';
 
 const index = process.env.SITE_INDEX === 'true';
 const site = process.env.SITE_URL ? new URL(process.env.SITE_URL) : undefined;

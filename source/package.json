@@ -5,11 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "npm run build && npm run preview",
-    "build": "tsc -b && node scripts/prepare-dist.mjs && node --import tsx scripts/build-pages.tsx && node scripts/build-trace.mjs",
-    "lint": "eslint src scripts/build-pages.tsx",
-    "preview": "node scripts/preview.mjs",
+    "build": "tsc -b && node tooling/build/prepare-dist.mjs && node --import tsx tooling/build/build-pages.tsx && node tooling/build/build-trace.mjs",
+    "lint": "eslint src tooling/build/build-pages.tsx",
+    "preview": "node tooling/dev/preview.mjs",
     "typecheck": "tsc -b --pretty false",
-    "test": "node --test scripts/site.test.mjs"
+    "test": "node --test tooling/tests/*.test.mjs",
+    "verify": "npm run lint && npm run typecheck && npm run build && npm test",
+    "release": "node tooling/release/sync-release.mjs --write",
+    "release:check": "node tooling/release/sync-release.mjs --check"
   },
   "dependencies": {
     "react": "^19.1.0",

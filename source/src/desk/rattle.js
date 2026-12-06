@@ -44,6 +44,18 @@
   return [a[0]*aa+b[0]*bb+c[0]*cc+d[0]*dd,a[1]*aa+b[1]*bb+c[1]*cc+d[1]*dd];
  }
  const elbows=[.61,.70,.54,.63];
+ const propLift=[0,141,150,154];
+ const propDrops=[];
+ const DROP_MS=320,TOUCHDOWN_MS=34,BOUNCE_MS=167;
+ function propOffset(group,elapsed){
+  if(!group)return 0;
+  const age=elapsed-propDrops[group];
+  if(age<0)return -propLift[group];
+  if(age<DROP_MS)return -propLift[group]*(1-(age/DROP_MS)**2);
+  if(age<DROP_MS+TOUCHDOWN_MS)return 0;
+  const bounce=clip((age-DROP_MS-TOUCHDOWN_MS)/BOUNCE_MS);
+  return -[0,10,8,9][group]*4*bounce*(1-bounce);
+ }
  function flightAt(p,t){
   const bend=elbows[p.group];
   if(t<bend)return cubic(p.flight,ease(t/bend));
@@ -222,14 +234,12 @@
  function paintDot(x,y){
   if(dotShard)g.drawImage(dot,x-6.25,y-6.25,12.5,12.5);
  }
- async function planMotion(origin,token,from,charge){
-  impactPoint=origin;
+ function planAssembly(){
   let seed=207633;
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-  scene.dataset.deskImpact=origin.map(Math.round).join(',');
-  if(!await simulateScatter(origin,token,from,charge))return false;
   for(const [i,p] of shards.entries()){
-   const [hx,hy]=p.home;
+   const [hx,homeY]=p.home;
+   const hy=homeY-propLift[p.group];
    const [ex,ey]=p.end;
    const side=(i+p.group)%2?1:-1;
    const dx=hx-ex,dy=hy-ey,len=Math.hypot(dx,dy)||1;
@@ -263,7 +273,7 @@
    const rank=priorities[group];
    const sequence=shards.filter(p=>p.group===group).sort((a,b)=>rank(a)-rank(b));
    sequence.forEach(p=>{
-    const distance=Math.hypot(p.home[0]-p.end[0],p.home[1]-p.end[1]);
+    const distance=Math.hypot(p.home[0]-p.end[0],p.home[1]-propLift[group]-p.end[1]);
     const travel=[73,69,64,68][group]+Math.min(33,distance*.055)+(group===0?Math.min(10,p.area*.004):0);
     p.depart=now;
     p.arrive=now+travel;
@@ -271,11 +281,13 @@
     // Leave the joint visibly closed before the next piece even lifts.
     now=p.arrive+[14,12,12,13][group];
    });
-   now+=group===0?84:68;
+   if(group){
+    // Give the finished artwork time to take one coherent fall and rebound.
+    propDrops[group]=now+42;
+    now=propDrops[group]+DROP_MS+TOUCHDOWN_MS+BOUNCE_MS+45;
+   }else now+=84;
   }
   assemblyLength=now;
-  scene.dataset.deskShards=String(shards.length);
-  return true;
  }
  function childPose(pose,x,y){
   const [cx,cy,angle,sx,sy]=pose;
@@ -654,10 +666,10 @@
   for(const {p,pose} of sort)piece(p,pose);
   if(!repeat)impactWash(ms);
  }
- function seatMark(p,age){
+ function seatMark(p,age,offset){
   if(age<0||age>=88)return;
   const fading=1-age/88;
-  const [x,y]=p.home;
+  const [x,homeY]=p.home,y=homeY+offset;
   g.save();g.strokeStyle=p.color;g.fillStyle=p.color;g.lineCap='round';
   if(p.group===0){
    g.globalAlpha=fading*.58;g.lineWidth=1.8;
@@ -684,19 +696,37 @@
   clear();
   const moving=[];
   const seated=[];
+  const loose=[];
   const elapsed=t*assemblyLength;
+  const offsets=propLift.map((_,group)=>propOffset(group,elapsed));
+  const complete=propDrops.map((at)=>elapsed>=at-42);
   shownPoses=[];
   for(const p of shards){
-   if(elapsed<p.depart){shownPoses.push([...p.end,0]);piece(p,p.end);continue;}
-   if(elapsed>=p.arrive){shownPoses.push([...p.home,0]);seated.push(p);continue;}
+   if(elapsed<p.depart){
+    const pose=[...p.end,p.endLayer];
+    shownPoses.push(pose);loose.push({p,pose});continue;
+   }
+   if(elapsed>=p.arrive){
+    const pose=[p.home[0],p.home[1]+offsets[p.group],0,1,1,0];
+    shownPoses.push(pose);
+    if(!complete[p.group])seated.push({p,pose});
+    continue;
+   }
    const phase=clip((elapsed-p.depart)/(p.arrive-p.depart));
    const [x,y]=flightAt(p,phase);
    const pose=dockPose(p,x,y,phase);
    shownPoses.push([...pose,0]);
    moving.push({p,pose,phase});
   }
-  for(const p of seated)piece(p,p.home);
-  for(const p of seated)seatMark(p,elapsed-p.arrive);
+  loose.sort((a,b)=>a.pose[5]-b.pose[5]);
+  for(const {p,pose} of loose)piece(p,pose);
+  for(const {p,pose} of seated)piece(p,pose);
+  for(let group=1;group<4;group++)if(complete[group]){
+   const prop=pieces[group];
+   piece(prop,[prop.home[0],prop.home[1]+offsets[group],0,1,1]);
+   if(group===2)paintDot(dotX,dotY+offsets[group]);
+  }
+  for(const {p} of seated)seatMark(p,elapsed-p.arrive,offsets[p.group]);
   for(const {p,pose,phase} of moving){
    // Paper dust follows the actual curved trajectory and vanishes before docking.
    if(phase>.08&&phase<.94){
@@ -712,8 +742,12 @@
    }
    piece(p,pose);
   }
-  if(scene.dataset.deskDocked!==String(seated.length))scene.dataset.deskDocked=String(seated.length);
+  const docked=shards.length-loose.length-moving.length;
+  if(scene.dataset.deskDocked!==String(docked))scene.dataset.deskDocked=String(docked);
   if(scene.dataset.deskAirborne!==String(moving.length))scene.dataset.deskAirborne=String(moving.length);
+  const dropGroup=propDrops.findIndex(at=>elapsed>=at&&elapsed<at+DROP_MS+TOUCHDOWN_MS+BOUNCE_MS);
+  const drop=dropGroup>0?pieces[dropGroup].key:'';
+  if(scene.dataset.deskDrop!==drop)scene.dataset.deskDrop=drop;
   const chapter=moving.length?pieces[moving[0].p.group].key:'';
   if(scene.dataset.deskChapter!==chapter)scene.dataset.deskChapter=chapter;
   if(t===1){clear();g.drawImage(art,0,0);paintDot(dotX,dotY);}
@@ -740,24 +774,33 @@
   press=null;
   // Consume the hold before firing, so lifting the same finger can't
   // trigger another blast after the rebuild has already detonated it.
-  if(!gesture||!scatterAgain(gesture,performance.now()-gesture.at))finish();
+  if(gesture&&scatterAgain(gesture,performance.now()-gesture.at))return;
+  scene.dataset.deskLinksLanded='';
+  finish();
  }
  function fallApart(token){
   if(token!==run)return;
   still();set('overturned');status.textContent='Desk overturned.';
-  function beginRebuild(){
-   if(token!==run)return;
-   if(reduced.matches){
-    shownPoses=shards.map(p=>[...p.home,0]);
-    completeRebuild();return;
-   }
-   scene.dataset.deskDocked='0';
-   set('assembling');status.textContent='Putting the desk back together.';
-   animate(assemblyLength,rebuild,completeRebuild,token);
+ }
+ function beginRebuild(token){
+  if(token!==run)return;
+  // Stop the running blast at the pose that was actually drawn, rather than
+  // jumping to the final positions the physics simulation predicted.
+  cancelAnimationFrame(frame);
+  const rebuildToken=++run;
+  if(reduced.matches){
+   shownPoses=shards.map(p=>[...p.home,0]);
+   completeRebuild();return;
   }
-  timer=setTimeout(beginRebuild,WAIT);
+  const from=shownPoses??shards.map(p=>[...p.home,0]);
+  shards.forEach((p,i)=>{p.end=from[i].slice(0,5);p.endLayer=from[i][5];});
+  planAssembly();
+  scene.dataset.deskDocked='0';
+  set('assembling');status.textContent='Putting the desk back together.';
+  animate(assemblyLength,rebuild,completeRebuild,rebuildToken);
  }
  async function launch(origin){
+  delete scene.dataset.deskLinksLanded;
   active=true;
   button.setAttribute('aria-disabled','true');
   const token=++run;
@@ -773,16 +816,20 @@
  async function scatterAndPlay(origin,token,from,charge=0){
   impactCharge=charge;
   scene.dataset.deskBlastCharge=charge.toFixed(2);
+  scene.dataset.deskImpact=origin.map(Math.round).join(',');
+  scene.dataset.deskShards=String(shards.length);
+  impactPoint=origin;
+  timer=setTimeout(()=>beginRebuild(token),WAIT);
   if(reduced.matches){
-   if(await planMotion(origin,token,from,charge))fallApart(token);
+   if(await simulateScatter(origin,token,from,charge))fallApart(token);
    return;
   }
   // Paint the ignition immediately while the solver fills the first frames.
-  impactPoint=origin;plume=[];
+  plume=[];
   set('flipping');
   if(!from)impactWash(IMPACT+21);
   let ready=false,start=null;
-  const solving=planMotion(origin,token,from,charge).then(ok=>{ready=ok;},()=>{if(token===run)finish();});
+  const solving=simulateScatter(origin,token,from,charge).then(ok=>{ready=ok;},()=>{if(token===run)finish();});
   function roll(now){
    if(token!==run)return;
    const latest=(cascade.length-1)*STEP*1000;

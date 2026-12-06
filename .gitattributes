@@ -1,2 +1,5 @@
 * text=auto
 published/** linguist-generated=true
+sitemap.xml linguist-generated=true
+robots.txt linguist-generated=true
+*.pdf binary

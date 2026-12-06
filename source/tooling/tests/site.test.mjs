@@ -283,7 +283,7 @@ test('Repeat desk blasts use the current shard poses and cancel the old rebuild'
 test('Desk hold strength ramps up and an uninterrupted rebuild consumes the hold',()=>{
  const home=read('/');
  assert.match(home,/clip\(\(ms-TAP_MS\)\/\(FULL_CHARGE_MS-TAP_MS\)\)/);
- assert.match(home,/animate\(assemblyLength,rebuild,completeRebuild,token\)/);
+ assert.match(home,/animate\(assemblyLength,rebuild,completeRebuild,rebuildToken\)/);
  assert.match(home,/function completeRebuild\(\)\{\s*const gesture=press;\s*press=null/);
  assert.doesNotMatch(home,/deferredRebuild|if\(!press&&last/);
  assert.match(home,/strength=\(\.84\+rand\(\)\*\.34\)\*\(1\+1\.72\*charge\)/);
@@ -312,6 +312,22 @@ test('Shard momentum carries through landing without a second brake',()=>{
  assert.doesNotMatch(home,/11\.5\*o\.grip|o\.vx\*=\.80;o\.vy/);
  assert.match(home,/const layer=o\.z>3\?o\.z\+1:o\.landOrder/);
  assert.doesNotMatch(home,/o\.vy=Math\.min\(o\.vy,-incoming/);
+});
+test('Rebuild starts five seconds after the blast and uses current drawn poses',()=>{
+ const home=read('/');
+ assert.match(home,/timer=setTimeout\(\(\)=>beginRebuild\(token\),WAIT\)/);
+ assert.match(home,/function beginRebuild\(token\)\{[\s\S]*?cancelAnimationFrame\(frame\);\s*const rebuildToken=\+\+run/);
+ assert.match(home,/const from=shownPoses\?\?[\s\S]*?p.end=from\[i\]\.slice\(0,5\)/);
+ assert.doesNotMatch(home,/function fallApart\(token\)\{[^}]*setTimeout/);
+});
+test('Rebuilt desk props land individually before the simultaneous footer drop',()=>{
+ const home=read('/');
+ const css=readFileSync('dist/desk-rattle.css','utf8');
+ assert.match(home,/propDrops\[group\]=now\+42/);
+ assert.match(home,/now=propDrops\[group\]\+DROP_MS\+TOUCHDOWN_MS\+BOUNCE_MS/);
+ assert.match(home,/if\(gesture&&scatterAgain\(gesture,performance.now\(\)-gesture.at\)\)return;\s*scene.dataset.deskLinksLanded='';\s*finish\(\);/);
+ assert.match(css,/animation:desk-link-drop 620ms both/);
+ assert.doesNotMatch(css,/animation-delay:/);
 });
 test('Desk flip stays on the homepage and preserves existing artwork links',()=>{
  const home=read('/');
