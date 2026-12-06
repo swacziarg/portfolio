@@ -292,10 +292,10 @@ permalink: /index.html
  const status=scene?.querySelector('.desk-flip-status');
  const g=canvas?.getContext('2d');
  if(!button||!g||!image||!nav||!status||typeof Path2D==='undefined')return;
- const W=800,H=533, WAIT=5000, FLIP=1060, ASSEMBLE=2750, IMPACT=.232;
+ const W=800,H=533, WAIT=5000, FLIP=1060, IMPACT=.232;
  const scale=canvas.width/W;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- let clicks=0, pieces, shards, active=false, frame, timer, shake, run=0, art;
+ let clicks=0, pieces, shards, assemblyLength, active=false, frame, timer, shake, run=0, art;
  const clip=(n)=>Math.max(0,Math.min(1,n));
  const ease=(n)=>{n=clip(n);return n*n*(3-2*n);};
  const mix=(a,b,t)=>a+(b-a)*t;
@@ -387,11 +387,10 @@ permalink: /index.html
     const ox=cx-p.w/2,oy=cy-p.h/2;
     const homeX=p.home[0]+ox,homeY=p.home[1]+oy;
     const endBase=childPose(p.end,ox,oy);
-    const order=group===0?homeX/W*.24: .235+(group-1)*.058+cy/p.h*.075;
     shards.push({
      parent:p,w,h,layer,ox,oy,group,end:endBase,home:[homeX,homeY,0,1,1],
      launch:60+(rand()*.36+rand()*.64)*86,
-     delay:order+rand()*.05,color:palettes[group],spin:(rand()>.5?1:-1)*(1.3+rand()*2.25),
+     area,color:palettes[group],spin:(rand()>.5?1:-1)*(1.3+rand()*2.25),
     });
    }
   }
@@ -400,18 +399,24 @@ permalink: /index.html
   for(let y=0;y<5;y++)for(let x=0;x<8;x++){
    spots.push([40+x*102+(rand()-.5)*37+(y%2?12:-10),161+y*79+(rand()-.5)*38]);
   }
-  for(const [i,p] of shards.entries()){
+  const balance=[0,0,0,0];
+  const average=shards.reduce((sum,p)=>sum+p.area,0)/4;
+  const quadrant=(x,y)=>(x>=W*.5?1:0)+(y>=H*.60?2:0);
+  for(const [i,p] of [...shards].sort((a,b)=>b.area-a.area).entries()){
    const [hx,hy]=p.home;
    let choice=0, best=-Infinity;
    for(const [j,[x,y]] of spots.entries()){
     const distance=Math.hypot(x-hx,(y-hy)*1.16);
     // Let a few bits stay close, but most should be thrown clear of their object.
-    const score=Math.min(395,distance)+(rand()-.5)*196-(i%6===2?distance*.64:0);
+    const region=quadrant(x,y);
+    const load=balance[region]/average;
+    const score=Math.min(395,distance)*.66+(rand()-.5)*112-176*load-(i%6===2?distance*.5:0);
     if(score>best){choice=j;best=score;}
    }
    const [sx,sy]=spots.length?spots.splice(choice,1)[0]:[W*rand(),180+290*rand()];
    const margin=Math.min(62,Math.hypot(p.w,p.h)*.38+8);
    const ex=limit(sx,margin,W-margin),ey=limit(sy,139+margin*.56,H-margin);
+   balance[quadrant(ex,ey)]+=p.area;
    const angle=p.end[2]+(rand()-.5)*2.48;
    p.end=[ex,ey,angle,p.end[3]*.88,p.end[4]*.88];
    const side=(i+p.group)%2?1:-1;
@@ -439,6 +444,34 @@ permalink: /index.html
    p.reboundX=(p.end[0]>p.detachPose[0]?1:-1)*(2+rand()*5);
    p.reboundY=4+rand()*11;
   }
+  // Join one object at a time. Timings follow the construction order, not the scatter.
+  const priorities=[
+   p=>(p.oy>0?2000:0)+p.home[0],               // Tabletop across, then its legs.
+   p=>-p.oy+.27*Math.abs(p.ox),                 // Phone from its base.
+   p=>.68*Math.abs(p.ox)+.24*p.oy,             // Maze from its crease out.
+   p=>.79*p.oy+.28*p.ox,                      // Folder from the sheet down.
+  ];
+  const beats=[
+   [125,101,112,94],
+   [105,87,115,94],
+   [110,83,110,94],
+   [111,91,112,93],
+  ];
+  let now=24,order=0;
+  for(let group=0;group<4;group++){
+   const rank=priorities[group];
+   const sequence=shards.filter(p=>p.group===group).sort((a,b)=>rank(a)-rank(b));
+   const travel=[462,358,338,364][group];
+   sequence.forEach((p,i)=>{
+    if(i===0)now+=travel;
+    else now+=beats[group][(i-1)%beats[group].length];
+    p.arrive=now;
+    p.depart=now-travel;
+    p.order=++order;
+   });
+   now+=group===0?183:145;
+  }
+  assemblyLength=now;
   scene.dataset.deskShards=String(shards.length);
  }
  function childPose(pose,x,y){
@@ -501,22 +534,39 @@ permalink: /index.html
    g.restore();
   }
  }
+ function seatMark(p,age){
+  if(age<0||age>=88)return;
+  const fading=1-age/88;
+  g.save();g.globalAlpha=fading*.38;g.strokeStyle=p.color;g.lineWidth=1.35;g.lineCap='round';
+  const [x,y]=p.home, r=Math.min(p.w,p.h)*.27+age*.095;
+  const ax=Math.cos(p.spin*.7),ay=Math.sin(p.spin*.7);
+  g.beginPath();
+  for(const side of [-1,1]){
+   const u=x+side*r*ax,v=y+side*r*ay;
+   g.moveTo(u,v);g.lineTo(u+side*(3+fading*4)*ax,v+side*(3+fading*4)*ay);
+  }
+  g.stroke();g.restore();
+ }
  function rebuild(t){
   clear();
   const moving=[];
   const seated=[];
-  // Wood docks in order; the painted objects take overlapping approach lanes.
+  const elapsed=t*assemblyLength;
   for(const p of shards){
-   const phase=clip((t-p.delay)/(.54+p.group*.012));
-   if(phase===0){piece(p,p.end);continue;}
-   if(phase===1){seated.push(p);continue;}
+   if(elapsed<p.depart){piece(p,p.end);continue;}
+   if(elapsed>=p.arrive){seated.push(p);continue;}
+   const phase=clip((elapsed-p.depart)/(p.arrive-p.depart));
    const [x,y]=flightAt(p,phase);
    const last=ease((phase-.66)/.34);
    const spin=p.end[2]+Math.sin(Math.PI*phase)*p.spin;
-   const pose=[x,y,mix(spin,0,last),mix(p.end[3],1,last),mix(p.end[4],1,ease((phase-.19)/.53))];
-   moving.push({p,pose,phase});
+   const poised=mix(p.end[4],1,ease((phase-.19)/.53));
+   const compression=p.group===0
+    ? 1-.022*Math.sin(Math.PI*clip((phase-.89)/.11))
+    : 1-.010*Math.sin(Math.PI*clip((phase-.93)/.07));
+   moving.push({p,pose:[x,y,mix(spin,0,last),mix(p.end[3],1,last),poised*compression],phase});
   }
   for(const p of seated)piece(p,p.home);
+  for(const p of seated)seatMark(p,elapsed-p.arrive);
   for(const {p,pose,phase} of moving){
    // Paper dust follows the actual curved trajectory and vanishes before docking.
    if(phase>.08&&phase<.94){
@@ -532,6 +582,9 @@ permalink: /index.html
    }
    piece(p,pose);
   }
+  if(scene.dataset.deskDocked!==String(seated.length))scene.dataset.deskDocked=String(seated.length);
+  const chapter=moving.length?pieces[moving[0].p.group].key:'';
+  if(scene.dataset.deskChapter!==chapter)scene.dataset.deskChapter=chapter;
   if(t===1){clear();g.drawImage(art,0,0);}
  }
  function set(mode){scene.dataset.deskState=mode;}
@@ -557,8 +610,9 @@ permalink: /index.html
   timer=setTimeout(()=>{
    if(token!==run)return;
    if(reduced.matches){finish();return;}
+   scene.dataset.deskDocked='0';
    set('assembling');status.textContent='Putting the desk back together.';
-   animate(ASSEMBLE,rebuild,finish,token);
+   animate(assemblyLength,rebuild,finish,token);
   },WAIT);
  }
  async function launch(){
