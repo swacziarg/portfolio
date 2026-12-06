@@ -177,7 +177,7 @@ export function pages(path:Paths, articles:Record<string,ReactNode>, pdfRevision
    view:<Home path={path} deskInkRevision={deskInkRevision}/>},
   {path:'/projects/',name:'Projects',title:'Software Projects | Simon Wacziarg',description:'Explore Shotz and Trace, with technical decisions, release evidence, and links to the live products or public source.',
    view:<React.Fragment><Intro label="Selected work" title="Projects" desc=""/><div className="work-list">{projects.map(p=><Work key={p.slug} p={p} path={path} heading="h2"/>)}</div></React.Fragment>},
-  {path:'/exhibits/cpu-gpu/',name:'CPU vs. GPU',title:'CPU vs. GPU Databases | Simon Wacziarg',description:'Move data tiles between RAM and GPU memory in an interactive exhibit about query parallelism, transfer costs, and memory capacity.',view:<CpuGpu/>},
+  {path:'/exhibits/cpu-gpu/',name:'CPU vs. GPU',title:'CPU vs. GPU Databases | Simon Wacziarg',description:'Race a CPU and a GPU through three database queries to see how parallel work, copying data, and memory limits change who finishes first.',view:<CpuGpu/>},
   {path:'/about/',name:'About',title:'About Simon Wacziarg',description:aboutIntro,view:<About path={path}/>},
   {path:'/experience/',name:'Experience',title:'Engineering & Data Experience | Simon Wacziarg',description:'Simon Wacziarg’s experience includes backend engineering at MenuFit, product analytics at Shoptimus AI, and reporting automation at Aristotle.',
    view:<React.Fragment><Intro label="Professional experience" title="Experience" desc=""/><JobList heading="h2"/><div className="read-next"><a href={path('/resume/')}>Résumé</a><a href={path('/projects/')}>Projects</a></div></React.Fragment>},

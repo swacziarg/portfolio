@@ -28,7 +28,7 @@ for (const route of routes) {
   if(route==='/exhibits/cpu-gpu/'){
    assert.equal((html.match(/<script\b[^>]*\bsrc=/g)||[]).length,1);
    assert.match(html,/<script type="module" src="[^"]*exhibits\/cpu-gpu\/view\.mjs\?v=/);
-   assert.match(main,/<noscript>[^]*?read directly from system RAM/);
+   assert.match(main,/<noscript>[^]*?copy orders into its own memory first/);
   }else assert.doesNotMatch(html,/<script\b[^>]*\bsrc=/);
   assert.doesNotMatch(html,/Lorem ipsum|TODO_PLACEHOLDER|coming soon/i);
   const canonical=extract(html,/<link rel="canonical" href="([^"]+)"/);

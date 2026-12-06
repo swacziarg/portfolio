@@ -1,31 +1,41 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { at, buildRace, workloads, GPU_LANES, CPU_LANES } from '../../public/exhibits/cpu-gpu/model.mjs';
+import { buildRace, scenarios, sample, lanes } from '../../public/exhibits/cpu-gpu/model.mjs';
 
-test('CUDA teaching model respects work lanes, batch capacity, and complete tile work',()=>{
- for(const workload of Object.keys(workloads))for(const capacity of [8,16]){
-  const race=buildRace(workload,capacity);
-  for(const [name,limit] of [['cpu',CPU_LANES],['gpu',GPU_LANES]]){
-   const stages=race[name];
-   const processed=stages.filter(s=>s.kind==='compute').flatMap(s=>s.ids);
-   assert.deepEqual(processed,race.tiles);
-   for(const s of stages){
-    if(s.kind==='compute')assert.ok(s.ids.length<=limit);
-    if(s.memory)assert.ok(s.memory.length<=capacity);
-    for(let t=s.from;t<s.to;t++)assert.ok(at(stages,t).memory.length<=capacity);
-   }
+test('CPU and GPU independently check every order without exceeding available lanes or memory', () => {
+  for (const key of Object.keys(scenarios)) for (const expanded of [false, true]) {
+    const race = buildRace(key, expanded);
+    for (const id of ['cpu','gpu']) {
+      const track = race[id];
+      for (const stage of track.stages) {
+        if (stage.kind === 'check') assert.ok(stage.count <= lanes[id]);
+        if (id === 'gpu') assert.ok(stage.count <= race.room);
+        assert.ok(stage.end > stage.start);
+      }
+      assert.equal(track.stages.filter(s => s.kind === 'check').reduce((n,x)=>n+x.count,0), race.orders);
+      assert.equal(sample(track, 0).done, 0);
+      assert.equal(sample(track, track.end).done, race.orders);
+      assert.equal(sample(track, track.end).kind, 'done');
+      assert.equal(sample(track, track.end + 60).working, 0);
+    }
   }
- }
 });
-test('Lookup, residency, and batch tradeoffs are distinct',()=>{
- const lookup=buildRace('lookup',16);
- assert.ok(lookup.cpuEnd<lookup.gpuEnd);
- const warm=buildRace('scan',16,Array.from({length:16},(_,i)=>i));
- const cold=buildRace('scan',16);
- assert.ok(warm.gpuEnd<warm.cpuEnd&&warm.gpuEnd<cold.gpuEnd);
- assert.ok(warm.gpu.every(s=>s.kind!=='copy'));
- const small=buildRace('wide',8),large=buildRace('wide',16);
- assert.equal(small.gpu.filter(s=>s.kind==='copy').length,4);
- assert.equal(large.gpu.filter(s=>s.kind==='copy').length,2);
- assert.ok(small.gpuEnd>large.gpuEnd);
+test('a small query rewards starting sooner; the bigger query rewards checking in parallel', () => {
+  const one = buildRace('one'), many = buildRace('many');
+  assert.equal(sample(one.cpu, 0).kind, 'check');
+  assert.equal(sample(one.gpu, 0).kind, 'copy');
+  assert.ok(one.cpu.end < one.gpu.end);
+  assert.ok(many.gpu.end < many.cpu.end);
+  assert.ok(many.gpu.stages.some(s => s.kind === 'check' && s.count === 12));
+});
+test('more GPU memory changes batch count and winner without changing CPU or job size', () => {
+  const small = buildRace('memory'), large = buildRace('memory', true);
+  assert.deepEqual(small.cpu, large.cpu);
+  assert.equal(small.orders, large.orders);
+  assert.ok(small.cpu.end < small.gpu.end && large.gpu.end < large.cpu.end);
+  for (const [race, trips] of [[small,4],[large,2]]) {
+    assert.equal(race.gpu.stages.filter(s => s.kind === 'copy').length, trips);
+    assert.equal(sample(race.gpu, 1).loaded, 0);
+    assert.equal(sample(race.gpu, race.gpu.stages[0].end).loaded, race.room);
+  }
 });
