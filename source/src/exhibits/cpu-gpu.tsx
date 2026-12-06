@@ -57,9 +57,18 @@ function Comparison() {
     <p data-question />
     <button type="button" className="qm-primary" data-reveal>Watch both</button>
     <div data-evidence hidden>
+      <section className="qz-beats" data-beats hidden aria-label="Three moments in the small query">
+        <p data-beat-caption role="status"></p>
+        <div>
+          <button type="button" data-beat="0">Copying</button>
+          <button type="button" data-beat="1">CPU done</button>
+          <button type="button" data-beat="2">Both done</button>
+          <button type="button" data-beat-play>Pause</button>
+        </div>
+      </section>
       <div className="qz-panes" data-panes />
       <p className="qz-explain" role="status" data-takeaway />
-      <div className="qz-scrub"><label htmlFor="qz-time">Run position <output data-clock /></label><input id="qz-time" type="range" min="0" max="1" defaultValue="0" data-scrub /><button type="button" data-skip-motion>Skip to result</button></div>
+      <div className="qz-scrub" data-scrub-panel><label htmlFor="qz-time">Run position <output data-clock /></label><input id="qz-time" type="range" min="0" max="1" defaultValue="0" data-scrub /><button type="button" data-pause-motion>Pause</button> <button type="button" data-skip-motion>Skip to result</button></div>
     </div>
     <div className="qz-navigation">
       <button type="button" data-back>← Back</button><button type="button" className="qm-primary" data-next>Next →</button>

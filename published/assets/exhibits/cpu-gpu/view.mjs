@@ -1,6 +1,6 @@
 import { datasets } from './store.mjs';
 import { basic, west, lessons, jobs } from './campaign.mjs';
-import { fmt, costs, planQuery, runWorkload, routesFor, workloadFloor } from './model.mjs';
+import { fmt, costs, planQuery, runWorkload, routesFor, workloadFloor, smallQueryMoments } from './model.mjs';
 import { take, make, duration, drawStore, drawCard, drawJob, queueRows, makeDemonstration } from './board.mjs';
 
 import { mountMemoryLab } from './lab.mjs';
@@ -98,7 +98,8 @@ export function mount(root){
     const max=Math.max(...plans.map(plan=>plan.end));
     const min=Math.min(...plans.map(plan=>plan.end));
     const agree=plans.every(plan=>plan.correct)&&JSON.stringify(plans[0].ids)===JSON.stringify(plans[1].ids);
-    const demos=plans.map((plan,i)=>makeDemonstration(plan,item.options[i].label,criticalText(plan,i)));
+    const small=index===0;
+    const demos=plans.map((plan,i)=>makeDemonstration(plan,item.options[i].label,criticalText(plan,i),{rows:small}));
     const detail=make('details','qz-cost-details');
     detail.append(make('summary','','Time breakdown'));
     const breakdown=make('div','qz-panes');
@@ -107,25 +108,87 @@ export function mount(root){
     lessonCards.replaceChildren(...demos.map(demo=>demo.panel),detail);
     take(root,'evidence').hidden=false;
     take(root,'takeaway').textContent=(agree?'Same answer: '+fmt(plans[0].total)+' matches. ':'The plans disagree. ')+item.takeaway;
-    scrub.max=String(Math.ceil(max));
-    function seek(time){
-      scrub.value=String(Math.floor(time));
-      take(root,'clock').textContent=duration(time);
-      for(const demo of demos)demo.frame(time);
+    const beats=take(root,'beats');
+    const takeaway=take(root,'takeaway');
+    beats.hidden=!small;
+    take(root,'scrub-panel').hidden=small;
+    takeaway.hidden=small;
+    if(small){
+      const moments=smallQueryMoments(...plans);
+      const selectors=[...beats.querySelectorAll('[data-beat]')];
+      const player=take(root,'beat-play');
+      let selected=0;
+      function mark(i){
+        selected=i;
+        take(root,'beat-caption').textContent=moments[i].text;
+        for(const [j,button] of selectors.entries())button.setAttribute('aria-pressed',String(i===j));
+        takeaway.hidden=true;
+      }
+      function draw(time){for(const demo of demos)demo.frame(time);}
+      function go(i){
+        cancelAnimationFrame(playback);mark(i);
+        draw(moments[i].end);player.textContent=i===2?'Replay':'Play';
+      }
+      function auto(from){
+        cancelAnimationFrame(playback);
+        if(reduced.matches){go(from);return;}
+        let base=null;
+        const held=1500;
+        mark(from);draw(moments[from].start);
+        player.textContent='Pause';
+        const tick=now=>{
+          base??=now;
+          const elapsed=now-base;
+          const i=Math.min(2,from+Math.floor(elapsed/held));
+          if(i!==selected)mark(i);
+          const moment=moments[i];
+          const ratio=Math.min(1,(elapsed%held)/1050);
+          draw(moment.start+(moment.end-moment.start)*ratio);
+          if(i===2){player.textContent='Replay';return;}
+          playback=requestAnimationFrame(tick);
+        };
+        playback=requestAnimationFrame(tick);
+      }
+      for(const [i,button] of selectors.entries())button.onclick=()=>go(i);
+      player.onclick=()=>{
+        if(player.textContent==='Pause'){cancelAnimationFrame(playback);player.textContent='Play';}
+        else auto(selected===2?0:selected);
+      };
+      if(reduced.matches)go(0);else auto(0);
+      return;
     }
-    scrub.oninput=()=>{cancelAnimationFrame(playback);seek(Number(scrub.value));};
-    take(root,'skip-motion').onclick=()=>{cancelAnimationFrame(playback);seek(max);};
-    if(reduced.matches){seek(max);return;}
-    seek(0);
-    const length=Math.min(4300,Math.max(2200,max*1.3));
-    let base;
-    const tick=now=>{
-      base??=now;
-      const ratio=Math.min(1,(now-base)/length);
-      seek(ratio*max);
-      if(ratio<1)playback=requestAnimationFrame(tick);
-    };
-    playback=requestAnimationFrame(tick);
+    scrub.max=String(Math.ceil(max));
+    const pause=take(root,'pause-motion');
+    let cursor=0;
+    function seek(time){
+      cursor=Math.min(max,time);
+      scrub.value=String(Math.floor(cursor));
+      take(root,'clock').textContent=duration(cursor);
+      for(const demo of demos)demo.frame(cursor);
+    }
+    function stopPlayer(){
+      cancelAnimationFrame(playback);
+      pause.textContent=cursor>=max?'Replay':'Play';
+    }
+    function startPlayer(){
+      cancelAnimationFrame(playback);
+      let previous;
+      if(cursor>=max)seek(0);
+      pause.textContent='Pause';
+      const length=Math.min(5200,Math.max(2600,max*1.45));
+      const tick=now=>{
+        const delta=previous==null?0:Math.min(90,now-previous);
+        previous=now;
+        seek(cursor+delta*max/length);
+        if(cursor<max)playback=requestAnimationFrame(tick);else stopPlayer();
+      };
+      playback=requestAnimationFrame(tick);
+    }
+    pause.onclick=()=>{if(pause.textContent==='Pause')stopPlayer();else startPlayer();};
+    scrub.oninput=()=>{seek(Number(scrub.value));stopPlayer();};
+    take(root,'skip-motion').onclick=()=>{seek(max);stopPlayer();};
+    if(reduced.matches){seek(max);stopPlayer();return;}
+    seek(0);startPlayer();
   };
   take(root,'back').onclick=()=>{if(index===0)show('intro');else{index--;show('lesson');}};
   take(root,'next').onclick=()=>{if(index===lessons.length-1)show('game');else{index++;show('lesson');}};

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { memoryPuzzle, planQuery, stateAt, machine, routesFor, runWorkload, workloadFloor } from '../../public/exhibits/cpu-gpu/model.mjs';
+import { smallQueryMoments, memoryPuzzle, planQuery, stateAt, machine, routesFor, runWorkload, workloadFloor } from '../../public/exhibits/cpu-gpu/model.mjs';
 import { datasets, customers, orders, items, products, matchingIds } from '../../public/exhibits/cpu-gpu/store.mjs';
 import { lessons as campaign, jobs } from '../../public/exhibits/cpu-gpu/campaign.mjs';
 
@@ -82,4 +82,14 @@ test('the memory challenge reaches one copy only with the right fields and rows'
   assert.ok(solution.solved);
   assert.equal(solution.gpu.inputCells,40);
   assert.deepEqual(solution.gpu.ids,initial.gpu.ids);
+});
+
+test('small-query moments show an actual wait, CPU completion, then equal results',()=>{
+  const cpu=planQuery(campaign[0],{device:'cpu'}),gpu=planQuery(campaign[0],{device:'gpu'});
+  const [copy,lead,done]=smallQueryMoments(cpu,gpu);
+  assert.equal(stateAt(gpu,copy.end).step.kind,'copy');
+  assert.equal(stateAt(cpu,copy.end).step.kind,'filter');
+  assert.equal(stateAt(cpu,lead.start).step,undefined);
+  assert.equal(stateAt(gpu,lead.start).step.kind,'filter');
+  assert.equal(stateAt(cpu,done.start).count,stateAt(gpu,done.start).count);
 });

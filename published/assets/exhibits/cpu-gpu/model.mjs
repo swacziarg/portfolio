@@ -189,3 +189,16 @@ export function memoryPuzzle({early=false,removed=[]}={}){
   const valid=missing.length===0&&gpu.correct;
   return {cpu,gpu,columns,batches,missing,valid,solved:valid&&batches.length===1};
 }
+
+
+export function smallQueryMoments(cpu,gpu) {
+  const copy=gpu.steps.find(step=>step.kind==='copy');
+  const checking=gpu.steps.find(step=>step.kind==='filter'&&step.end>cpu.end);
+  const afterCpu=checking?Math.max(cpu.end,checking.start):cpu.end;
+  const finish=Math.max(cpu.end,gpu.end);
+  return [
+    {start:0,end:copy.end*.82,text:'CPU starts checking. GPU waits for the rows to copy.'},
+    {start:afterCpu+3,end:Math.min((checking?.end??finish)-3,afterCpu+65),text:'CPU is done. GPU is still checking.'},
+    {start:finish,end:finish,text:'Both find 2 matches. The copy and launch put GPU behind.'},
+  ];
+}

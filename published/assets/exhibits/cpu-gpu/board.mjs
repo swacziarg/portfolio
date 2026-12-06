@@ -117,11 +117,12 @@ export function drawSnapshot(plan,time){
 }
 
 // One diagram per plan, driven by the same ordered steps as its score.
-export function makeDemonstration(plan,label,hot){
+export function makeDemonstration(plan,label,hot,{rows=false}={}){
   const panel=make('section','qz-demo');
   const header=make('div','qz-demo-head');
   const elapsed=make('strong','','0 ms');
-  header.append(make('h3','',label),elapsed);
+  header.append(make('h3','',label));
+  if(!rows)header.append(elapsed);
   const source=make('div','qz-source');
   source.append(make('span','','Input'),make('strong','',String(plan.source.length)));
   const path=make('div','qz-path');
@@ -138,7 +139,14 @@ export function makeDemonstration(plan,label,hot){
   const info=make('p','qz-state');
   const critical=make('p','qz-critical',hot);
   panel.dataset.device=plan.device;
-  panel.append(header,source,path,tray,info,critical);
+  const resultRows=rows?make('div','qz-result-rows'):null;
+  if(resultRows){
+    resultRows.setAttribute('aria-hidden','true');
+    resultRows.append(...plan.source.map(()=>make('i','')));
+  }
+  panel.append(header,source,path,tray);
+  if(resultRows)panel.append(resultRows);
+  panel.append(info,critical);
   const assign=(element,text)=>{if(element.textContent!==text)element.textContent=text;};
   function frame(ms){
     const time=Math.min(plan.end,ms);
@@ -161,7 +169,14 @@ export function makeDemonstration(plan,label,hot){
     workers.style.setProperty('--qz-work',String(Math.round(ratio*100))+'%');
     for(const [i,slot] of slots.entries())slot.toggleAttribute('data-working',i<active);
     const checked=plan.steps.filter(s=>(s.kind==='filter'||s.kind==='sort')&&s.end<=time).reduce((n,s)=>n+s.units.length,0);
-    assign(output,kind==='copy'?'Workers idle':checked+' checked');
+    if(resultRows){
+      const completed=new Map(plan.steps.filter(s=>s.kind==='filter'&&s.end<=time).flatMap(s=>s.units).map(unit=>[unit.id,unit.matching]));
+      for(const [i,cell] of [...resultRows.children].entries()){
+        const id=plan.source[i].id;
+        cell.dataset.row=completed.has(id)?(completed.get(id)?'match':'rejected'):'waiting';
+      }
+    }
+    assign(output,kind==='copy'?'Workers idle':checked+' / '+plan.checked+' checked');
     assign(info,kind==='done'?plan.total+' matches · done':
       kind==='copy'?'Workers are waiting for data.':
       kind==='filter'?(step.label??'Checking rows')+' · '+active+' active':
