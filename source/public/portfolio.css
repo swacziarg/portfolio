@@ -121,10 +121,12 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .desk-return:hover,.desk-links a:hover{color:#77502b}
 .turn-paper{display:none}
 @media (prefers-reduced-motion:no-preference){
- /* Paint past the browser bars, which can move independently of the fixed viewport. */
- .turn-paper-wait::before,.turning-page .turn-paper{position:fixed;top:-2rem;left:0;width:100%;height:calc(100vh + 8rem);height:calc(100lvh + 8rem);z-index:8;pointer-events:none}
- .turn-paper-wait::before{content:"";background:#ecdcc1}
- .turning-page .turn-paper{display:block}
+ /* A CSS sheet has no canvas bitmap edge to expose when mobile chrome shifts. */
+ .turn-paper-wait::before,.turning-page .turn-paper{position:fixed;top:-55vh;top:-55lvh;left:0;height:215vh;height:215lvh;z-index:8;pointer-events:none}
+ .turn-paper-wait::before{content:"";width:100%;background:#ecdcc1}
+ .turning-page .turn-paper{display:block;width:calc(100% + 64px);transform-origin:50vw 50%;background:#ecdcc1 var(--turn-grain,none) repeat;filter:drop-shadow(0 0 4px #65472542)}
+ .turning-page .turn-paper[data-phase="exit"]{background-image:var(--turn-grain,none),linear-gradient(to left,#ddc39b 7px,#ebd9b9 54px,#ecdcc1 108px);background-repeat:repeat,no-repeat}
+ .turning-page .turn-paper[data-phase="enter"]{background-image:var(--turn-grain,none),linear-gradient(to right,#ddc39b 7px,#ebd9b9 54px,#ecdcc1 108px);background-repeat:repeat,no-repeat}
 }
 @media (prefers-reduced-motion:reduce){
  .desk-links a,.desk-return,.desk-object span{transition:none}

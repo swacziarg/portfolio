@@ -21,7 +21,7 @@
  const depth = pathname => pathname.slice(base.length).split('/').filter(Boolean).length;
  const directionFor = (from,to) => depth(to) < depth(from) ? 'left' : 'right';
 
- let g, timer, raf, unlock, busy=false, grain;
+ let timer, raf, unlock, busy=false, grain;
  function stop() {
   cancelAnimationFrame(raf);
   clearTimeout(timer);
@@ -46,69 +46,41 @@
    data.data[i+3]=(4+v*19)|0;
   }
   ctx.putImageData(data,0,0);
-  grain=tile;
-  return tile;
+  grain=tile.toDataURL();
+  return grain;
  };
  // The homepage tear animates for one second: 18 frames at 18 fps.
  const introPace = 1000;
  function turn(navigationDirection,phase,done=stop,onePass=false) {
   // Mirror the restored slider without changing the stored history direction.
   const direction=navigationDirection==='right'?'left':'right';
-  if (reduced.matches) { done(); return; }
-  try { g = sheet.getContext('2d'); } catch { /* no canvas */ }
-  if (!g) { root.classList.remove('turn-paper-wait'); done(); return; }
+  if (reduced.matches || !CSS.supports('clip-path','polygon(0 0,100% 0,0 100%)')) { done(); return; }
   const ms=onePass?introPace:phase==='exit'?introPace*.25:introPace*.75;
-  let start;
-  root.classList.add('turning-page');
+  const cover=phase==='exit';
+  const position=cover?'100%':'0%';
+  const edge=[];
+  // The leading edge covers the departing page; the trailing edge reveals the next.
+  // Percent-height vertices run along the entire sheet, including its overscan.
+  for(let i=0;i<=360;i++){
+   const y=i/360;
+   const rough=5.7*Math.sin(i*.123)+3.6*Math.sin(i*.306+1.7)+1.15*Math.sin(i*1.41);
+   const fiber=(random(i+175)-.5)*3.2+(random(i+909)>.8?1.5:0);
+   const x=(cover?-28:28)+rough+fiber;
+   edge.push(`calc(${position} ${x<0?'-':'+'} ${Math.abs(x).toFixed(2)}px) ${(y*100).toFixed(3)}%`);
+  }
+  const far=cover?'0':'100%';
+  sheet.style.clipPath=`polygon(${edge.join(',')},${far} 100%,${far} 0)`;
+  const pigment=tex();
+  if(pigment){sheet.style.setProperty('--turn-grain',`url(${pigment})`);}
+  const w=root.clientWidth,pad=34;
+  if(!w){done();return;}
   sheet.dataset.direction=direction;
   sheet.dataset.phase=phase;
-  const w=sheet.clientWidth,h=sheet.clientHeight;
-  if(!w||!h){root.classList.remove('turn-paper-wait');done();return}
-  const dpr=Math.min(1.55,devicePixelRatio||1);
-  sheet.width=Math.round(w*dpr);sheet.height=Math.round(h*dpr);
-  const pattern=tex()?g.createPattern(tex(),'repeat'):null;
-  const points=[];
-  const pad=27;
-  for(let y=-15,i=0;y<=h+15;y+=2.4,i++){
-   const shape=5.7*Math.sin(y*.041)+3.6*Math.sin(y*.102+1.7)+1.15*Math.sin(y*.47);
-   const strand=random(i+909)>.70?1.3+random(i+13)*3.4:0;
-   points.push({y,x:shape+(random(i+175)-.5)*3.2,strand});
-  }
-  // In both phases the ragged edge moves in the requested direction.
-  // The leading edge covers the departing page; the trailing edge reveals the next.
+  let start;
   function paint(t){
-   g.setTransform(dpr,0,0,dpr,0,0);
-   g.clearRect(0,0,w,h);
-   const p=phase==='exit'?t*(.82+.18*t):1-Math.pow(1-t,1.48);
-   const edge=-pad+(w+2*pad)*p;
-   if(direction==='left'){g.translate(w,0);g.scale(-1,1)}
-   const away=phase==='exit'?-45:w+45, side=phase==='exit'?-1:1;
-   const face=new Path2D();
-   const outline=new Path2D();
-   for(let i=0;i<points.length;i++){
-    const v=points[i], x=edge+v.x;
-    if(i===0){ face.moveTo(x,v.y); outline.moveTo(x,v.y); }
-    else { face.lineTo(x,v.y); outline.lineTo(x,v.y); }
-   }
-   face.lineTo(away,h+14);face.lineTo(away,-15);face.closePath();
-   const color=g.createLinearGradient(edge-8,0,edge+side*100,0);
-   color.addColorStop(0,'#e6cfad');color.addColorStop(.28,'#ecdbbd');color.addColorStop(1,'#ecdcc1');
-   g.save();
-   g.shadowColor='rgba(63,39,18,.27)';
-   g.shadowBlur=10*dpr;
-   g.shadowOffsetX=-side*3*dpr;
-   g.fillStyle=color;g.fill(face);
-   g.restore();
-   if(pattern){g.save();g.clip(face);g.fillStyle=pattern;g.fillRect(0,0,w,h);g.restore()}
-   g.strokeStyle='#f8ebcf';g.lineWidth=1.65;g.stroke(outline);
-   g.strokeStyle='rgba(255,243,217,.89)';g.lineWidth=.73;g.beginPath();
-   for(const v of points){
-    if(!v.strand)continue;
-    const x=edge+v.x;
-    g.moveTo(x+side*.8,v.y);
-    g.quadraticCurveTo(x-side*v.strand*.58,v.y-.6,x-side*v.strand,v.y+1.6);
-   }
-   g.stroke();
+   const p=cover?t*(.82+.18*t):1-Math.pow(1-t,1.48);
+   const x=-pad+(w+2*pad)*p-(cover?w+36:28);
+   sheet.style.transform=`scaleX(${direction==='left'?-1:1}) translateX(${x}px)`;
   }
   let completed=false;
   const finish=()=>{
@@ -118,6 +90,7 @@
    done();
   };
   paint(0);
+  root.classList.add('turning-page');
   root.classList.remove('turn-paper-wait');
   timer=setTimeout(finish,ms+94);
   function frame(now){

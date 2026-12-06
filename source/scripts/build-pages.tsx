@@ -88,7 +88,7 @@ function Document({page}:{page:Page}){
   <meta name="twitter:card" content="summary_large_image"/><meta name="twitter:image" content={imageUrl}/><meta name="twitter:image:alt" content="Cobalt watercolor mark on warm paper"/>
   <meta name="twitter:title" content={page.title}/><meta name="twitter:description" content={page.description}/>
   {!notFound&&<script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(graph(page)).replace(/</g,'\\u003c')}}/>}
- </head><body><Frame path={path} route={page.path}>{page.view}</Frame>{page.path==='/about/'&&<script dangerouslySetInnerHTML={{__html:galleryScript}}/>}{page.path==='/'&&<><script dangerouslySetInnerHTML={{__html:playPaperRip}}/><script dangerouslySetInnerHTML={{__html:playDeskMaze}}/><script dangerouslySetInnerHTML={{__html:rattleScript}}/></>}<canvas className="turn-paper" data-base={base} data-revision={paperRevision} aria-hidden="true"/><script dangerouslySetInnerHTML={{__html:playPageTurn}}/></body></html>;
+ </head><body><Frame path={path} route={page.path}>{page.view}</Frame>{page.path==='/about/'&&<script dangerouslySetInnerHTML={{__html:galleryScript}}/>}{page.path==='/'&&<><script dangerouslySetInnerHTML={{__html:playPaperRip}}/><script dangerouslySetInnerHTML={{__html:playDeskMaze}}/><script dangerouslySetInnerHTML={{__html:rattleScript}}/></>}<div className="turn-paper" data-base={base} data-revision={paperRevision} aria-hidden="true"/><script dangerouslySetInnerHTML={{__html:playPageTurn}}/></body></html>;
 }
 function write(name:string,data:string) {
  const destination=join('dist',name);

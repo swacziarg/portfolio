@@ -5,19 +5,26 @@
  const canvas=scene?.querySelector('.desk-flip');
  const image=scene?.querySelector('picture img');
  const nav=scene?.querySelector('nav');
+ const runner=scene?.querySelector('.desk-maze-preview');
+ const pigment=runner?.querySelector('image');
+ const dot=new Image();
+ if(pigment?.getAttribute('href'))dot.src=pigment.getAttribute('href');
  const status=scene?.querySelector('.desk-flip-status');
  const g=canvas?.getContext('2d');
  if(!button||!g||!image||!nav||!status||typeof Path2D==='undefined')return;
  const W=800,H=533, WAIT=5000, IMPACT=12, STEP=1/120;
  const scale=canvas.width/W;
  // Keep the desk at its original size; give the animation the spare space around it.
- let gutterX=0,gutterTop=0,gutterBottom=0;
+ let gutterX=0,gutterTop=0,gutterBottom=0,floorY=H-7;
  function fitField(){
   const box=scene.getBoundingClientRect(),unit=box.width/W;
   const viewW=document.documentElement.clientWidth;
   gutterX=Math.max(0,Math.floor(Math.min(145,box.left/unit,(viewW-box.right)/unit)-3));
   gutterTop=Math.max(0,Math.floor(Math.min(106,box.top/unit)-5));
-  gutterBottom=Math.max(0,Math.floor(Math.min(165,(document.documentElement.clientHeight-box.bottom)/unit)-5));
+  const view=window.visualViewport;
+  const bottom=view?view.height+view.offsetTop:document.documentElement.clientHeight;
+  floorY=Math.max(104,Math.floor((bottom-box.top-5)/unit));
+  gutterBottom=Math.max(0,floorY-H+5);
   canvas.width=Math.round((W+2*gutterX)*scale);
   canvas.height=Math.round((H+gutterTop+gutterBottom)*scale);
   Object.assign(canvas.style,{
@@ -26,7 +33,7 @@
   });
  }
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- let clicks=0, pieces, shards, impactPoint, cascade, contactsPaint, plume, burstLength, assemblyLength, active=false, frame, timer, shake, run=0, burstSerial=0, art;
+ let clicks=0, pieces, shards, impactPoint, cascade, contactsPaint, plume, burstLength, assemblyLength, active=false, frame, timer, shake, run=0, burstSerial=0, art, dotShard, dotX, dotY;
  const clip=(n)=>Math.max(0,Math.min(1,n));
  const ease=(n)=>{n=clip(n);return n*n*(3-2*n);};
  const mix=(a,b,t)=>a+(b-a)*t;
@@ -193,12 +200,26 @@
     const ox=cx-p.w/2,oy=cy-p.h/2;
     const homeX=p.home[0]+ox,homeY=p.home[1]+oy;
     shards.push({
-     parent:p,w,h,layer,ox,oy,group,shape,home:[homeX,homeY,0,1,1],
+     parent:p,w,h,layer,ox,oy,group,shape,cut:outline,home:[homeX,homeY,0,1,1],
      launch:60+(rand()*.36+rand()*.64)*86,
      area,color:palettes[group],spin:(rand()>.5?1:-1)*(1.3+rand()*2.25),
     });
    }
   }
+ }
+ function captureDot(){
+  dotShard=null;
+  if(!runner?.transform.baseVal.numberOfItems||!dot.complete||!dot.naturalWidth)return;
+  const m=runner.transform.baseVal.getItem(0).matrix;
+  dotX=m.e*W/1536;dotY=m.f*H/1024;
+  const pen=art.getContext('2d');
+  const maze=shards.filter(p=>p.group===2);
+  dotShard=maze.find(p=>pen.isPointInPath(p.cut,dotX-p.home[0]+p.w/2,dotY-p.home[1]+p.h/2));
+  if(!dotShard)dotShard=maze.sort((a,b)=>
+   Math.hypot(a.home[0]-dotX,a.home[1]-dotY)-Math.hypot(b.home[0]-dotX,b.home[1]-dotY))[0];
+ }
+ function paintDot(x,y){
+  if(dotShard)g.drawImage(dot,x-6.25,y-6.25,12.5,12.5);
  }
  async function planMotion(origin,token){
   impactPoint=origin;
@@ -265,7 +286,9 @@
   if(alpha<=0)return;
   g.save();g.globalAlpha=alpha;
   g.translate(pose[0],pose[1]);g.rotate(pose[2]);g.scale(pose[3],pose[4]);
-  g.drawImage(p.layer,-p.w/2,-p.h/2);g.restore();
+  g.drawImage(p.layer,-p.w/2,-p.h/2);
+  if(p===dotShard)paintDot(dotX-p.home[0],dotY-p.home[1]);
+  g.restore();
  }
  function still(){clear();for(const p of shards)piece(p,p.end);}
  function tip(p){return p.home;}
@@ -389,15 +412,23 @@
   }
   function contain(o,ms){
    let edge=outline(o);
-   const top=9-gutterTop+o.z*.83, bottom=H-8+gutterBottom;
+   const top=Math.min(floorY-55,9-gutterTop+o.z*.83), bottom=floorY;
+   o.supported=edge.y1>=bottom-2;
    const left=8-gutterX,right=W-8+gutterX;
    for(const [nx,ny,amount] of [[-1,0,left-edge.x0],[1,0,edge.x1-right],[0,-1,top-edge.y0],[0,1,edge.y1-bottom]]){
     if(amount<=0)continue;
     let point=edge.points[0];
     for(const p of edge.points)if(p[0]*nx+p[1]*ny>point[0]*nx+point[1]*ny)point=p;
-    const power=touch(o,wall,{nx,ny,x:point[0],y:point[1]},edgeFriction[o.group],o.z>6?.41:.24);
+    const landing=ny===1,incoming=o.vy;
+    const power=touch(o,wall,{nx,ny,x:point[0],y:point[1]},edgeFriction[o.group],landing?restitution[o.group]:.31);
     if(power>165)contactPaint(o,ms,power*.7,point[0],point[1]-o.z*.83);
     o.x-=nx*amount;o.y-=ny*amount;
+    if(landing&&incoming>112){
+     o.vy=Math.min(o.vy,-incoming*restitution[o.group]);hops++;
+    }else if(landing&&Math.abs(o.vy)<67){
+     o.vy=0;
+     o.vx*=.83;o.spin*=.81;
+    }
    }
    if(o.vx<0&&edge.x0<left+36)o.vx+=Math.min(36,left+36-edge.x0)*STEP*20;
    if(o.vx>0&&edge.x1>right-36)o.vx-=Math.min(36,edge.x1-right+36)*STEP*20;
@@ -411,7 +442,7 @@
    channel.port1.onmessage=resolve;
    channel.port2.postMessage(null);
   });
-  for(let tick=0;tick<=264;tick++){
+  for(let tick=0;tick<=318;tick++){
    if(performance.now()-slice>7){
     longest=Math.max(longest,performance.now()-slice);
     await pause();
@@ -425,11 +456,14 @@
     const i=o.group,floor=o.z===0&&o.vz===0;
     const drag=Math.exp(-air[i]*STEP);
     o.vx*=drag;o.vy*=drag;
-    if(floor){
-     const speed=Math.hypot(o.vx,o.vy);
-     const friction=Math.max(0,speed-STEP*ground[i])/Math.max(1,speed);
-     o.vx*=friction;o.vy*=friction;
-    }else{
+    // Gravity pulls each shard toward the screen floor, not the artwork's frame.
+    // The depth channel is separate and gives the initial burst its lift.
+    o.vy+=STEP*([1900,2050,1460,1600][i]);
+    if(o.supported){
+     const speed=Math.abs(o.vx);
+     o.vx*=Math.max(0,speed-STEP*ground[i])/Math.max(1,speed);
+    }
+    if(!floor){
      // Thin sheets react to the gust and flutter; dense shards mostly keep momentum.
      const life=(ms-o.release)/1000;
      const sway=Math.sin(life*9+o.flutter)+.36*Math.cos(life*14+o.angle);
@@ -535,7 +569,7 @@
  }
  function flip(ms){
   clear();
-  if(ms<IMPACT){for(const [i,p] of pieces.entries())piece(p,tip(p,i,ms));return;}
+  if(ms<IMPACT){g.drawImage(art,0,0);paintDot(dotX,dotY);return;}
   const frame=Math.min(cascade.length-1,ms/(STEP*1000));
   const i=Math.min(cascade.length-2,Math.floor(frame)),f=frame-i;
   const sort=[];
@@ -625,7 +659,7 @@
   if(scene.dataset.deskAirborne!==String(moving.length))scene.dataset.deskAirborne=String(moving.length);
   const chapter=moving.length?pieces[moving[0].p.group].key:'';
   if(scene.dataset.deskChapter!==chapter)scene.dataset.deskChapter=chapter;
-  if(t===1){clear();g.drawImage(art,0,0);}
+  if(t===1){clear();g.drawImage(art,0,0);paintDot(dotX,dotY);}
  }
  function set(mode){scene.dataset.deskState=mode;}
  function finish(){
@@ -660,10 +694,10 @@
   button.setAttribute('aria-disabled','true');
   const token=++run;
   try{
-   if(!pieces){await image.decode();if(token!==run)return;makeSprites();}
+   if(!pieces){await Promise.all([image.decode(),dot.src?dot.decode().catch(()=>{}):null]);if(token!==run)return;makeSprites();}
    else if(token!==run)return;
    shake?.cancel();
-   fitField();clear();g.drawImage(art,0,0);canvas.hidden=false;nav.inert=true;
+   fitField();captureDot();clear();g.drawImage(art,0,0);paintDot(dotX,dotY);canvas.hidden=false;nav.inert=true;
    if(reduced.matches){
     if(await planMotion(origin,token))fallApart(token);
     return;
