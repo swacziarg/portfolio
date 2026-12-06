@@ -246,3 +246,12 @@ test('The three desk previews stay decorative and preserve the links',()=>{
  for(const k of ['desk-phone','desk-folder'])assert.match(css,new RegExp(k+':focus-visible'));
  assert.match(css,/pointer-events:none;--pen-state/);
 });
+
+test('Desk flip stays on the homepage and preserves existing artwork links',()=>{
+ const home=read('/');
+ assert.match(home,/<button type="button" class="desk-rattle" aria-label="Shake the desk" hidden/);
+ assert.match(home,/<canvas class="desk-flip"[^>]*aria-hidden="true"/);
+ assert.match(home,/WAIT=5000/);
+ assert.match(home,/if\(clicks===10\)/);
+ assert.doesNotMatch(read('/about/'),/class="desk-rattle"/);
+});

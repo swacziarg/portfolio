@@ -1,0 +1,18 @@
+.desk-rattle {
+ position:absolute;
+ z-index:2;
+ inset:70% 0 4% 0;
+ border:0;
+ padding:0;
+ background:none;
+ cursor:grab;
+ touch-action:manipulation;
+ -webkit-tap-highlight-color:transparent;
+ clip-path:polygon(3% 3%,96% 3%,98% 15%,98% 33%,92.6% 33%,93.3% 96%,88% 96%,86% 34%,13.6% 34%,11.3% 96%,6.5% 96%,7.7% 34%,2.4% 34%,2.4% 13%);
+}
+.desk-rattle:active {cursor:grabbing}
+.desk-rattle:focus-visible {background:#f3ce7148;outline:none}
+.desk-flip {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.desk-scene[data-desk-state]:not([data-desk-state="idle"]) > :is(picture,.desk-nav,.desk-effects) {visibility:hidden}
+.desk-scene[data-desk-state]:not([data-desk-state="idle"]) .desk-rattle {pointer-events:none;cursor:auto}
+.desk-flip-status {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

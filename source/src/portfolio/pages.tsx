@@ -1,6 +1,6 @@
 import React from 'react';
 import type { ReactNode } from 'react';
-import { DeskEffects } from './desk-effects';
+import { DeskEffects } from '../desk/effects';
 import { person, projects, jobs, type Project } from './data';
 
 export type Paths = (path: string) => string;
@@ -48,6 +48,9 @@ function Home({path,deskInkRevision}:{path:Paths;deskInkRevision:string}) {
      <a className="desk-object desk-folder" href={path('/about/')}><span>About</span></a>
     </nav>
     <DeskEffects art={path('/media/desk-1536.webp')} paper={ink('desk-resume-paper.webp')} teal={ink('desk-teal-wash.webp')} bloom={ink('desk-vermilion-bloom.webp')}/>
+    <canvas className="desk-flip" width="1200" height="800" aria-hidden="true" hidden/>
+    <button type="button" className="desk-rattle" aria-label="Shake the desk" hidden/>
+    <span className="desk-flip-status" role="status"/>
    </div>
  </section>;
 }
