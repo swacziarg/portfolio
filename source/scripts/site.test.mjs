@@ -280,10 +280,12 @@ test('Repeat desk blasts use the current shard poses and cancel the old rebuild'
  assert.match(home,/scatterAndPlay\(origin,token,from,charge\)/);
  assert.match(home,/const anchor=from\?\.\[i\]/);
 });
-test('Desk hold strength ramps up continuously and pauses a pending rebuild',()=>{
+test('Desk hold strength ramps up and an uninterrupted rebuild consumes the hold',()=>{
  const home=read('/');
  assert.match(home,/clip\(\(ms-TAP_MS\)\/\(FULL_CHARGE_MS-TAP_MS\)\)/);
- assert.match(home,/if\(press\)\{deferredRebuild=beginRebuild;return;\}/);
+ assert.match(home,/animate\(assemblyLength,rebuild,completeRebuild,token\)/);
+ assert.match(home,/function completeRebuild\(\)\{\s*const gesture=press;\s*press=null/);
+ assert.doesNotMatch(home,/deferredRebuild|if\(!press&&last/);
  assert.match(home,/strength=\(\.84\+rand\(\)\*\.34\)\*\(1\+1\.72\*charge\)/);
 });
 test('Desk charge ring shakes only at full power; flying shards have no separate shadows',()=>{

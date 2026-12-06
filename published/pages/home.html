@@ -349,7 +349,7 @@ permalink: /index.html
   });
  }
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- let clicks=0, pieces, shards, impactPoint, impactCharge=0, deferredRebuild, cascade, contactsPaint, plume, burstLength, assemblyLength, active=false, frame, timer, shake, run=0, burstSerial=0, art, dotShard, dotX, dotY, shownPoses;
+ let clicks=0, pieces, shards, impactPoint, impactCharge=0, cascade, contactsPaint, plume, burstLength, assemblyLength, active=false, frame, timer, shake, run=0, burstSerial=0, art, dotShard, dotX, dotY, shownPoses;
  const clip=(n)=>Math.max(0,Math.min(1,n));
  const ease=(n)=>{n=clip(n);return n*n*(3-2*n);};
  const mix=(a,b,t)=>a+(b-a)*t;
@@ -1028,31 +1028,39 @@ permalink: /index.html
  function set(mode){scene.dataset.deskState=mode;}
  function finish(){
   run+=1;clearTimeout(timer);cancelAnimationFrame(frame);
-  active=false;press=null;pulse=null;stopInk();deferredRebuild=null;shownPoses=null;clicks=0;scene.dataset.deskClicks='0';set('idle');canvas.hidden=true;nav.inert=false;
+  active=false;press=null;pulse=null;stopInk();shownPoses=null;clicks=0;scene.dataset.deskClicks='0';set('idle');canvas.hidden=true;nav.inert=false;
   button.removeAttribute('aria-disabled');status.textContent='Desk restored.';
  }
  function animate(duration,draw,done,token){
-  let last=null,elapsed=0;
+  let start=null;
   function tick(now){
    if(token!==run)return;
-   if(!press&&last!==null)elapsed+=now-last;
-   last=now;
-   const t=clip(elapsed/duration);
+   if(start===null)start=now;
+   const t=clip((now-start)/duration);
    draw(t);
    if(t<1)frame=requestAnimationFrame(tick);else done();
   }
   frame=requestAnimationFrame(tick);
+ }
+ function completeRebuild(){
+  const gesture=press;
+  press=null;
+  // Consume the hold before firing, so lifting the same finger can't
+  // trigger another blast after the rebuild has already detonated it.
+  if(!gesture||!scatterAgain(gesture,performance.now()-gesture.at))finish();
  }
  function fallApart(token){
   if(token!==run)return;
   still();set('overturned');status.textContent='Desk overturned.';
   function beginRebuild(){
    if(token!==run)return;
-   if(press){deferredRebuild=beginRebuild;return;}
-   if(reduced.matches){finish();return;}
+   if(reduced.matches){
+    shownPoses=shards.map(p=>[...p.home,0]);
+    completeRebuild();return;
+   }
    scene.dataset.deskDocked='0';
    set('assembling');status.textContent='Putting the desk back together.';
-   animate(assemblyLength,rebuild,finish,token);
+   animate(assemblyLength,rebuild,completeRebuild,token);
   }
   timer=setTimeout(beginRebuild,WAIT);
  }
@@ -1180,7 +1188,6 @@ permalink: /index.html
   const from=shownPoses;
   clearTimeout(timer);cancelAnimationFrame(frame);
   const token=++run;
-  deferredRebuild=null;
   const charge=chargeFor(heldMs);
   pulse=reduced.matches ? null : {
    x:gesture.x,y:gesture.y,at:performance.now(),scale:limit(box.width/W,.69,1.16)*1.22,
@@ -1188,17 +1195,13 @@ permalink: /index.html
   scene.dataset.deskBurstCount=String(Number(scene.dataset.deskBurstCount||1)+1);
   scatterAndPlay(origin,token,from,charge).catch(()=>{if(token===run)finish();});
   wakeInk();
+  return true;
  }
  // Mobile WebKit can omit click on blank, non-interactive parts of the
  // page. Pointer events still give the actual tap point in those areas.
  let press;
  const drift=event=>Math.hypot(event.clientX-press.x,event.clientY-press.y);
- function cancelPress(){
-  press=null;
-  const resume=deferredRebuild;
-  deferredRebuild=null;
-  resume?.();
- }
+ function cancelPress(){press=null;}
  document.addEventListener('pointerdown',event=>{
   if(active&&shownPoses&&event.isPrimary&&event.button===0){
    press={id:event.pointerId,x:event.clientX,y:event.clientY,at:performance.now()};
