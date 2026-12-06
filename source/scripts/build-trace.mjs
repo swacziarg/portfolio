@@ -34,6 +34,8 @@ async function load(name) {
 }
 const upstream = Object.fromEntries(await Promise.all(files.map(async name => [name,await load(name)])));
 const style = await readFile('trace/theme.css','utf8');
+const [paper,pigment] = await Promise.all(['paper','pigment'].map(name=>readFile('trace/'+name+'.webp')));
+const artUrl = (name,bytes) => name+'.webp?v='+sha(bytes).slice(0,12);
 let html = upstream['index.html'].toString('utf8');
 function replaceOnce(pattern, text) {
  if (!pattern.test(html)) throw new Error('Trace markup changed: ' + pattern);
@@ -41,12 +43,15 @@ function replaceOnce(pattern, text) {
 }
 replaceOnce(/<title>[^<]+<\/title>/, '<title>Trace | Simon Wacziarg</title>');
 replaceOnce(/<link rel="icon"[^>]+>/, '<link rel="icon" type="image/png" href="../watercolor-icon-32.png">');
-replaceOnce(/<\/head>/, '<link rel="canonical" href="'+canonical+'"><link rel="stylesheet" href="theme.css?v='+sha(style).slice(0,12)+'"></head>');
+replaceOnce(/<\/head>/, '<link rel="canonical" href="'+canonical+'"><link rel="stylesheet" href="theme.css?v='+sha(style).slice(0,12)+'"><link rel="preload" as="image" href="'+artUrl('paper',paper)+'"></head>');
 replaceOnce(/<header class="site-head">/, '<header class="site-head"><a class="trace-desk" href="../"><span aria-hidden="true">←</span> Desk</a>');
+replaceOnce(/<canvas id="board"/, '<canvas id="board" data-paper-art="'+artUrl('paper',paper)+'" data-pigment-art="'+artUrl('pigment',pigment)+'"');
 await mkdir('dist/trace',{recursive:true});
 await Promise.all([
  writeFile('dist/trace/index.html',html),
  writeFile('dist/trace/theme.css',style),
+ writeFile('dist/trace/paper.webp',paper),
+ writeFile('dist/trace/pigment.webp',pigment),
  ...files.slice(1).map(name=>writeFile('dist/trace/'+name,upstream[name])),
 ]);
 console.log('Built portfolio Trace from ' + release.commit.slice(0,10));

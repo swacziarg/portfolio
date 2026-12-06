@@ -15,12 +15,11 @@
  --type:"Inter Tight",Arial,sans-serif;
  --serif:var(--type);
  --trace-tile:#fffaf0;
- --trace-wall:#694e39;
- --trace-wall-mark:#dac4a7;
- --trace-lines:#dbccb7;
+ --trace-wall:#a83e24;
+ --trace-wall-mark:#fff1d3;
+ --trace-lines:#9f77527f;
  --trace-map-paper:#f2e7d4;
  --trace-map-lines:#d9c6ab;
- --trace-ink-grain:1;
  font-family:var(--type);
 }
 .site-head {
@@ -50,8 +49,10 @@
 }
 .trace-desk:hover {text-decoration:underline}
 #new-board {justify-self:end}
+.primary:hover:not(:disabled) {background:#442b1f}
+.neuron.intro-active {background:#f1ddc2;outline-color:#cfa87e}
 #trace .board-heading h2,#trace .field-notes h2,#trace .next-pattern h2 {font-weight:620;letter-spacing:-.035em}
-.board-wrap {border-color:#a28a72;background:var(--trace-tile)}
+.board-wrap {border-color:#ba8a6c;background:var(--trace-tile);box-shadow:1px 3px 5px #54321815}
 .direction-pad button {font-family:system-ui,sans-serif;background:#fbf1e2;border-color:#cbb79d;border-bottom-color:#a99479;box-shadow:0 1px 0 #ddcbb1}
 .direction-pad button:active {background:#e9d8bf;box-shadow:none}
 .mode-control .selected {background:#fff8eb;border-color:#ccb79b}

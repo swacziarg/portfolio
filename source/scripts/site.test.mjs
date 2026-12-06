@@ -88,7 +88,8 @@ test('Illustrated objects are links and the real game replaces the sampler',()=>
 test('Trace is available on the portfolio with a separate theme and the standalone canonical',()=>{
  const game=read('/trace/');
  assert.match(game,/<link rel="canonical" href="https:\/\/swacziarg\.github\.io\/trace-grid-memory\/"/);
- assert.match(game,/<canvas id="board"/);
+ assert.match(game,/<canvas id="board" data-paper-art="paper\.webp\?v=.*?" data-pigment-art="pigment\.webp\?v=/);
+ assert.ok(existsSync('dist/trace/paper.webp')&&existsSync('dist/trace/pigment.webp'));
  assert.match(game,/href="theme\.css\?v=/);
  assert.match(game,/<a class="trace-desk" href="\.\.\/"/);
  assert.match(read('/projects/trace/'),/class="btn dark" href="[^"]*trace\/">Play Trace/);
