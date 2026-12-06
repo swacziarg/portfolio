@@ -20,7 +20,6 @@ function pagePath(file) {
 }
 
 function place(file) {
-  if (file.startsWith('exhibits/')) return 'published/assets/'+file;
   if (file.startsWith('fonts/')) return 'published/assets/'+file;
   if (file.startsWith('media/')) {
     const name=file.slice('media/'.length);
@@ -37,7 +36,6 @@ function relocateHtml(html,file) {
            .replaceAll(mount+'about-gallery.css',assets+'about-gallery.css')
            .replaceAll(mount+'desk-rattle.css',assets+'desk-rattle.css');
   for(const shared of atRoot) html=html.replaceAll(assets+'images/'+shared,mount+shared);
-  if(file.startsWith('exhibits/')) html=html.replaceAll(mount+'exhibits/cpu-gpu/style.css',assets+'exhibits/cpu-gpu/style.css').replaceAll(mount+'exhibits/cpu-gpu/view.mjs',assets+'exhibits/cpu-gpu/view.mjs');
   if(file==='lab/index.html') html=html.replaceAll(mount+'assets/',assets+'legacy/');
   if(file==='trace/index.html') {
     html=html.replace(/((?:href|src|data-paper-art|data-pigment-art)=")((?:style\.css|theme\.css|app\.mjs|paper\.webp|pigment\.webp)(?=[?"]))/g,

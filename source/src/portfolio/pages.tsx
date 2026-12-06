@@ -1,6 +1,5 @@
 import React from 'react';
 import type { ReactNode } from 'react';
-import { ChipMark, CpuGpu } from '../exhibits/cpu-gpu';
 import { DeskEffects } from '../desk/effects';
 import { person, projects, jobs, type Project } from './data';
 
@@ -55,7 +54,6 @@ function Home({path,deskInkRevision}:{path:Paths;deskInkRevision:string}) {
     <button type="button" className="desk-rattle" aria-label="Shake the desk" hidden/>
     <span className="desk-flip-status" role="status"/>
    </div>
-   <a className="desk-lab-link" href={path('/exhibits/cpu-gpu/')}><ChipMark/><span>CPU vs. GPU</span></a>
  </section>;
 }
 const aboutIntro = 'Hi, I’m Simon. I’m from LA and I’m wrapping up my degree in CS and philosophy at UW–Madison.';
@@ -177,8 +175,7 @@ export function pages(path:Paths, articles:Record<string,ReactNode>, pdfRevision
   {path:'/',name:'Home',title:'Simon Wacziarg | Software Engineer & Product Builder | UW–Madison',description:intro,kind:'ProfilePage',
    view:<Home path={path} deskInkRevision={deskInkRevision}/>},
   {path:'/projects/',name:'Projects',title:'Software Projects | Simon Wacziarg',description:'Explore Shotz and Trace, with technical decisions, release evidence, and links to the live products or public source.',
-   view:<React.Fragment><Intro label="Selected work" title="Projects" desc=""/><div className="work-list">{projects.map(p=><Work key={p.slug} p={p} path={path} heading="h2"/>)}</div><p className="read-next"><a href={path('/exhibits/cpu-gpu/')}>Play CPU vs. GPU</a></p></React.Fragment>},
-  {path:'/exhibits/cpu-gpu/',name:'CPU vs. GPU',title:'CPU vs. GPU Databases | Simon Wacziarg',description:'Move data tiles between RAM and GPU memory in an interactive exhibit about query parallelism, transfer costs, and memory capacity.',view:<CpuGpu/>},
+   view:<React.Fragment><Intro label="Selected work" title="Projects" desc=""/><div className="work-list">{projects.map(p=><Work key={p.slug} p={p} path={path} heading="h2"/>)}</div></React.Fragment>},
   {path:'/about/',name:'About',title:'About Simon Wacziarg',description:aboutIntro,view:<About path={path}/>},
   {path:'/experience/',name:'Experience',title:'Engineering & Data Experience | Simon Wacziarg',description:'Simon Wacziarg’s experience includes backend engineering at MenuFit, product analytics at Shoptimus AI, and reporting automation at Aristotle.',
    view:<React.Fragment><Intro label="Professional experience" title="Experience" desc=""/><JobList heading="h2"/><div className="read-next"><a href={path('/resume/')}>Résumé</a><a href={path('/projects/')}>Projects</a></div></React.Fragment>},

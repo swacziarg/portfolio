@@ -44,7 +44,7 @@ for(const [file,absolute] of files){
     verify(new URL(match[1],new URL(file,website)),file);
   }
 }
-const required=['/index.html','/404.html','/about/','/contact/','/experience/','/exhibits/cpu-gpu/','/lab/','/projects/','/projects/shotz/','/projects/trace/','/resume/','/trace/','/writing/'];
+const required=['/index.html','/404.html','/about/','/contact/','/experience/','/lab/','/projects/','/projects/shotz/','/projects/trace/','/resume/','/trace/','/writing/'];
 assert.deepEqual([...pages.keys()].sort(),required.sort());
 for(const requiredFile of ['robots.txt','sitemap.xml','simon-wacziarg-resume.pdf','watercolor-share.png']){
   assert.ok(files.has(requiredFile),requiredFile);

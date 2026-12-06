@@ -5,7 +5,6 @@
 - Write page copy and metadata in `source/src/portfolio/`, case studies in `source/content/projects/`, and shared styles in `source/public/`. The paper turn, desk interactions, and About gallery live under `source/src/`.
 - Build scripts, the local preview server, release scripts, and regression tests are grouped under `source/tooling/`.
 - Edit the portfolio-specific Trace theme in `source/trace/theme.css`. Gameplay lives in the [standalone Trace repository](https://github.com/swacziarg/trace-grid-memory). The exact upstream commit and file hashes are in `source/trace/release.json`. For an offline build, set `TRACE_SOURCE_DIR` to an exact checkout of that commit.
-- The CPU vs. GPU exhibit has static markup in `source/src/exhibits/` and a small interactive model in `source/public/exhibits/cpu-gpu/`. Keep the timings illustrative, not benchmark claims.
 - `published/pages/` contains rendered pages with Jekyll permalinks. Do not hand-edit them. `published/assets/` contains both generated styles/Trace files and the canonical media and fonts. The build copies the media and fonts; they are not duplicated under `source/`.
 - The PDF, icons, and sharing images at the root are canonical assets. Keep their filenames stable so existing links work. The old lab remains at `/lab/`; its HTML and JavaScript are a [frozen snapshot](https://github.com/swacziarg/portfolio/tree/8ccce85b7ca232b8616401ddc19979c79a1ae4f0/source/src/lab), not part of the portfolio app.
 
