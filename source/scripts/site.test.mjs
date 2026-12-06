@@ -304,6 +304,13 @@ test('Shards settle from sustained motion thresholds, not a fixed stop',()=>{
  assert.match(home,/Math\.hypot\(x-px,y-py\)<\.32/);
  assert.match(home,/if\(settled>=18\)break/);
 });
+test('Shard friction ramps in at contact and grounded layering stays stable',()=>{
+ const home=read('/');
+ assert.match(home,/const sy=Math\.sign\(o\.sy\|\|o\.floorScale\)/);
+ assert.match(home,/o\.contactAge\+=STEP/);
+ assert.match(home,/const layer=o\.z>3\?o\.z\+1:o\.landOrder/);
+ assert.doesNotMatch(home,/o\.vy=Math\.min\(o\.vy,-incoming/);
+});
 test('Desk flip stays on the homepage and preserves existing artwork links',()=>{
  const home=read('/');
  assert.match(home,/<button type="button" class="desk-rattle" aria-label="Shake the desk" hidden/);

@@ -615,14 +615,17 @@ permalink: /index.html
  function tip(p){return p.home;}
  function outline(o){
   const ca=Math.cos(o.angle),sa=Math.sin(o.angle);
+  // Match the corners that are actually drawn. Only an edge-on shard
+  // gets a minimum thickness so its convex hull stays solvable.
+  const sy=Math.sign(o.sy||o.floorScale)*Math.max(.16,Math.abs(o.sy));
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
   const points=o.p.shape.hull.map(([x,y])=>{
-   x*=o.sx;y*=o.floorScale;
+   x*=o.sx;y*=sy;
    const u=o.x+x*ca-y*sa,v=o.y+x*sa+y*ca;
    x0=Math.min(x0,u);y0=Math.min(y0,v);x1=Math.max(x1,u);y1=Math.max(y1,v);
    return [u,v];
   });
-  if(o.floorScale<0)points.reverse();
+  if(sy<0)points.reverse();
   return {points,x0,y0,x1,y1};
  }
  function manifold(a,b){
@@ -697,7 +700,7 @@ permalink: /index.html
   let seed=(entropy^Math.imul(++burstSerial,0x9e3779b9)^Math.round(ix)*3049^Math.round(iy)*1033)>>>0;
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   const strength=(.84+rand()*.34)*(1+1.72*charge),wakeX=(rand()-.5)*108,wakeY=(rand()-.5)*64;
-  let contacts=0,hops=0,settled=0;
+  let contacts=0,hops=0,settled=0,nextLandOrder=0;
   contactsPaint=[];
   const bodies=shards.map((p,i)=>{
    const group=p.group,mass=Math.max(.32,p.area/1500)*density[group];
@@ -712,7 +715,7 @@ permalink: /index.html
    const dx=x-ix,dy=y-iy,d=Math.hypot(dx,dy),fan=[1.22,1.12,2.32,1.92][group];
    const a=(d<8?rand()*Math.PI*2:Math.atan2(dy,dx))+(rand()-.5)*fan*(from ? .42 : 1);
    const impulse=limit((970+1540/(1+(d/200)**1.34))*(.57+rand()*.97)*strength/Math.sqrt(.68+mass),390,2450+1550*charge);
-   return {p,group,release,comX,comY,x,y,z:0,stack:0,angle,sx,sy,
+   return {p,group,release,comX,comY,x,y,z:0,stack:0,stackGoal:0,contactAge:0,grip:0,landOrder:0,angle,sx,sy,
     im:1/mass,ii:1/(mass*p.shape.spread),
     vx:Math.cos(a)*impulse+wakeX/Math.sqrt(.7+mass),
     vy:Math.sin(a)*impulse*.94+28+wakeY/Math.sqrt(.7+mass),
@@ -748,12 +751,10 @@ permalink: /index.html
     const power=touch(o,wall,{nx,ny,x:point[0],y:point[1]},edgeFriction[o.group],landing?restitution[o.group]:.31);
     if(power>165)contactPaint(o,ms,power*.7,point[0],point[1]-o.z*.83);
     o.x-=nx*amount;o.y-=ny*amount;
-    if(landing&&incoming>112){
-     o.vy=Math.min(o.vy,-incoming*restitution[o.group]);hops++;
-    }else if(landing&&Math.abs(o.vy)<67){
-     o.vy=0;
-     o.vx*=.83;o.spin*=.81;
-    }
+    if(landing&&incoming>112&&power>55)hops++;
+    // Bounce and rotation come from the impulse at the corner, not
+    // a second rebound or a horizontal brake applied on every frame.
+    if(landing&&o.vy>0)o.vy*=.28;
    }
    if(o.vx<-70&&edge.x0<left+36)o.vx+=Math.min(36,left+36-edge.x0)*STEP*20;
    if(o.vx>70&&edge.x1>right-36)o.vx-=Math.min(36,edge.x1-right+36)*STEP*20;
@@ -783,11 +784,11 @@ permalink: /index.html
     o.vx*=drag;o.vy*=drag;
     // Gravity pulls each shard toward the screen floor, not the artwork's frame.
     // The depth channel is separate and gives the initial burst its lift.
-    if(floor&&o.loaded&&o.vy>=0&&o.vy<112)o.vy=0;
+    if(floor&&o.loaded&&o.vy>=0&&o.vy<112)o.vy*=Math.exp(-STEP*32);
     else o.vy+=STEP*([1900,2050,1460,1600][i]);
     if(o.loaded){
      const speed=Math.abs(o.vx);
-     o.vx*=Math.max(0,speed-STEP*ground[i])/Math.max(1,speed);
+     o.vx*=Math.max(0,speed-STEP*ground[i]*(.22+.78*o.grip))/Math.max(1,speed);
     }
     if(!floor){
      // Thin sheets react to the gust and flutter; dense shards mostly keep momentum.
@@ -805,7 +806,7 @@ permalink: /index.html
       }else o.vz=0;
      }
     }
-    o.spin*=Math.exp(-(floor?4.6:1.1)*STEP);
+    o.spin*=Math.exp(-(floor?1.9+2.7*o.grip:1.1)*STEP);
     o.x+=o.vx*STEP;o.y+=o.vy*STEP;o.angle+=o.spin*STEP;
     o.sx=mix(o.sx,.94,STEP*8);o.sy=mix(o.sy,o.floorScale,STEP*(floor?13:7));
     o.bounds=contain(o,ms);
@@ -815,6 +816,7 @@ permalink: /index.html
    const supports=[];
    for(const o of visible){
     const floor=o.z===0&&o.vz===0;
+    o.stackGoal=0;
     o.loaded=floor&&(o.supported||(o.loadY!==undefined&&Math.abs(o.y-o.loadY)<3));
    }
    for(let i=0;i<visible.length;i++)for(let j=i+1;j<visible.length;j++){
@@ -830,7 +832,7 @@ permalink: /index.html
     }
     // Thin scraps can end up layered instead of being forced into a flat packing.
     if(paper&&a.z<1&&b.z<1&&speed<95&&m.depth<15){
-     if(a.y<b.y)b.stack=Math.max(b.stack,2.4);else a.stack=Math.max(a.stack,2.4);
+     if(a.y<b.y)b.stackGoal=2.4;else a.stackGoal=2.4;
      continue;
     }
     const hit=touch(a,b,m,Math.sqrt(edgeFriction[a.group]*edgeFriction[b.group]),paper ? .11 : .25);
@@ -855,17 +857,27 @@ permalink: /index.html
    }
    for(const o of visible){
     if(o.loaded){
+     if(!o.landOrder)o.landOrder=++nextLandOrder;
      if(o.supported||supports.some(([above,below])=>above===o&&below.loaded))o.loadY=o.y;
-     if(o.vy>=0&&o.vy<112)o.vy=0;
-     const drag=Math.exp(-STEP*16);
+     o.contactAge+=STEP;
+     // Slippery paper slides a little longer than a dense chunk of wood.
+     o.grip=ease(o.contactAge/[.24,.29,.46,.38][o.group]);
+     if(o.vy>=0&&o.vy<112)o.vy=o.vy<1?0:o.vy*Math.exp(-STEP*32);
+     const drag=Math.exp(-STEP*(2.5+11.5*o.grip));
      o.vx*=drag;o.spin*=drag;
-    }else o.loadY=undefined;
+    }else{
+     o.loadY=undefined;o.contactAge=Math.max(0,o.contactAge-STEP*2);
+     o.grip=ease(o.contactAge/[.24,.29,.46,.38][o.group]);
+    }
+    o.stack=mix(o.stack,o.stackGoal,STEP*13);
    }
    cascade.push(bodies.map((o,i)=>{
     if(!o.started)return from?.[i] ?? [...childPose(tip(o.p.parent,o.group,ms),o.p.ox,o.p.oy),0];
     const flutter=o.z>1&&o.group>=2 ? .075*Math.sin(ms*.029+o.angle) : 0;
     const swell=1+o.z*.00145;
-    return [...childPose([o.x,o.y-o.z*.83-o.stack,o.angle,o.sx*swell,(o.sy+flutter)*swell],-o.comX,-o.comY),o.z+o.stack];
+    // At ground level keep a stable paint order as scraps rub together.
+    const layer=o.z>3?o.z+1:o.landOrder/(shards.length+1);
+    return [...childPose([o.x,o.y-o.z*.83-o.stack,o.angle,o.sx*swell,(o.sy+flutter)*swell],-o.comX,-o.comY),layer];
    }));
    // Do not cut the blast to a fixed duration. End only when every
    // shard has stayed grounded and its resolved pose is no longer moving.
