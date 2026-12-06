@@ -175,6 +175,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .desk-maze-preview{mix-blend-mode:multiply}
 
 .desk-ink path{opacity:0;stroke-dasharray:1;stroke-dashoffset:1;animation:var(--pen-state) var(--pen-time) ease-out both;animation-delay:var(--pen-at)}
+.desk-ink .desk-pen-lead{animation-timing-function:linear}
 .desk-phone-blot{opacity:var(--blot)}
 .desk-phone-travel{opacity:0;animation:var(--phone-trip,none)}
 .desk-phone-core{transform-origin:0 0;animation:var(--phone-roll,none)}
@@ -183,32 +184,41 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .desk-paper-back{opacity:1;animation:var(--paper-back,none)}
 .desk-paper-front{opacity:0;animation:var(--paper-front,none)}
 
-.desk-scene:has(.desk-phone:focus-visible) .desk-effects{--pen-state:desk-draw;--blot:1;--phone-trip:desk-ink-hop .81s both;--phone-roll:desk-ink-breathe .95s both;--phone-bloom:desk-wet-bloom .55s .64s both}
+.desk-scene:has(.desk-phone:focus-visible) .desk-effects{--pen-state:desk-draw;--blot:1;--phone-trip:desk-ink-to-letter 1s both;--phone-roll:desk-ink-absorb 1s both;--phone-bloom:desk-wet-bloom .25s .74s both}
 .desk-scene:has(.desk-folder:focus-visible) .desk-effects{--paper-trip:desk-paper-place 1.42s both;--paper-back:desk-paper-behind 1.42s linear both;--paper-front:desk-paper-ahead 1.42s linear both}
 @media(hover:hover) and (pointer:fine){
 
- .desk-scene:has(.desk-phone:hover) .desk-effects{--pen-state:desk-draw;--blot:1;--phone-trip:desk-ink-hop .81s both;--phone-roll:desk-ink-breathe .95s both;--phone-bloom:desk-wet-bloom .55s .64s both}
+ .desk-scene:has(.desk-phone:hover) .desk-effects{--pen-state:desk-draw;--blot:1;--phone-trip:desk-ink-to-letter 1s both;--phone-roll:desk-ink-absorb 1s both;--phone-bloom:desk-wet-bloom .25s .74s both}
  .desk-scene:has(.desk-folder:hover) .desk-effects{--paper-trip:desk-paper-place 1.42s both;--paper-back:desk-paper-behind 1.42s linear both;--paper-front:desk-paper-ahead 1.42s linear both}
 }
-@keyframes desk-ink-hop{
+/* The first d starts at 740ms. From 74% on, the bead tracks its
+   normalized linear stroke in desk coordinates until the pigment is absorbed. */
+@keyframes desk-ink-to-letter{
  0%{opacity:1;transform:translate(0,0);animation-timing-function:ease-out}
- 23%{transform:translate(-2px,2px);animation-timing-function:cubic-bezier(.24,.6,.52,1)}
- 51%{transform:translate(5px,-12px);animation-timing-function:ease-in}
- 76%{transform:translate(11px,-2px);animation-timing-function:ease-out}
- 100%{opacity:1;transform:translate(10px,0)}
+ 16%{transform:translate(5px,3px);animation-timing-function:cubic-bezier(.34,.68,.54,1)}
+ 39%{transform:translate(-7px,-22px);animation-timing-function:cubic-bezier(.39,0,.63,1)}
+ 61%{transform:translate(-39px,-55px);animation-timing-function:cubic-bezier(.32,.35,.55,1)}
+ 74%{transform:translate(-66.99px,-77.83px);animation-timing-function:linear}
+ 77.5%{transform:translate(-72.03px,-84.32px)}
+ 81%{transform:translate(-78.88px,-81.38px)}
+ 84.5%{transform:translate(-78.43px,-73.38px)}
+ 88%{transform:translate(-71.55px,-69.39px)}
+ 91.5%{transform:translate(-66.66px,-75.52px)}
+ 95%,100%{opacity:1;transform:translate(-65.2px,-83.75px)}
 }
-@keyframes desk-ink-breathe{
+@keyframes desk-ink-absorb{
  0%{opacity:1;transform:scale(1)}
- 23%{transform:rotate(-13deg) scale(1.14,.82)}
- 50%{transform:rotate(16deg) scale(.92,1.13)}
- 70%{opacity:1;transform:rotate(31deg) scale(1.22,.91)}
- 100%{opacity:0;transform:rotate(43deg) scale(.78)}
+ 16%{transform:rotate(11deg) scale(1.13,.83)}
+ 39%{transform:rotate(-18deg) scale(.84,1.08)}
+ 61%{transform:rotate(-36deg) scale(.70,.81)}
+ 74%{opacity:1;transform:rotate(-45deg) scale(.47,.38)}
+ 84.5%{opacity:.85;transform:rotate(-45deg) scale(.28)}
+ 94%,100%{opacity:0;transform:rotate(-45deg) scale(.12)}
 }
 @keyframes desk-wet-bloom{
- 0%{opacity:0;transform:scale(.16) rotate(-12deg)}
- 29%{opacity:.92;transform:scale(.68) rotate(-5deg)}
- 68%{opacity:.58;transform:scale(1.03) rotate(3deg)}
- 100%{opacity:0;transform:scale(1.18) rotate(7deg)}
+ from{opacity:0;transform:scale(.35)}
+ 28%{opacity:.33;transform:scale(.64)}
+ to{opacity:0;transform:scale(.98)}
 }
 @keyframes desk-draw{from{stroke-dashoffset:1;opacity:0}5%{opacity:1}to{stroke-dashoffset:0;opacity:1}}
 @keyframes desk-paper-place{
