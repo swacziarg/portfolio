@@ -6,6 +6,16 @@ const release = JSON.parse(await readFile('trace/release.json','utf8'));
 const files = ['index.html','style.css','app.mjs','engine.mjs'];
 const repository = 'https://raw.githubusercontent.com/swacziarg/trace-grid-memory/';
 const canonical = 'https://swacziarg.github.io/trace-grid-memory/';
+const publicUrl = new URL('trace/', process.env.SITE_URL ?? 'https://swacziarg.github.io/portfolio/').href;
+const description = 'Walk a route, rotate the board, and retrace it. A spatial memory game by Simon Wacziarg.';
+const image = canonical + 'trace-preview.jpg';
+const preview = [
+ ['og:type','website'], ['og:title','Trace | A spatial memory game'],
+ ['og:description',description], ['og:url',publicUrl], ['og:image',image],
+ ['og:image:width','1200'], ['og:image:height','627'],
+ ['og:image:alt','Trace title and a game board with a route of colored tiles.'],
+].map(([property,content])=>'<meta property="'+property+'" content="'+content+'">').join('');
+
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 if (!/^[a-f0-9]{40}$/.test(release.commit)) throw new Error('Pin Trace to a Git commit.');
 
@@ -56,7 +66,7 @@ replaceOnce(/(<script type="module" src="app\.mjs[^"]*"><\/script>)<\/body>/,
 replaceOnce(/initial-scale=1"/, 'initial-scale=1, viewport-fit=cover"');
 replaceOnce(/<title>[^<]+<\/title>/, '<title>Trace | Simon Wacziarg</title>');
 replaceOnce(/<link rel="icon"[^>]+>/, '<link rel="icon" type="image/png" href="../watercolor-icon-32.png">');
-replaceOnce(/<\/head>/, '<link rel="canonical" href="'+canonical+'"><link rel="stylesheet" href="theme.css?v='+sha(style).slice(0,12)+'"><link rel="preload" as="image" href="'+artUrl('paper',paper)+'"><meta name="theme-color" content="#f6ede0"><script>'+armPageTurn+'</script></head>');
+replaceOnce(/<\/head>/, '<link rel="canonical" href="'+canonical+'"><link rel="stylesheet" href="theme.css?v='+sha(style).slice(0,12)+'"><link rel="preload" as="image" href="'+artUrl('paper',paper)+'"><meta name="description" content="'+description+'"><meta name="twitter:card" content="summary_large_image">'+preview+'<meta name="theme-color" content="#f6ede0"><script>'+armPageTurn+'</script></head>');
 // Separate reading from navigation so the two actions stay in view on phones.
 html = html.replace(/(<section id="intro-(?:science|game)"[^>]*>)([\s\S]*?)(<div class="onboarding-bottom">)([\s\S]*?)(<\/div>\s*<\/section>)/g,
  (_, section, reading, footer, actions, end) => {
