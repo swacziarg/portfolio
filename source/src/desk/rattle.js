@@ -293,8 +293,9 @@
  }
  function still(){
   clear();
-  shownPoses=shards.map(p=>[...p.end,0]);
-  shards.forEach((p,i)=>piece(p,shownPoses[i]));
+  shownPoses=shards.map(p=>[...p.end,p.endLayer]);
+  shards.map((p,i)=>({p,pose:shownPoses[i]})).sort((a,b)=>a.pose[5]-b.pose[5])
+   .forEach(({p,pose})=>piece(p,pose));
  }
  function tip(p){return p.home;}
  function outline(o){
@@ -439,9 +440,9 @@
      o.vx*=.83;o.spin*=.81;
     }
    }
-   if(o.vx<0&&edge.x0<left+36)o.vx+=Math.min(36,left+36-edge.x0)*STEP*20;
-   if(o.vx>0&&edge.x1>right-36)o.vx-=Math.min(36,edge.x1-right+36)*STEP*20;
-   if(o.vy<0&&edge.y0<top+36)o.vy+=Math.min(36,top+36-edge.y0)*STEP*24;
+   if(o.vx<-70&&edge.x0<left+36)o.vx+=Math.min(36,left+36-edge.x0)*STEP*20;
+   if(o.vx>70&&edge.x1>right-36)o.vx-=Math.min(36,edge.x1-right+36)*STEP*20;
+   if(o.vy<-70&&edge.y0<top+36)o.vy+=Math.min(36,top+36-edge.y0)*STEP*24;
    return edge.x0>=left&&edge.x1<=right&&edge.y0>=top&&edge.y1<=bottom?edge:outline(o);
   }
   cascade=[];
@@ -451,7 +452,7 @@
    channel.port1.onmessage=resolve;
    channel.port2.postMessage(null);
   });
-  for(let tick=0;tick<=318;tick++){
+  for(let tick=0;;tick++){
    if(performance.now()-slice>7){
     longest=Math.max(longest,performance.now()-slice);
     await pause();
@@ -467,8 +468,9 @@
     o.vx*=drag;o.vy*=drag;
     // Gravity pulls each shard toward the screen floor, not the artwork's frame.
     // The depth channel is separate and gives the initial burst its lift.
-    o.vy+=STEP*([1900,2050,1460,1600][i]);
-    if(o.supported){
+    if(floor&&o.loaded&&o.vy>=0&&o.vy<112)o.vy=0;
+    else o.vy+=STEP*([1900,2050,1460,1600][i]);
+    if(o.loaded){
      const speed=Math.abs(o.vx);
      o.vx*=Math.max(0,speed-STEP*ground[i])/Math.max(1,speed);
     }
@@ -495,6 +497,11 @@
    }
    // Sweep by the left edge so distant pieces never enter the polygon solver.
    const visible=bodies.filter(o=>o.started).sort((a,b)=>a.bounds.x0-b.bounds.x0);
+   const supports=[];
+   for(const o of visible){
+    const floor=o.z===0&&o.vz===0;
+    o.loaded=floor&&(o.supported||(o.loadY!==undefined&&Math.abs(o.y-o.loadY)<3));
+   }
    for(let i=0;i<visible.length;i++)for(let j=i+1;j<visible.length;j++){
     const a=visible[i],b=visible[j],p=a.bounds,q=b.bounds;
     if(q.x0>p.x1)break;
@@ -503,6 +510,9 @@
     const m=manifold(p,q);
     if(!m)continue;
     const paper=a.group>=2&&b.group>=2, speed=Math.hypot(a.vx-b.vx,a.vy-b.vy);
+    if(a.z===0&&a.vz===0&&b.z===0&&b.vz===0&&Math.abs(a.y-b.y)>4){
+     supports.push(a.y<b.y?[a,b]:[b,a]);
+    }
     // Thin scraps can end up layered instead of being forced into a flat packing.
     if(paper&&a.z<1&&b.z<1&&speed<95&&m.depth<15){
      if(a.y<b.y)b.stack=Math.max(b.stack,2.4);else a.stack=Math.max(a.stack,2.4);
@@ -511,9 +521,30 @@
     const hit=touch(a,b,m,Math.sqrt(edgeFriction[a.group]*edgeFriction[b.group]),paper ? .11 : .25);
     if(hit>36)contacts++;
     if(hit>133&&a.z<26&&b.z<26)contactPaint(a,ms,hit,m.x,m.y-Math.min(a.z,b.z)*.83);
-    const correcting=Math.max(0,m.depth-(paper?3.2:.55))*(paper ? .19 : .36)/(a.im+b.im);
+    const quiet=a.loaded&&b.loaded&&speed<40;
+    // A packed pile admits a little compression instead of chasing tiny
+    // overlaps indefinitely and feeding that correction back into motion.
+    const correcting=(quiet?Math.min(.12,Math.max(0,m.depth-1.7)*.07):
+     Math.max(0,m.depth-(paper?3.2:.55))*(paper ? .19 : .36))/(a.im+b.im);
     a.x-=m.nx*correcting*a.im;a.y-=m.ny*correcting*a.im;
     b.x+=m.nx*correcting*b.im;b.y+=m.ny*correcting*b.im;
+   }
+   // Propagate the floor's support through the pile. Without this a
+   // grounded piece pushes into its neighbor under gravity every tick.
+   for(let pass=0;pass<visible.length;pass++){
+    let changed=false;
+    for(const [above,below] of supports)if(below.loaded&&!above.loaded){
+     above.loaded=true;changed=true;
+    }
+    if(!changed)break;
+   }
+   for(const o of visible){
+    if(o.loaded){
+     if(o.supported||supports.some(([above,below])=>above===o&&below.loaded))o.loadY=o.y;
+     if(o.vy>=0&&o.vy<112)o.vy=0;
+     const drag=Math.exp(-STEP*16);
+     o.vx*=drag;o.spin*=drag;
+    }else o.loadY=undefined;
    }
    cascade.push(bodies.map((o,i)=>{
     if(!o.started)return from?.[i] ?? [...childPose(tip(o.p.parent,o.group,ms),o.p.ox,o.p.oy),0];
@@ -521,16 +552,24 @@
     const swell=1+o.z*.00145;
     return [...childPose([o.x,o.y-o.z*.83-o.stack,o.angle,o.sx*swell,(o.sy+flutter)*swell],-o.comX,-o.comY),o.z+o.stack];
    }));
+   // Do not cut the blast to a fixed duration. End only when every
+   // shard has stayed grounded and its resolved pose is no longer moving.
    if(ms>1040){
-    if(bodies.every(o=>o.z<1&&Math.hypot(o.vx,o.vy)<6&&Math.abs(o.spin)<.14))settled++;
-    else settled=0;
-    if(settled>=10)break;
+    const last=cascade.at(-1),prev=cascade.at(-2);
+    const resting=bodies.every((o,i)=>{
+     const [x,y,r]=last[i],[px,py,pr]=prev[i];
+     return o.started&&o.z===0&&o.vz===0&&Math.hypot(o.vx,o.vy)<10&&Math.abs(o.spin)<.35
+      &&Math.hypot(x-px,y-py)<.32&&Math.abs(r-pr)<.003;
+    });
+    settled=resting?settled+1:0;
+    if(settled>=18)break;
    }
   }
   channel.port1.close();channel.port2.close();
   burstLength=(cascade.length-1)*STEP*1000;
   const end=cascade.at(-1);
-  shards.forEach((p,i)=>{p.end=end[i].slice(0,5);});
+  shards.forEach((p,i)=>{p.end=end[i].slice(0,5);p.endLayer=end[i][5];});
+  scene.dataset.deskSettleMs=String(Math.round(burstLength));
   scene.dataset.deskRebounds=String(hops);
   scene.dataset.deskContacts=String(contacts);
   scene.dataset.deskSolveMs=String(Math.round(performance.now()-now));
@@ -760,23 +799,33 @@
   ctx.save();
   ctx.translate(gesture.x+shake*(2.4*Math.sin(time*.065)+.8*Math.sin(time*.11)),
                 gesture.y+shake*1.9*Math.cos(time*.09));
-  ctx.lineCap='round';ctx.lineJoin='round';
-  const trace=(length,r)=>{
-   ctx.beginPath();
-   const count=Math.max(1,Math.ceil(length*86));
-   for(let i=0;i<=count;i++){
-    const angle=-Math.PI/2+2*Math.PI*i/count*length;
-    const wobble=.50*Math.sin(angle*7+.5)+.38*Math.cos(angle*13)+.30*Math.sin(angle*29);
-    const radius=r+wobble;
-    const x=Math.cos(angle)*radius,y=Math.sin(angle)*radius;
-    if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
-   }
-  };
-  trace(1,22);ctx.lineWidth=1.15;ctx.strokeStyle='#6b472c48';ctx.stroke();
   if(charge>0){
-   trace(charge,22);ctx.lineWidth=4.2;ctx.strokeStyle=full?'#b16f3780':'#b47d485d';ctx.stroke();
-   trace(charge,22.4);ctx.lineWidth=2.35;ctx.strokeStyle='#754523e0';ctx.stroke();
-   trace(charge,21.2);ctx.lineWidth=.55;ctx.strokeStyle='#edd1a1b0';ctx.stroke();
+   const start=-Math.PI/2;
+   const sweep=Math.PI*2*charge+.28*ease((charge-.96)/.04);
+   // The centerline stays circular. Only the brush's two ends taper
+   // and split, like pigment catching on the grain of the paper.
+   function wash(color,halfWidth,shift,fray){
+    const steps=Math.max(3,Math.ceil(sweep*28));
+    const tip=Math.min(.32,sweep*.52);
+    const bristle=(d,side)=>{
+     const begin=clip(d/tip),end=clip((sweep-d)/tip);
+     const narrow=.37+.63*ease(Math.min(begin,end));
+     const rag=(1-Math.min(begin,end))*(.29*Math.sin(d*80+side)+.22*Math.cos(d*52-side));
+     return halfWidth*narrow+rag*fray;
+    };
+    ctx.beginPath();
+    for(const side of [1,-1])for(let i=0;i<=steps;i++){
+     const d=(side===1?i:steps-i)/steps*sweep;
+     const a=start+d,r=22+shift+side*bristle(d,side);
+     if(side===1&&i===0)ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r);
+     else ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+    }
+    ctx.closePath();ctx.fillStyle=color;ctx.fill();
+   }
+   wash('#c45d4a65',3.8,.05,1.1);
+   wash(full?'#9c3027df':'#aa3c30d4',2.92,.03,1);
+   wash('#bd5546a0',1.43,-.86,.65);
+   wash('#f4b39a56',.43,-1.62,.4);
   }
   ctx.restore();
   ink.dataset.chargeProgress=charge.toFixed(2);

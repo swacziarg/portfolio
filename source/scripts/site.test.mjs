@@ -289,9 +289,18 @@ test('Desk hold strength ramps up continuously and pauses a pending rebuild',()=
 test('Desk charge ring shakes only at full power; flying shards have no separate shadows',()=>{
  const home=read('/');
  assert.match(home,/const shake=full&&!reduced.matches/);
- assert.match(home,/trace\(charge,22\)/);
+ assert.match(home,/const sweep=Math\.PI\*2\*charge/);
+ assert.match(home,/if\(charge>0\)\{/);
+ assert.doesNotMatch(home,/trace\(1,22\)/);
  assert.match(home,/1\+\.95\*impactCharge/);
  assert.doesNotMatch(home,/g.fillStyle='#4b3117'/);
+});
+test('Shards settle from sustained motion thresholds, not a fixed stop',()=>{
+ const home=read('/');
+ assert.doesNotMatch(home,/tick<=318/);
+ assert.match(home,/o\.z===0&&o\.vz===0&&Math\.hypot\(o\.vx,o\.vy\)<10/);
+ assert.match(home,/Math\.hypot\(x-px,y-py\)<\.32/);
+ assert.match(home,/if\(settled>=18\)break/);
 });
 test('Desk flip stays on the homepage and preserves existing artwork links',()=>{
  const home=read('/');
