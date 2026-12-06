@@ -295,7 +295,7 @@ permalink: /index.html
  const W=800,H=533, WAIT=5000, IMPACT=147, STEP=1/120;
  const scale=canvas.width/W;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- let clicks=0, pieces, shards, impactPoint, cascade, plume, burstLength, assemblyLength, active=false, frame, timer, shake, run=0, art;
+ let clicks=0, pieces, shards, impactPoint, cascade, plume, burstLength, assemblyLength, active=false, frame, timer, shake, run=0, burstSerial=0, art;
  const clip=(n)=>Math.max(0,Math.min(1,n));
  const ease=(n)=>{n=clip(n);return n*n*(3-2*n);};
  const mix=(a,b,t)=>a+(b-a)*t;
@@ -518,8 +518,14 @@ permalink: /index.html
  function simulateScatter([ix,iy]){
   const density=[2.1,2.65,.58,.91], air=[.54,.43,1.55,1.07];
   const ground=[270,230,395,334], restitution=[.31,.39,.12,.21];
-  let seed=(Math.round(ix)*3049+Math.round(iy)*1033+8219)>>>0;
+  // Position controls the force field, but is not the seed: repeated taps vary.
+  const entropy=typeof globalThis.crypto?.getRandomValues==='function'
+   ? globalThis.crypto.getRandomValues(new Uint32Array(1))[0]
+   : Math.floor(Math.random()*4294967296);
+  let seed=(entropy^Math.imul(++burstSerial,0x9e3779b9)^Math.round(ix)*3049^Math.round(iy)*1033)>>>0;
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  const strength=.84+rand()*.34;
+  const wakeX=(rand()-.5)*108,wakeY=(rand()-.5)*64;
   let contacts=0,hops=0,settled=0;
   const bodies=shards.map(p=>{
    const group=p.group;
@@ -531,10 +537,10 @@ permalink: /index.html
    const dx=x-ix,dy=y-iy,d=Math.hypot(dx,dy);
    const fan=[.86,.58,1.52,1.19][group];
    const a=(d<8?(rand()-.5)*Math.PI:Math.atan2(dy,dx))+(rand()-.5)*fan;
-   const impulse=(390+455/(1+(d/185)**1.42))*(.83+rand()*.41)/Math.sqrt(.7+mass);
+   const impulse=(390+455/(1+(d/185)**1.42))*(.70+rand()*.66)*strength/Math.sqrt(.7+mass);
    const r=limit(Math.sqrt(p.area/Math.PI)*.80,14,44);
    return {p,group,release,r,im:1/mass,x,y,z:0,angle,sx,sy,
-    vx:Math.cos(a)*impulse,vy:Math.sin(a)*impulse*.78+12,
+    vx:Math.cos(a)*impulse+wakeX/Math.sqrt(.7+mass),vy:Math.sin(a)*impulse*.78+12+wakeY/Math.sqrt(.7+mass),
     vz:(155+135/(1+(d/133)**1.5))*(.69+rand()*.58)/Math.sqrt(.49+mass*.40),
     spin:(rand()-.5)*(group<2?13:22)/Math.sqrt(.7+mass*.42),
     floorScale:sy<0?-.87:.91,started:false};
