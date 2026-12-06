@@ -1,0 +1,52 @@
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+const release = JSON.parse(await readFile('trace/release.json','utf8'));
+const files = ['index.html','style.css','app.mjs','engine.mjs'];
+const repository = 'https://raw.githubusercontent.com/swacziarg/trace-grid-memory/';
+const canonical = 'https://swacziarg.github.io/trace-grid-memory/';
+const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+if (!/^[a-f0-9]{40}$/.test(release.commit)) throw new Error('Pin Trace to a Git commit.');
+
+async function load(name) {
+ const offline = process.env.TRACE_SOURCE_DIR;
+ let body;
+ if (offline) body = await readFile(join(offline,name));
+ else {
+  for (let attempt=1; attempt<=3; attempt++) {
+   try {
+    const response = await fetch(repository + release.commit + '/' + name, {
+     redirect:'error', signal:AbortSignal.timeout(12000),
+    });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    body = Buffer.from(await response.arrayBuffer());
+    break;
+   } catch (error) {
+    if (attempt === 3) {
+     throw new Error('Could not fetch Trace ' + name + '. Use TRACE_SOURCE_DIR for an offline build.', {cause:error});
+    }
+   }
+  }
+ }
+ if (sha(body) !== release.sha256[name]) throw new Error('Trace checksum mismatch: ' + name);
+ return body;
+}
+const upstream = Object.fromEntries(await Promise.all(files.map(async name => [name,await load(name)])));
+const style = await readFile('trace/theme.css','utf8');
+let html = upstream['index.html'].toString('utf8');
+function replaceOnce(pattern, text) {
+ if (!pattern.test(html)) throw new Error('Trace markup changed: ' + pattern);
+ html = html.replace(pattern,text);
+}
+replaceOnce(/<title>[^<]+<\/title>/, '<title>Trace | Simon Wacziarg</title>');
+replaceOnce(/<link rel="icon"[^>]+>/, '<link rel="icon" type="image/png" href="../watercolor-icon-32.png">');
+replaceOnce(/<\/head>/, '<link rel="canonical" href="'+canonical+'"><link rel="stylesheet" href="theme.css?v='+sha(style).slice(0,12)+'"></head>');
+replaceOnce(/<header class="site-head">/, '<header class="site-head"><a class="trace-desk" href="../"><span aria-hidden="true">←</span> Desk</a>');
+await mkdir('dist/trace',{recursive:true});
+await Promise.all([
+ writeFile('dist/trace/index.html',html),
+ writeFile('dist/trace/theme.css',style),
+ ...files.slice(1).map(name=>writeFile('dist/trace/'+name,upstream[name])),
+]);
+console.log('Built portfolio Trace from ' + release.commit.slice(0,10));

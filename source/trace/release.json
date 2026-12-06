@@ -1,0 +1,9 @@
+{
+  "commit": "4306ee4c3bf9cc30d461ebdabb122b7d84c021ed",
+  "sha256": {
+    "index.html": "6ea6ee59132062c813ad259d45b2222653c621195c1fafdb4866d0a94816c952",
+    "style.css": "ee32f6e46aeaace45b529b11fde4972ea88a3bd684022f8f8805945294d5e509",
+    "app.mjs": "3d343cac890a255c22ef0de20f6dc30fbd6b45800bd0c6c1472304886541d17f",
+    "engine.mjs": "9268f031610b5ec3dadb4af4b900b67bb331e84dbc1953d2314b0ac2675f8df9"
+  }
+}

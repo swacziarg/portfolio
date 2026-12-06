@@ -21,13 +21,16 @@ async function stage(dir, relative = '') {
     const flatAsset = /^(assets|fonts|media)\//.test(path);
     const to = join(out, flatAsset ? entry.name : path);
     const isHtml = extname(path) === '.html';
-    let body = await readFile(from, isHtml || path === 'portfolio.css' ? 'utf8' : undefined);
+    const isTraceTheme = path === join('trace', 'theme.css');
+    let body = await readFile(from, isHtml || isTraceTheme || path === 'portfolio.css' ? 'utf8' : undefined);
     if (isHtml) {
       // Keep the existing public asset URLs when publishing build output.
       body = body.replaceAll(mount + 'media/', mount);
       if (path === 'lab/index.html') body = body.replaceAll(mount + 'assets/', mount);
     } else if (path === 'portfolio.css') {
       body = body.replaceAll('./fonts/', './');
+    } else if (isTraceTheme) {
+      body = body.replaceAll('../fonts/', '../');
     }
     await mkdir(dirname(to), { recursive: true });
     await writeFile(to, body, { flag: 'wx' });

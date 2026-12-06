@@ -39,3 +39,9 @@ node scripts/stage-pages.mjs
 The last command writes to a fresh `.pages/` staging directory. Review the diff, then copy the generated files into the repository root. For later builds, use a new directory name or remove the old staging directory first. Commit the reviewed source and generated changes together; leave `_config.yml` in place.
 
 Trace lives in its [own repository](https://github.com/swacziarg/trace-grid-memory). The legacy `/lab/` URL still works but is not part of the main site navigation.
+
+## Trace
+
+[The portfolio edition](https://swacziarg.github.io/portfolio/trace/) uses the same game files as [standalone Trace](https://swacziarg.github.io/trace-grid-memory/), with a paper theme and a link back to the desk. The game is maintained in the standalone [Trace repository](https://github.com/swacziarg/trace-grid-memory), not in this repository.
+
+To update the portfolio edition after a Trace release, update the commit and four SHA-256 checksums in [the release pin](source/trace/release.json), then rebuild and stage the portfolio as above. The build verifies the pinned files before using them. If working offline, set `TRACE_SOURCE_DIR` to a checkout of that exact Trace commit.

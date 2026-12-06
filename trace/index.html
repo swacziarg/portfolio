@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trace | Simon Wacziarg</title><link rel="icon" type="image/png" href="../watercolor-icon-32.png"><link rel="stylesheet" href="style.css?v=ee32f6e46a"><link rel="canonical" href="https://swacziarg.github.io/trace-grid-memory/"><link rel="stylesheet" href="theme.css?v=8c8fc76a79fd"></head>
+<body><dialog id="onboarding" aria-labelledby="onboarding-title">
+ <section id="intro-science">
+ <div class="onboarding-heading"><span class="eyebrow">1 OF 2</span><h1 id="onboarding-title" tabindex="-1">How does your brain keep track of where you are?</h1></div>
+ <div class="onboarding-panels">
+  <article><span class="panel-number">01</span><canvas id="intro-single" width="300" height="170" role="img" aria-label="One neuron's firing fields repeat in a triangular lattice, with six neighbors around a central field."></canvas><h2>Grid cells</h2><p>A grid cell fires at multiple spots arranged in a repeating grid. One cell alone can’t tell you which spot you’re in.</p></article>
+  <article><span class="panel-number">02</span><canvas id="intro-many" width="300" height="170" role="img" aria-label="Several colored firing patterns overlap, with different scales and offsets."></canvas><h2>Overlapping grids</h2><p>Grid cells fire in patterns with different spacing and offsets. Together, their signals carry information about location.</p></article>
+  <article><span class="panel-number">03</span><canvas id="intro-turn" width="300" height="170" role="img" aria-label="Landmarks and a spatial pattern shown before and after a coordinated rotation."></canvas><h2>Landmarks</h2><p>Landmarks can anchor firing patterns. In Trace, the landmarks and patterns turn with the board.</p></article>
+ </div>
+ <div class="onboarding-bottom"><div><button id="skip-onboarding" class="quiet">Skip intro</button><button id="next-onboarding" class="primary">How to play →</button></div></div>
+ </section>
+ <section id="intro-game" hidden>
+  <div class="onboarding-heading">
+   <span class="eyebrow">2 OF 2</span>
+   <h1 id="game-intro-title" tabindex="-1">How to play</h1>
+  </div>
+  <ol class="game-instructions">
+   <li><h2>Trace a route from S to G.</h2><p>Each tile you visit reveals a pattern. Watch the colors and numbers where you turn.</p></li>
+   <li><h2>Rotate the board.</h2><p>At G, choose “Rotate the world.” Use the landmarks to find your bearings on the turned board.</p></li>
+   <li><h2>Retrace your route.</h2><p>Start at S and repeat the same moves, including any backtracking. Guided mode shows the next three patterns.</p></li>
+  </ol>
+  <div class="onboarding-bottom"><p>Use the arrow keys, WASD, or the on-screen arrows.</p><div><button id="back-onboarding" class="quiet">← Back</button><button id="start-onboarding" class="primary">Build grid →</button></div></div>
+ </section>
+</dialog>
+<dialog id="reset-board" aria-labelledby="reset-title" aria-describedby="reset-copy">
+ <form method="dialog">
+  <h2 id="reset-title">Start a new board?</h2>
+  <p id="reset-copy">This clears your current route.</p>
+  <div class="reset-actions">
+   <button class="quiet" value="keep" autofocus>Keep playing</button>
+   <button class="primary" value="new">New board</button>
+  </div>
+ </form>
+</dialog>
+<main id="trace">
+ <header class="site-head"><a class="trace-desk" href="../"><span aria-hidden="true">←</span> Desk</a>
+  <h1><a class="brand" href="./">Trace</a></h1>
+  <button id="new-board" class="quiet">New board</button>
+ </header>
+ <div class="layout">
+  <section class="play-panel" aria-labelledby="phase-title">
+   <div class="board-heading">
+    <h2 id="phase-title">Walk from S to G.</h2>
+    <div class="metric"><strong id="step-count">0</strong> <span id="step-label">steps</span><span id="mistake-count" hidden> · <strong id="mistakes">0</strong> <span id="mistake-label">mistakes</span></span></div>
+   </div>
+   <div class="board-wrap">
+    <div id="intro-progress" hidden aria-live="polite"><span id="intro-progress-text">Building the grid…</span><button id="skip-build" type="button">Skip animation</button></div>
+    <div id="board-viewport"><canvas id="board" width="896" height="896" tabindex="0" role="img" aria-label="16 by 16 game board. Use arrow keys or WASD to move."></canvas></div>
+    <div id="board-message" class="board-message" hidden><h2 id="message-title"></h2><p id="message-copy"></p><button id="main-action" class="primary">Rotate the world</button></div>
+   </div>
+   <p id="status" role="status" aria-live="polite"></p>
+   <div class="touch-controls">
+   <button id="board-zoom" type="button" class="zoom-button" aria-controls="board-viewport" aria-label="Enlarge board" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="5.5"/><path d="m14 14 4.5 4.5M7.5 10h5"/><path class="zoom-plus" d="M10 7.5v5"/></svg><span>Zoom</span></button>
+   <div class="direction-pad" role="group" aria-label="Movement controls">
+    <button data-direction="up" aria-label="Move up">↑</button>
+    <div><button data-direction="left" aria-label="Move left">←</button><button data-direction="down" aria-label="Move down">↓</button><button data-direction="right" aria-label="Move right">→</button></div>
+   </div>
+   </div>
+   <div id="touch-clues"></div>
+  </section>
+  <aside class="field-notes" aria-label="Game aids">
+   <div id="desktop-clues">
+    <section id="next-pattern" class="next-pattern" aria-label="Next patterns" hidden><h2>Next patterns</h2><div id="next-pattern-chips"></div></section>
+   </div>
+   <section class="mode-panel" aria-labelledby="mode-title">
+    <h2 id="mode-title">Replay mode</h2>
+    <div class="mode-control" role="group" aria-label="Replay mode"><button id="guided" aria-pressed="true" class="selected" title="See the next three patterns">Guided</button><button id="memory" aria-pressed="false" title="Play without a pattern preview">Memory</button></div>
+   </section>
+   <details id="landmarks" class="landmark-panel field-detail">
+    <summary>Landmarks</summary>
+    <div class="landmark-body">
+    <div class="landmark-heading"><span class="screen-compass" title="Screen north stays up">N ↑</span></div>
+    <div class="compass-pair">
+     <figure><figcaption>Original</figcaption><canvas id="reference-compass" width="144" height="144" role="img" aria-label="Original positions of landmark A triangle, B diamond, and C ring"></canvas></figure>
+     <figure id="current-map"><figcaption>Now</figcaption><canvas id="current-compass" width="144" height="144" role="img" aria-label="Current positions of landmark A triangle, B diamond, and C ring"></canvas></figure>
+    </div>
+    <button id="reveal-rotation" class="quiet" hidden>Reveal rotation</button><p id="rotation-answer" hidden></p>
+    </div>
+   </details>
+   <details id="activity" class="field-detail">
+    <summary>Neuron activity</summary>
+    <div id="neurons"></div>
+    <div class="activity-legend"><span><i class="mini-line"></i>Current</span><span id="target-key"><i class="mini-target"></i>Next-step target</span></div>
+   </details>
+   <details class="field-detail">
+    <summary>Board key</summary>
+    <div class="board-footer">
+    <div class="legend"><span><i class="dot start">S</i>Start</span><span><i class="dot goal">G</i>Goal</span><span><i class="dot wall">×</i>Wall</span><span id="path-key"><i class="dot path"></i>Your route</span></div>
+    <span class="keys">Arrow keys or WASD</span>
+   </div>
+    <p>Colored numbers show the active grid cells. A white tile has none.</p>
+    <p>Guided shows the next three patterns. Memory hides them.</p>
+   </details>
+   <button id="replay-again" class="quiet" hidden>Restart replay</button>
+  </aside>
+ </div>
+</main>
+<div id="tile-hover" class="tile-hover" hidden aria-hidden="true"><strong id="hover-title"></strong><canvas id="hover-canvas" width="160" height="160"></canvas><span id="hover-description"></span></div><script type="module" src="app.mjs?v=3d343cac89"></script></body></html>

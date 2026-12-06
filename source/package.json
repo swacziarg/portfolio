@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "npm run build && vite preview --host 0.0.0.0",
-    "build": "tsc -b && vite build && node --import tsx scripts/build-pages.tsx",
+    "build": "tsc -b && vite build && node --import tsx scripts/build-pages.tsx && node scripts/build-trace.mjs",
     "lint": "eslint src scripts/build-pages.tsx vite.config.ts",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc -b --pretty false",

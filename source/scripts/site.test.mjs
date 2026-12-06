@@ -79,10 +79,20 @@ test('Illustrated objects are links and the real game replaces the sampler',()=>
  const home=read('/');
  assert.ok(existsSync('dist/media/desk-800.webp'));
  assert.match(home,/<a class="desk-object desk-phone"[^>]+href="[^"]*projects\/shotz\/"><span>Shotz<\/span><\/a>/);
- assert.match(home,/<a class="desk-object desk-maze" href="https:\/\/swacziarg\.github\.io\/trace-grid-memory\/"><span>Trace<\/span><\/a>/);
+ assert.match(home,/<a class="desk-object desk-maze" href="[^"]*trace\/"><span>Trace<\/span><\/a>/);
  assert.match(home,/<a class="desk-object desk-folder"[^>]+href="[^"]*about\/"><span>About<\/span><\/a>/);
  assert.doesNotMatch(home,/trace-sampler|Rotate the board|I build software you can use/);
  assert.ok(!existsSync('dist/trace-sampler.js'));
+});
+
+test('Trace is available on the portfolio with a separate theme and the standalone canonical',()=>{
+ const game=read('/trace/');
+ assert.match(game,/<link rel="canonical" href="https:\/\/swacziarg\.github\.io\/trace-grid-memory\/"/);
+ assert.match(game,/<canvas id="board"/);
+ assert.match(game,/href="theme\.css\?v=/);
+ assert.match(game,/<a class="trace-desk" href="\.\.\/"/);
+ assert.match(read('/projects/trace/'),/class="btn dark" href="[^"]*trace\/">Play Trace/);
+ assert.ok(existsSync('dist/trace/engine.mjs'));
 });
 
 test('Desk remains the menu and About shows only the personal note and photos',()=>{

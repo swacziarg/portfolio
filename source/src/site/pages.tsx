@@ -32,7 +32,7 @@ function Work({p,path,heading:Heading="h2",eager=false,compact=false}:{p:Project
  return <article className={p.images.length?'work featured-work':'work text-work'}>
   <div className="work-copy"><Heading>{p.name}</Heading><p>{p.summary}</p>
    {!compact&&p.images.length>0&&<Tags items={p.stack}/>}
-   <div className="links"><a className="primary-link" href={path('/projects/'+p.slug+'/')} aria-label={p.name+' case study'}>Case study</a><a href={p.links[0][1]}>{p.slug==='shotz'?'App Store':'Play Trace'}</a></div></div>
+   <div className="links"><a className="primary-link" href={path('/projects/'+p.slug+'/')} aria-label={p.name+' case study'}>Case study</a><a href={p.slug==='trace'?path('/trace/'):p.links[0][1]}>{p.slug==='shotz'?'App Store':'Play Trace'}</a></div></div>
    {p.images.length>0&&<ShotzImage p={p} path={path} eager={eager}/>}
  </article>;
 }
@@ -44,7 +44,7 @@ function Home({path,deskInkRevision}:{path:Paths;deskInkRevision:string}) {
     <picture aria-hidden="true"><source media="(max-width: 650px)" srcSet={path('/media/desk-800.webp')}/><img src={path('/media/desk-1536.webp')} width="1536" height="1024" alt="" decoding="async" fetchPriority="high"/></picture>
     <nav className="desk-nav" aria-label="Projects and about">
      <a className="desk-object desk-phone" href={path('/projects/shotz/')}><span>Shotz</span></a>
-     <a className="desk-object desk-maze" href={projects[1].links[0][1]}><span>Trace</span></a>
+     <a className="desk-object desk-maze" href={path('/trace/')}><span>Trace</span></a>
      <a className="desk-object desk-folder" href={path('/about/')}><span>About</span></a>
     </nav>
     <DeskEffects art={path('/media/desk-1536.webp')} paper={ink('desk-resume-paper.webp')} teal={ink('desk-teal-wash.webp')} bloom={ink('desk-vermilion-bloom.webp')}/>
@@ -103,7 +103,7 @@ function Resume({path,pdfRevision}:{path:Paths;pdfRevision:string}) {
   {name:'NexusPoint', href:'https://nexuspoint.lol/', detail:'A news game built on historical prediction-market prices.'},
   {name:'GazeTrack', href:'https://github.com/swacziarg/GazeTrack', detail:'A prototype for studying what users notice and click.'},
   {name:'HappyApp', href:'https://github.com/swacziarg/HappyApp', detail:'Garmin data and mood trends.'},
-  {name:'Trace', href:projects[1].links[0][1], detail:'A maze memory game with a rotating board.'},
+  {name:'Trace', href:path('/trace/'), detail:'A maze memory game with a rotating board.'},
  ];
  return <article className="resume">
   <header className="resume-head">
@@ -147,7 +147,7 @@ function ProjectPage({p,path,content}:{p:Project;path:Paths;content:ReactNode}){
    </figure>}
   </div>
  </article>;
- return <div className="project-sheet"><Intro label={p.label} title={p.name} desc={p.summary}><div className="links"><a className="btn dark" href={p.links[0][1]}>{p.links[0][0]}</a>{p.links[1]&&<a className="text-link" href={p.links[1][1]}>{p.links[1][0]}</a>}</div></Intro>
+ return <div className="project-sheet"><Intro label={p.label} title={p.name} desc={p.summary}><div className="links"><a className="btn dark" href={path('/trace/')}>{p.links[0][0]}</a>{p.links[1]&&<a className="text-link" href={p.links[1][1]}>{p.links[1][0]}</a>}</div></Intro>
  <article className="case"><div className="case-meta"><div><p className="meta-title">Status</p><p>{p.status}</p></div><div><p className="meta-title">Technology</p><Tags items={p.stack}/></div></div>
  <div className="prose">{content}</div></article></div>;
 }
