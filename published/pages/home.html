@@ -205,7 +205,7 @@ permalink: /index.html
   else if (art.complete) art.naturalWidth ? play() : release();
   else { art.addEventListener('load', play, {once:true}); art.addEventListener('error', release, {once:true}); }
 })();
-</script><script>(() => {
+</script><script data-turn-init="">(() => {
  const link=document.querySelector('.desk-maze');
  const runner=document.querySelector('.desk-maze-preview');
  if(!link||!runner)return;
@@ -291,7 +291,7 @@ permalink: /index.html
   sync();
  });
 })();
-</script><script>// The sprites are clipped from the original desk artwork. The upright image is never replaced.
+</script><script data-turn-init="">// The sprites are clipped from the original desk artwork. The upright image is never replaced.
 (()=>{
  const scene=document.querySelector('.desk-scene');
  const button=scene?.querySelector('.desk-rattle');
@@ -1042,9 +1042,9 @@ permalink: /index.html
  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&active)finish();});
  addEventListener('pagehide',()=>{if(active)finish();});
 })();
-</script><div class="turn-paper" data-base="/portfolio/" data-revision="4c8ac5801a83" aria-hidden="true"></div><script>(() => {
+</script><div class="turn-paper" data-base="/portfolio/" data-revision="dffd0c40ed78" aria-hidden="true"></div><script>(() => {
  const sheet = document.querySelector('.turn-paper');
- const surface = document.querySelector('.page-surface');
+ let surface = document.querySelector('.page-surface');
  const root = document.documentElement;
  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
  const base = sheet?.dataset.base;
@@ -1054,6 +1054,8 @@ permalink: /index.html
  const lastKey = 'portfolio-turn-last';
  const countKey = 'portfolio-turn-count';
  const stateKey = 'portfolioTurnIndex';
+ const chainKey = 'portfolioTurnDocument';
+ const chain = Math.random().toString(36).slice(2);
  const get = key => {
   try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; }
  };
@@ -1066,8 +1068,9 @@ permalink: /index.html
  const depth = pathname => pathname.slice(base.length).split('/').filter(Boolean).length;
  const directionFor = (from,to) => depth(to) < depth(from) ? 'left' : 'right';
 
- let timer, raf, unlock, busy=false, grain;
+ let timer, raf, unlock, busy=false, grain, generation=0;
  function stop() {
+  generation++;
   cancelAnimationFrame(raf);
   clearTimeout(timer);
   clearTimeout(unlock);
@@ -1134,7 +1137,7 @@ permalink: /index.html
   // Mirror the restored slider without changing the stored history direction.
   const direction=navigationDirection==='right'?'left':'right';
   if(reduced.matches||!CSS.supports('clip-path','inset(0 10px 0 0)')){done();return;}
-  const ms=onePass?introPace:phase==='exit'?introPace*.25:introPace*.75;
+  const ms=onePass?introPace:phase==='exit'?introPace*.43:introPace*.57;
   const cover=phase==='exit';
   const hiddenSide=(direction==='left')!==cover?'left':'right';
   const pigment=tex();
@@ -1181,6 +1184,135 @@ permalink: /index.html
   raf=requestAnimationFrame(frame);
  }
 
+ // Keep the paper and the DOM in the same viewport for the desk's main links.
+ // Those routes remain ordinary HTML documents for reloads and direct visits.
+ const portfolioRoutes=new Set(['','about/','projects/shotz/']);
+ const localPage=url=>internal(url)&&!url.hash&&portfolioRoutes.has(url.pathname.slice(base.length));
+ const trackedHead='link[rel="canonical"],meta[name="description"],meta[property^="og:"],meta[name^="twitter:"],script[type="application/ld+json"]';
+ const pages=new Map();
+ const scrolls=new Map();
+ let activePath=location.pathname, activeIndex;
+ const capture=(doc,node)=>({
+  surface:node,title:doc.title,meta:[...doc.head.querySelectorAll(trackedHead)].map(el=>el.cloneNode(true)),
+  styles:[...doc.head.querySelectorAll('link[rel="stylesheet"]')].map(el=>el.href),
+  initializers:[...doc.querySelectorAll('script[data-turn-init]')].map(el=>el.textContent),
+ });
+ const initial=capture(document,surface);
+ initial.initializers=[];
+ pages.set(activePath,initial);
+ async function prepare(url){
+  if(pages.has(url.pathname))return pages.get(url.pathname);
+  try{
+   const request=new URL(url);
+   if(revision)request.searchParams.set('paper',revision);
+   const controller=new AbortController();
+   const timeout=setTimeout(()=>controller.abort(),4000);
+   let response,markup;
+   try{
+    response=await fetch(request,{signal:controller.signal});
+    if(!response.ok||new URL(response.url).origin!==location.origin)return null;
+    markup=await response.text();
+   }finally{clearTimeout(timeout);}
+   const doc=new DOMParser().parseFromString(markup,'text/html');
+   const marker=doc.querySelector('.turn-paper');
+   const node=doc.querySelector('.page-surface');
+   if(!node||marker?.dataset.revision!==revision||marker.dataset.base!==base)return null;
+   // Parse relative stylesheet paths against this response, not the outgoing route.
+   const page=capture(doc,node);
+   page.styles=[...doc.head.querySelectorAll('link[rel="stylesheet"]')]
+    .map(el=>new URL(el.getAttribute('href'),response.url).href);
+   return page;
+  }catch{return null;}
+ }
+ async function ensureStyles(page){
+  const existing=new Set([...document.head.querySelectorAll('link[rel="stylesheet"]')].map(el=>el.href));
+  const missing=page.styles.filter(href=>!existing.has(href));
+  return (await Promise.all(missing.map(href=>new Promise(resolve=>{
+   const link=document.createElement('link');
+   const timeout=setTimeout(()=>{link.remove();resolve(false);},2400);
+   link.rel='stylesheet';link.href=href;
+   link.onload=()=>{clearTimeout(timeout);resolve(true);};
+   link.onerror=()=>{clearTimeout(timeout);link.remove();resolve(false);};
+   document.head.append(link);
+  })))).every(Boolean);
+ }
+ function install(page,url,index,y){
+  surface.style.removeProperty('--turn-cut-left');
+  surface.style.removeProperty('--turn-cut-right');
+  surface.replaceWith(page.surface);
+  surface=page.surface;
+  document.title=page.title;
+  for(const tag of document.head.querySelectorAll(trackedHead))tag.remove();
+  for(const tag of page.meta)document.head.append(tag.cloneNode(true));
+  for(const source of page.initializers){
+   const script=document.createElement('script');
+   script.textContent=source;
+   document.body.append(script);script.remove();
+  }
+  page.initializers=[];
+  pages.set(url.pathname,page);
+  activePath=url.pathname;activeIndex=index;
+  put(lastKey,{index,path:activePath});
+  window.scrollTo({top:y,left:0,behavior:'instant'});
+ }
+ function nativeTurn(url,direction){
+  const target=new URL(url);
+  if(revision)target.searchParams.set('paper',revision);
+  put(pendingKey,{href:target.href,direction,time:Date.now()});
+  unlock=setTimeout(stop,12000);
+  try{location.assign(target.href);}catch{stop();}
+ }
+ function turnInPlace(url,direction,nextIndex=null){
+  stop();busy=true;
+  const token=generation;
+  const fromIndex=activeIndex;
+  scrolls.set(fromIndex,scrollY);
+  const ready=prepare(url).then(async page=>page&&await ensureStyles(page)?page:null);
+  const swap=async()=>{
+   root.classList.add('turn-paper-wait');
+   const page=await ready;
+   if(token!==generation)return;
+   if(!page){
+    if(nextIndex===null)nativeTurn(url,direction);
+    else location.reload();
+    return;
+   }
+   let index=nextIndex;
+   if(index===null){
+    index=Math.max(get(countKey)||0,Number(fromIndex)||0)+1;
+    put(countKey,index);
+    try{
+     history.pushState({[stateKey]:index,[chainKey]:chain},'',url.href);
+     history.scrollRestoration='manual';
+    }catch{nativeTurn(url,direction);return;}
+   }
+   install(page,url,index,nextIndex===null?0:scrolls.get(index)||0);
+   // Keep one fully covered frame between pages, even on a very fast cache hit.
+   requestAnimationFrame(()=>{
+    if(token!==generation)return;
+    turn(direction,'enter',()=>{
+     stop();
+     const main=surface.querySelector('main');
+     if(main){main.tabIndex=-1;main.focus({preventScroll:true});}
+    });
+   });
+  };
+  turn(direction,'exit',swap);
+ }
+ addEventListener('popstate',event=>{
+  const index=event.state?.[stateKey];
+  const url=new URL(location.href);
+  if(event.state?.[chainKey]!==chain||!Number.isInteger(index)||activePath===url.pathname)return;
+  if(!localPage(url)){location.reload();return;}
+  const direction=index>activeIndex?'right':'left';
+  if(reduced.matches){
+   const page=pages.get(url.pathname);
+   if(page)install(page,url,index,scrolls.get(index)||0);
+   else location.reload();
+   return;
+  }
+  turnInPlace(url,direction,index);
+ });
  function enter(restored=false) {
   stop();
   const nav=performance.getEntriesByType('navigation')[0];
@@ -1191,8 +1323,13 @@ permalink: /index.html
   if (!Number.isInteger(index)) {
    index=Math.max(get(countKey)||0,last?.index||0)+1;
    put(countKey,index);
-   try { history.replaceState({...history.state,[stateKey]:index},''); } catch { /* history unavailable */ }
   }
+  try { history.replaceState({...history.state,[stateKey]:index,[chainKey]:chain},''); } catch { /* history unavailable */ }
+  if(restored&&here.pathname!==activePath&&pages.has(here.pathname)){
+   install(pages.get(here.pathname),here,index,scrolls.get(index)||0);
+  }
+  activeIndex=index;
+  activePath=here.pathname;
   put(lastKey,{index,path:here.pathname});
   if(reduced.matches||root.classList.contains('desk-intro')||nav?.type==='reload'&&!restored)return;
   const pending=get(pendingKey);
@@ -1228,22 +1365,19 @@ permalink: /index.html
   if(!a||a.hasAttribute('download')||a.target&&a.target!=='_self')return;
   const url=new URL(a.href);
   if(!internal(url)||url.pathname===location.pathname)return;
-  // A freshly opened document must not navigate to an older cached slider.
-  // Only version real internal documents; canonical links stay clean in HTML.
-  if(revision)url.searchParams.set('paper',revision);
-  if(busy){e.preventDefault();return}
+  if(busy){e.preventDefault();return;}
   if(root.classList.contains('desk-intro'))return;
   const direction=directionFor(location.pathname,url.pathname);
-  if(!put(pendingKey,{href:url.href,direction,time:Date.now()}))return;
   e.preventDefault();
+  if(localPage(new URL(location.href))&&localPage(url)){
+   turnInPlace(url,direction);
+   return;
+  }
   stop();
   busy=true;
   turn(direction,'exit',()=>{
-   // Bridge the last exit frame to the destination's pre-paint paper. A slow
-   // document request must not briefly reveal the page we are leaving.
    if(root.classList.contains('turning-page'))root.classList.add('turn-paper-wait');
-   unlock=setTimeout(stop,12000); // Let a cancelled navigation recover.
-   try{location.assign(url.href)}catch{stop()}
+   nativeTurn(url,direction);
   });
  });
 })();

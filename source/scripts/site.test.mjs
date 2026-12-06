@@ -157,12 +157,15 @@ test('Directional page turns work without native transitions and honor reduced m
   assert.equal(js(read(route)),js(about),route);
   assert.equal(revision(read(route)),revision(about),route);
  }
- assert.match(about,/url\.searchParams\.set\('paper',revision\)/);
+ assert.match(about,/searchParams\.set\('paper',revision\)/);
+ assert.match(about,/history\.pushState/);
+ assert.match(about,/surface\.replaceWith\(page\.surface\)/);
+ assert.match(about,/data-turn-init=""/);
  assert.match(about,/turn\(direction,'enter'/);
  assert.match(about,/depth\(to\) < depth\(from\) \? 'left' : 'right'/);
  assert.match(about,/e\.persisted/);
  assert.match(about,/introPace = 1000/);
- assert.match(about,/introPace\*\.25:introPace\*\.75/);
+ assert.match(about,/introPace\*\.43:introPace\*\.57/);
  assert.match(home,/portfolio-paper-circle-v1/);
  assert.match(home,/desk-intro:not\(\.tear-ready\)::before/);
  assert.match(home,/art\.decode\(\)\.then\(play, release\)/);
