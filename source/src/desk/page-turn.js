@@ -75,7 +75,7 @@
   const far=cover?'0':'100%';
   sheet.style.clipPath=`polygon(${edge.join(',')},${far} 100%,${far} 0)`;
   const pigment=tex();
-  if(pigment){sheet.style.setProperty('--turn-grain',`url(${pigment})`);}
+  if(pigment){root.style.setProperty('--turn-grain',`url(${pigment})`);}
   const pad=34;
   if(!root.clientWidth){done();return;}
   sheet.dataset.direction=direction;

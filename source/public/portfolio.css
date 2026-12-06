@@ -121,17 +121,17 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .desk-return:hover,.desk-links a:hover{color:#77502b}
 .turn-paper{display:none}
 @media (prefers-reduced-motion:no-preference){
- /* Mask the document as well as painting a sheet over it. In Safari the
-    viewport can show part of the document outside the overlay's layer. */
+ /* The viewport itself is the paper face. Only the revealed page is drawn
+    on top of it, so a gap in the moving edge cannot show a different color. */
+ :root:is(.turn-paper-wait,.turning-page){--turn-paper-color:#ecdcc1;background:var(--turn-paper-color) var(--turn-grain,none) repeat}
+ :root:is(.turn-paper-wait,.turning-page) body{background:transparent}
  .turn-paper-wait .page-surface{visibility:hidden}
- .turning-page .page-surface{clip-path:inset(-200vmax var(--turn-cut-right,0px) -200vmax var(--turn-cut-left,0px))}
+ .turning-page .page-surface{background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(-200vmax var(--turn-cut-right,0px) -200vmax var(--turn-cut-left,0px))}
  .turning-page .page-surface .skip{visibility:hidden}
- /* A CSS sheet has no canvas bitmap edge to expose when mobile chrome shifts. */
- .turn-paper-wait::before,.turning-page .turn-paper{position:fixed;top:-55vh;top:-55lvh;left:0;height:215vh;height:215lvh;z-index:8;pointer-events:none}
- .turn-paper-wait::before{content:"";width:100%;background:#ecdcc1}
- .turning-page .turn-paper{display:block;width:calc(100% + 64px);transform-origin:50vw 50%;background:#ecdcc1 var(--turn-grain,none) repeat;filter:drop-shadow(0 0 4px #65472542)}
- .turning-page .turn-paper[data-phase="exit"]{background-image:var(--turn-grain,none),linear-gradient(to left,#ddc39b 7px,#ebd9b9 54px,#ecdcc1 108px);background-repeat:repeat,no-repeat}
- .turning-page .turn-paper[data-phase="enter"]{background-image:var(--turn-grain,none),linear-gradient(to right,#ddc39b 7px,#ebd9b9 54px,#ecdcc1 108px);background-repeat:repeat,no-repeat}
+ /* Only the frayed edge travels; the pigment and grain underneath are shared. */
+ .turning-page .turn-paper{display:block;position:fixed;top:-55vh;top:-55lvh;left:0;height:215vh;height:215lvh;width:calc(100% + 64px);z-index:8;pointer-events:none;transform-origin:50vw 50%;filter:drop-shadow(0 0 4px #65472542)}
+ .turning-page .turn-paper[data-phase="exit"]{background:linear-gradient(to left,#d7b887c9 22px,#d9bb8d58 53px,transparent 105px)}
+ .turning-page .turn-paper[data-phase="enter"]{background:linear-gradient(to right,#d7b887c9 22px,#d9bb8d58 53px,transparent 105px)}
 }
 @media (prefers-reduced-motion:reduce){
  .desk-links a,.desk-return,.desk-object span{transition:none}
