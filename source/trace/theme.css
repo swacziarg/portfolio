@@ -89,14 +89,88 @@
 .onboarding-bottom .primary:hover:not(:disabled) {background-blend-mode:multiply}
 
 #onboarding .onboarding-panels p,.game-instructions p,.onboarding-bottom p {color:var(--muted)}
+/* Typography and controls share the board's margin on phones. */
+.onboarding-reading {display:contents}
+.onboarding-tip {font-size:.875rem;color:var(--muted);margin:0 0 1rem}
 @media(max-width:759px) {
- .site-head h1 {font-size:2.9rem}
- .trace-desk {font-size:.84rem}
+ #trace {width:min(calc(100% - 24px),32rem);padding-top:.5rem}
+ .site-head {margin:0 0 .85rem;padding:0 0 .4rem}
+ .site-head h1 {font-size:2.65rem}
+ .trace-desk {font-size:.91rem}
+ #new-board {margin:0;padding-inline:.35rem}
+ .board-heading {margin:0 0 .55rem;gap:.2rem .5rem}
+ .metric {font-size:.85rem}
+ #status {min-height:0;margin:.4rem 0;font-size:.875rem}
+ #status:empty {display:none}
+ .touch-controls {margin:.75rem auto 0}
+ .direction-pad button {width:clamp(50px,14.5vw,58px);height:50px;font-size:1.3rem}
+ .zoom-button {inset:.1rem 0 auto auto;font-size:.8rem}
+ .field-notes {margin-inline:0}
+ .mode-control button {min-height:44px}
+ .field-detail summary {font-size:.93rem}
+ #intro-progress {top:7px;left:7px;right:7px;gap:.45rem;padding:.38rem .55rem;min-height:52px}
+ #skip-build {min-height:44px;padding:.3rem}
 }
 @media(max-width:640px) {
- #onboarding .onboarding-panels {border-block:0;padding:0}
- #onboarding .onboarding-panels article,#onboarding .onboarding-panels article + article {border:0;border-top:1px solid #cbbba1}
- #onboarding .onboarding-bottom>div {background:#f8efde url("__TRACE_PAPER__") center / 850px auto}
+ #onboarding {
+  --reading-gutter:clamp(1rem,5vw,1.65rem);
+  overflow:hidden;
+  background-position:top center;
+ }
+ #onboarding > section:not([hidden]) {
+  display:grid;grid-template-rows:minmax(0,1fr) auto;height:100%;min-height:0;
+  margin:0 auto;
+ }
+ .onboarding-reading {
+  display:block;overflow:auto;overscroll-behavior:contain;min-width:0;
+  padding:calc(clamp(1.25rem,4dvh,2.25rem) + env(safe-area-inset-top,0px)) var(--reading-gutter) 1rem;
+ }
+ .onboarding-heading {padding:0}
+ .onboarding-heading .eyebrow {font-size:.73rem;letter-spacing:.16em}
+ #onboarding .onboarding-heading h1 {
+  font-size:clamp(1.8rem,7.3vw,2.55rem);max-width:19ch;line-height:1.04;
+  margin:.6rem 0 clamp(1.15rem,2.8dvh,1.7rem);text-wrap:balance;
+ }
+ #onboarding .onboarding-panels {border-block:0;padding:0;margin:0}
+ #onboarding .onboarding-panels article,#onboarding .onboarding-panels article + article {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(86px,34%);
+  grid-template-areas:"title art" "copy art";
+  grid-template-rows:auto 1fr;column-gap:clamp(.65rem,3vw,1.15rem);
+  border:0;border-top:1px solid var(--rule);padding:clamp(.8rem,2dvh,1.15rem) 0;
+ }
+ #onboarding .onboarding-panels canvas {
+  grid-area:art;width:100%;height:auto;align-self:center;margin:0;
+  border:1px solid #b8a58869;background:#eadbc0;border-radius:4px;
+ }
+ #onboarding .onboarding-panels h2 {grid-area:title;font-size:1.15rem;margin:0 0 .28rem}
+ #onboarding .onboarding-panels p,.game-instructions p {font-size:.97rem;line-height:1.45}
+ #onboarding .onboarding-bottom {
+  display:block;padding:.72rem var(--reading-gutter) calc(.72rem + env(safe-area-inset-bottom,0px));
+  border-top:1px solid var(--rule);background:#f8efde;
+ }
+ #onboarding .onboarding-bottom>div {
+  position:static;width:auto;display:grid;grid-template-columns:minmax(5.5rem,.78fr) minmax(0,1.22fr);
+  padding:0;border:0;background:transparent;gap:.65rem;
+ }
+ #onboarding .onboarding-bottom button {min-height:49px;font-size:1rem;padding:.45rem .55rem}
+ #onboarding .onboarding-bottom .quiet {border-color:#bba585}
+ .game-instructions {margin:0;padding:0;list-style:none;counter-reset:instructions}
+ .game-instructions li {
+  position:relative;counter-increment:instructions;margin:0;
+  padding:clamp(.85rem,2.2dvh,1.3rem) 0 clamp(.85rem,2.2dvh,1.3rem) 2.25rem;border-top:1px solid var(--rule);
+ }
+ .game-instructions li::before {
+  content:counter(instructions,decimal-leading-zero);
+  position:absolute;left:0;top:clamp(.95rem,2.4dvh,1.45rem);color:var(--accent);font-size:.75rem;
+  font-weight:700;letter-spacing:.08em;
+ }
+ #onboarding .game-instructions h2 {font:650 1.15rem/1.2 var(--type)}
+ .onboarding-tip {margin:.45rem 0 0;font-size:.91rem}
+}
+@media(max-width:355px) {
+ #onboarding .onboarding-panels article,#onboarding .onboarding-panels article + article {
+  grid-template-columns:minmax(0,1fr) minmax(67px,30%);
+ }
 }
 
 /* Native dialogs live above their ancestors' clips. Apply the same moving

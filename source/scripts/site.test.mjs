@@ -92,6 +92,8 @@ test('Trace is available on the portfolio with a separate theme and the standalo
  assert.ok(existsSync('dist/trace/paper.webp')&&existsSync('dist/trace/pigment.webp'));
  assert.match(game,/href="theme\.css\?v=/);
  assert.match(game,/<\/dialog><script>[^<]*intro\.showModal\(\)/);
+ assert.equal((game.match(/class="onboarding-reading"/g)||[]).length,2);
+ assert.match(game,/class="onboarding-tip"/);
  assert.match(game,/<body><div class="page-surface trace-surface">/);
  assert.match(game,/class="turn-paper" data-base=/);
  assert.match(game,/portfolio-turn-destination/);

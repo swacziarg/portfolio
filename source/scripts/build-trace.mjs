@@ -57,8 +57,19 @@ replaceOnce(/initial-scale=1"/, 'initial-scale=1, viewport-fit=cover"');
 replaceOnce(/<title>[^<]+<\/title>/, '<title>Trace | Simon Wacziarg</title>');
 replaceOnce(/<link rel="icon"[^>]+>/, '<link rel="icon" type="image/png" href="../watercolor-icon-32.png">');
 replaceOnce(/<\/head>/, '<link rel="canonical" href="'+canonical+'"><link rel="stylesheet" href="theme.css?v='+sha(style).slice(0,12)+'"><link rel="preload" as="image" href="'+artUrl('paper',paper)+'"><meta name="theme-color" content="#f6ede0"><script>'+armPageTurn+'</script></head>');
+// Separate reading from navigation so the two actions stay in view on phones.
+html = html.replace(/(<section id="intro-(?:science|game)"[^>]*>)([\s\S]*?)(<div class="onboarding-bottom">)([\s\S]*?)(<\/div>\s*<\/section>)/g,
+ (_, section, reading, footer, actions, end) => {
+  const tip = actions.match(/^<p>[\s\S]*?<\/p>/)?.[0] ?? '';
+  return section+'<div class="onboarding-reading">'+reading+
+   (tip ? tip.replace('<p>', '<p class="onboarding-tip">') : '')+
+   '</div>'+footer+actions.slice(tip.length)+end;
+ });
+replaceOnce(/A grid cell fires at multiple spots arranged in a repeating grid\. One cell alone can’t tell you which spot you’re in\./, 'A grid cell fires at many spots in a repeating pattern. One cell alone can’t tell you where you are.');
+replaceOnce(/Grid cells fire in patterns with different spacing and offsets\. Together, their signals carry information about location\./, 'Grids with different spacing overlap. Together, they narrow down where you are.');
+replaceOnce(/Landmarks can anchor firing patterns\. In Trace, the landmarks and patterns turn with the board\./, 'Landmarks help anchor the patterns. In Trace, both rotate with the board.');
 // Paint the native onboarding modal before the game board or game module.
-replaceOnce(/(<dialog id="onboarding"[\s\S]*?<\/dialog>)/, '$1<script>const intro=document.getElementById("onboarding");if(typeof intro.showModal==="function")intro.showModal();</script>');
+replaceOnce(/(<dialog id="onboarding"[\s\S]*?<\/dialog>)/, '$1<script>const intro=document.getElementById("onboarding");if(typeof intro.showModal==="function")intro.showModal();const steps=[...intro.querySelectorAll("section")];const reset=new MutationObserver(changes=>{for(const {target} of changes)if(!target.hidden)target.querySelector(".onboarding-reading").scrollTop=0;});for(const step of steps)reset.observe(step,{attributes:true,attributeFilter:["hidden"]});</script>');
 replaceOnce(/<header class="site-head">/, '<header class="site-head"><a class="trace-desk" href="../"><span aria-hidden="true">←</span> Desk</a>');
 replaceOnce(/<canvas id="board"/, '<canvas id="board" data-paper-art="'+artUrl('paper',paper)+'" data-pigment-art="'+artUrl('pigment',pigment)+'"');
 await mkdir('dist/trace',{recursive:true});

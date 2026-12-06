@@ -2,19 +2,19 @@
 permalink: /trace/
 ---
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover"><title>Trace | Simon Wacziarg</title><link rel="icon" type="image/png" href="../watercolor-icon-32.png"><link rel="stylesheet" href="/portfolio/published/assets/trace/style.css?v=ee32f6e46a"><link rel="canonical" href="https://swacziarg.github.io/trace-grid-memory/"><link rel="stylesheet" href="/portfolio/published/assets/trace/theme.css?v=078283e51823"><link rel="preload" as="image" href="/portfolio/published/assets/trace/paper.webp?v=f4be62d2b273"><meta name="theme-color" content="#f6ede0"><script>(()=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const nav=performance.getEntriesByType('navigation')[0];if(nav?.type==='reload')return;let p;try{p=JSON.parse(sessionStorage.getItem('portfolio-turn-destination'))}catch{}if(nav?.type==='back_forward'||(p?.href===location.href&&Date.now()-p.time<15000)){document.documentElement.classList.add('turn-paper-wait');setTimeout(()=>document.documentElement.classList.remove('turn-paper-wait'),1800)}})();
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover"><title>Trace | Simon Wacziarg</title><link rel="icon" type="image/png" href="../watercolor-icon-32.png"><link rel="stylesheet" href="/portfolio/published/assets/trace/style.css?v=ee32f6e46a"><link rel="canonical" href="https://swacziarg.github.io/trace-grid-memory/"><link rel="stylesheet" href="/portfolio/published/assets/trace/theme.css?v=a56b7ab12528"><link rel="preload" as="image" href="/portfolio/published/assets/trace/paper.webp?v=f4be62d2b273"><meta name="theme-color" content="#f6ede0"><script>(()=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const nav=performance.getEntriesByType('navigation')[0];if(nav?.type==='reload')return;let p;try{p=JSON.parse(sessionStorage.getItem('portfolio-turn-destination'))}catch{}if(nav?.type==='back_forward'||(p?.href===location.href&&Date.now()-p.time<15000)){document.documentElement.classList.add('turn-paper-wait');setTimeout(()=>document.documentElement.classList.remove('turn-paper-wait'),1800)}})();
 </script></head>
 <body><div class="page-surface trace-surface"><dialog id="onboarding" aria-labelledby="onboarding-title">
- <section id="intro-science">
+ <section id="intro-science"><div class="onboarding-reading">
  <div class="onboarding-heading"><span class="eyebrow">1 OF 2</span><h1 id="onboarding-title" tabindex="-1">How does your brain keep track of where you are?</h1></div>
  <div class="onboarding-panels">
-  <article><span class="panel-number">01</span><canvas id="intro-single" width="300" height="170" role="img" aria-label="One neuron's firing fields repeat in a triangular lattice, with six neighbors around a central field."></canvas><h2>Grid cells</h2><p>A grid cell fires at multiple spots arranged in a repeating grid. One cell alone can’t tell you which spot you’re in.</p></article>
-  <article><span class="panel-number">02</span><canvas id="intro-many" width="300" height="170" role="img" aria-label="Several colored firing patterns overlap, with different scales and offsets."></canvas><h2>Overlapping grids</h2><p>Grid cells fire in patterns with different spacing and offsets. Together, their signals carry information about location.</p></article>
-  <article><span class="panel-number">03</span><canvas id="intro-turn" width="300" height="170" role="img" aria-label="Landmarks and a spatial pattern shown before and after a coordinated rotation."></canvas><h2>Landmarks</h2><p>Landmarks can anchor firing patterns. In Trace, the landmarks and patterns turn with the board.</p></article>
+  <article><span class="panel-number">01</span><canvas id="intro-single" width="300" height="170" role="img" aria-label="One neuron's firing fields repeat in a triangular lattice, with six neighbors around a central field."></canvas><h2>Grid cells</h2><p>A grid cell fires at many spots in a repeating pattern. One cell alone can’t tell you where you are.</p></article>
+  <article><span class="panel-number">02</span><canvas id="intro-many" width="300" height="170" role="img" aria-label="Several colored firing patterns overlap, with different scales and offsets."></canvas><h2>Overlapping grids</h2><p>Grids with different spacing overlap. Together, they narrow down where you are.</p></article>
+  <article><span class="panel-number">03</span><canvas id="intro-turn" width="300" height="170" role="img" aria-label="Landmarks and a spatial pattern shown before and after a coordinated rotation."></canvas><h2>Landmarks</h2><p>Landmarks help anchor the patterns. In Trace, both rotate with the board.</p></article>
  </div>
- <div class="onboarding-bottom"><div><button id="skip-onboarding" class="quiet">Skip intro</button><button id="next-onboarding" class="primary">How to play →</button></div></div>
+ </div><div class="onboarding-bottom"><div><button id="skip-onboarding" class="quiet">Skip intro</button><button id="next-onboarding" class="primary">How to play →</button></div></div>
  </section>
- <section id="intro-game" hidden>
+ <section id="intro-game" hidden><div class="onboarding-reading">
   <div class="onboarding-heading">
    <span class="eyebrow">2 OF 2</span>
    <h1 id="game-intro-title" tabindex="-1">How to play</h1>
@@ -24,9 +24,9 @@ permalink: /trace/
    <li><h2>Rotate the board.</h2><p>At G, choose “Rotate the world.” Use the landmarks to find your bearings on the turned board.</p></li>
    <li><h2>Retrace your route.</h2><p>Start at S and repeat the same moves, including any backtracking. Guided mode shows the next three patterns.</p></li>
   </ol>
-  <div class="onboarding-bottom"><p>Use the arrow keys, WASD, or the on-screen arrows.</p><div><button id="back-onboarding" class="quiet">← Back</button><button id="start-onboarding" class="primary">Build grid →</button></div></div>
+  <p class="onboarding-tip">Use the arrow keys, WASD, or the on-screen arrows.</p></div><div class="onboarding-bottom"><div><button id="back-onboarding" class="quiet">← Back</button><button id="start-onboarding" class="primary">Build grid →</button></div></div>
  </section>
-</dialog><script>const intro=document.getElementById("onboarding");if(typeof intro.showModal==="function")intro.showModal();</script>
+</dialog><script>const intro=document.getElementById("onboarding");if(typeof intro.showModal==="function")intro.showModal();const steps=[...intro.querySelectorAll("section")];const reset=new MutationObserver(changes=>{for(const {target} of changes)if(!target.hidden)target.querySelector(".onboarding-reading").scrollTop=0;});for(const step of steps)reset.observe(step,{attributes:true,attributeFilter:["hidden"]});</script>
 <dialog id="reset-board" aria-labelledby="reset-title" aria-describedby="reset-copy">
  <form method="dialog">
   <h2 id="reset-title">Start a new board?</h2>
