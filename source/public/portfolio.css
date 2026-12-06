@@ -153,8 +153,9 @@ main[data-turn-pointer-focus]:focus{outline:none}
     Never change the solid html/body color that WebKit may sample instead. */
  :root:is(.desk-intro,.turn-paper-wait,.turning-page) body{min-height:max(100lvh,calc(100svh + 84px))}
  .desk-intro .paper-rip{position:absolute;height:calc(100lvh + 84px)}
- :root:is(.desk-intro,.turn-paper-wait,.turning-page){background:var(--bg)}
- :root.turning-page:not(.turn-paper-wait){background:var(--bg)}
+ /* The browser chrome uses the page tint, not the animated artwork. Use
+    that same base across the mobile sheet; keep relief in the torn edge. */
+ :root:is(.desk-intro,.turn-paper-wait,.turning-page){--turn-paper-color:var(--bg);background:var(--bg)}
  :root:is(.turn-paper-wait,.turning-page) body{
   background-color:var(--bg);
   background-image:var(--turn-grain,none),linear-gradient(var(--turn-paper-color),var(--turn-paper-color));

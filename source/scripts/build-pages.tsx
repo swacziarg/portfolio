@@ -80,7 +80,7 @@ function Document({page}:{page:Page}){
   {page.path==='/'&&<link rel="stylesheet" href={path('/desk-rattle.css')+'?v='+rattleRevision}/>}
   {page.path==='/about/'&&<link rel="stylesheet" href={path('/about-gallery.css')+'?v='+galleryRevision}/>}
   <script dangerouslySetInnerHTML={{__html:armPageTurn}}/>
-  {page.path==='/'&&<><style>{'@media(prefers-reduced-motion:no-preference){.desk-intro:not(.tear-ready)::before{content:"";position:fixed;top:0;left:0;width:100%;height:calc(100vh + 4rem);height:calc(100lvh + 4rem);z-index:9;pointer-events:none;background:linear-gradient(155deg,#eddfc4,#e7d4b3 43%,#e4cca8 76%,#d7bc94)}}@media(pointer:coarse) and (prefers-reduced-motion:no-preference){.desk-intro:not(.tear-ready)::before{position:absolute;height:calc(100lvh + 84px)}}'}</style><script dangerouslySetInnerHTML={{__html:armPaperRip}}/></>}
+  {page.path==='/'&&<><style>{'@media(prefers-reduced-motion:no-preference){.desk-intro:not(.tear-ready)::before{content:"";position:fixed;top:0;left:0;width:100%;height:calc(100vh + 4rem);height:calc(100lvh + 4rem);z-index:9;pointer-events:none;background:linear-gradient(155deg,#eddfc4,#e7d4b3 43%,#e4cca8 76%,#d7bc94)}}@media(pointer:coarse) and (prefers-reduced-motion:no-preference){.desk-intro:not(.tear-ready)::before{position:absolute;height:calc(100lvh + 84px);background:var(--bg)}}'}</style><script dangerouslySetInnerHTML={{__html:armPaperRip}}/></>}
   <meta property="og:title" content={page.title}/><meta property="og:description" content={page.description}/>
   <meta property="og:site_name" content="Simon Wacziarg"/><meta property="og:type" content={page.project?'article':'website'}/>
   {abs&&<meta property="og:url" content={abs}/>}

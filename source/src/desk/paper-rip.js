@@ -83,11 +83,15 @@
     sheet.height = Math.ceil(h * density);
     g.setTransform(density, 0, 0, density, 0, 0);
     stock = g.createPattern(grain, 'repeat');
-    light = g.createLinearGradient(0, 0, w * .48, h);
-    light.addColorStop(0, '#eddfc4');
-    light.addColorStop(.43, '#e7d4b3');
-    light.addColorStop(.76, '#e4cca8');
-    light.addColorStop(1, '#d7bc94');
+    if (coarse.matches) {
+      light = getComputedStyle(root).getPropertyValue('--bg').trim();
+    } else {
+      light = g.createLinearGradient(0, 0, w * .48, h);
+      light.addColorStop(0, '#eddfc4');
+      light.addColorStop(.43, '#e7d4b3');
+      light.addColorStop(.76, '#e4cca8');
+      light.addColorStop(1, '#d7bc94');
+    }
     underside = g.createLinearGradient(0, h*.74, w, h*.2);
     underside.addColorStop(0, '#b99a70');
     underside.addColorStop(.34, '#dfc49a');
