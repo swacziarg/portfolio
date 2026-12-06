@@ -195,3 +195,95 @@ button[data-guide]{outline:2px solid #8a5c2c;outline-offset:2px}
 .qz-result-rows i{display:block;height:.56rem;border:1px solid #a49c84;border-radius:2px;background:#e8e2d1}
 .qz-result-rows [data-row=match]{background:#668559;border-color:#4a6945}
 .qz-result-rows [data-row=rejected]{background:#c2b9a2;border-color:#a29984}
+
+/* 01: exhibit hierarchy */
+.query-lab { --paper:#fbf4e5;--ink:#292b23;--line:#c9b99f;--muted:#575246; }
+.qm-head { padding-bottom:.62rem;border-bottom:1px solid #b29d79;margin-bottom:.7rem }
+.qm-head h1 { font-size:clamp(2.22rem,6.7vw,5rem);line-height:.99;letter-spacing:-.057em }
+.qp-eyebrow { display:block;font-size:.67rem;text-transform:uppercase;letter-spacing:.095em;font-weight:700;color:var(--muted);margin-bottom:.28rem }
+.query-lab button.qm-primary { background:#30493e;border-color:#30493e }
+.query-lab button.qm-primary:hover { background:#3c5749 }
+
+/* 02: schema diagram */
+.qm-store { background-color:#f1e7d0;background-image:radial-gradient(#cbbc9e .7px,transparent 1px),url('../../trace/paper.webp');background-size:14px 14px,cover;padding:clamp(.52rem,2.1vw,1.18rem); }
+.qp-diagram-label { font-size:.68rem;text-transform:uppercase;letter-spacing:.1em;font-weight:720;color:#5f503a;margin:0 auto .34rem!important;max-width:690px }
+.qm-entity { padding:clamp(.36rem,1.16vw,.65rem);min-height:65px }
+.qm-entity svg { background:#fff5e66b;box-sizing:content-box;padding:.14rem;border-radius:50% }
+.qm-entity small { font-size:clamp(.64rem,1.5vw,.78rem) }
+.qm-edge svg { stroke-width:1.65 }
+.qm-context { border-top:1px solid #c9b898;padding-top:.25rem;min-height:1.95em!important }
+
+/* 03: rows are real pieces that form a smaller result. */
+.qz-intro-orders { display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.21rem }
+.qz-intro-orders .qz-tile { min-width:0;padding:.33rem .04rem;background:#f2e7d2;border-style:solid;border-bottom-style:dashed;font-size:clamp(.63rem,2vw,.9rem) }
+.qz-intro-orders .qz-tile[data-match],.qp-filter-output .qz-tile { background:#dfe9d7;border-color:#709069 }
+.qp-filter-output { display:flex;flex-wrap:wrap;gap:.28rem;align-items:center;border-left:2px solid #708565;padding:.22rem .42rem;background:#e9ecdc }
+.qp-filter-output>span { font-size:.76rem;font-weight:700 }
+.qp-filter-output>div { display:flex;gap:.23rem }
+.qp-filter-output .qz-tile { min-width:2.6rem;padding:.18rem .3rem }
+
+/* 04: show which rows the CPU keeps. */
+.qp-regions { display:grid;grid-template-columns:1fr 2fr;gap:2px;margin:-.03rem 0 .35rem }
+.qp-regions span { display:flex;justify-content:space-between;gap:.16rem;padding:.19rem .29rem;border:1px solid #9baf90;border-radius:2px;background:#e0ead5;font-size:.72rem;color:#385537 }
+.qp-regions span+span { background:#ead9c4;border-color:#bba691;color:#644a30 }
+.qp-regions[data-west-only] span+span { background:transparent;border-style:dashed;color:#666052;text-decoration:line-through }
+
+/* 05: the tray shows the first copy; the icons show every trip. */
+.qp-trip-line { display:flex;justify-content:space-between;align-items:center;gap:.3rem;margin-top:.3rem }
+.qp-trip-line .qz-copy-count { margin:0!important;color:#39503a }
+.qp-trip-line span { display:flex;gap:.23rem }
+.qp-trip-line i { width:.72rem;height:.63rem;background:#e9ddc3;border:1px solid #977e53;border-radius:1px }
+.qp-trip-line i[data-shown] { background:#bd9858;border-color:#896733 }
+.qz-cells { background:#e5d8bd }
+.qz-cells i[data-first] { border-left-color:#544e3a }
+
+/* 06: a finished lane should read as finished at a glance. */
+.qz-demo{--lane-color:var(--blue);--lane-powder:#e0e8ed;border-top-color:var(--lane-color);background:linear-gradient(180deg,#fbf5e7,#f6ecda)}
+.qz-demo[data-device=gpu]{--lane-color:var(--green);--lane-powder:#e0e9db}
+.qp-stage-stamp{font-size:.67rem;font-weight:740;border-radius:3px;padding:.13rem .23rem;color:#3b493d;background:var(--lane-powder)}
+.qz-demo[data-phase=copy] .qp-stage-stamp{background:#eed6ad;color:#714716}
+.qz-demo[data-phase=done] .qp-stage-stamp{background:#45654c;color:#fffaf0}
+.qz-demo[data-phase=done] .qz-state{font-weight:760;color:#2f563b}
+.qz-demo[data-phase=copy] { border-top-color:#a76a2c }
+.qz-result-rows i{height:.71rem}
+.qz-result-rows [data-row=match]{box-shadow:inset 0 0 0 1px #a4ba86}
+
+/* 07: predictable held steps, with a distinct playback control. */
+.qz-beats { background:#e8e6cf;border-left-color:#667c50 }
+.qz-beats>div { gap:.22rem }
+.qz-beats button[aria-pressed=true]:not(.qm-entity) { background:#dee7d5;border-color:#688061;color:#384e36 }
+.qz-beats [data-beat-play] { min-width:4.45rem;border-style:dashed!important }
+
+/* 08: keep the cause close to each trace, not in a wall of text. */
+.qz-demo .qz-critical { border-left:2px solid #9b8257;background:#f0e3c8 }
+.qz-cost-details summary,.qz-assumptions summary { color:#554d3d;min-height:40px;width:fit-content;padding:.3rem .04rem;font-weight:630 }
+.qz-explain { margin-top:.28rem!important;font-size:.82rem!important;background:#eeebda }
+
+/* 09: CPU/GPU is a tap; only GPU shows its extra choices. */
+.qp-request-mark { display:inline-block;vertical-align:.13em;border:1px dashed #a88e58;background:#f1e1bc;color:#654619;padding:.11rem .24rem;margin-left:.24rem;font-size:.64rem;font-variant-numeric:tabular-nums }
+.qp-routes { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.19rem;min-width:0 }
+.qp-routes select { grid-column:1/-1;width:100% }
+.query-lab .qp-routes button { padding:.28rem .15rem }
+.query-lab .qp-routes button:first-child[aria-pressed=true] { background:#dfebef;border-color:#648496;color:#264659 }
+.query-lab .qp-routes button:nth-child(2)[aria-pressed=true] { background:#e0e9d8;border-color:#688760;color:#364e32 }
+
+/* 10: tight phone widths, visible keyboard focus, and legible type. */
+.query-lab :is(h1,h2,h3){word-spacing:.055em}
+.query-lab :is(button,select,summary,input):focus-visible { outline:2px solid #30586c;outline-offset:2px }
+.query-lab :is(button,select,summary) { -webkit-tap-highlight-color:transparent }
+@media(max-width:410px){
+ .qz-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.19rem}
+ .query-lab .qz-nav button{padding-inline:.18rem;font-size:.71rem}
+ .query-lab .qz-beats button,.query-lab .qz-field{min-height:44px}
+ .qm-job{grid-template-columns:minmax(0,1fr) minmax(5.6rem,.94fr) auto}
+ .query-lab .qm-job-state button{min-height:44px!important}
+ .qz-batch-nav{gap:.12rem}
+}
+
+/* 11: the final score can be read without parsing a sentence of milliseconds. */
+.qp-scoreboard{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.21rem;margin:.38rem 0}
+.qp-scoreboard>div{min-width:0;padding:.3rem .26rem;background:#eae0c8;border-top:2px solid #a38a58}
+.qp-scoreboard>div:first-child{background:#dde7d2;border-top-color:#698467}
+.qp-scoreboard dt{font-size:.7rem;line-height:1.12;color:#554c3a}
+.qp-scoreboard dd{margin:.13rem 0 0;font-size:clamp(.82rem,2.5vw,1.13rem);font-variant-numeric:tabular-nums;font-weight:750;white-space:nowrap}
+.qm-job strong{word-spacing:.07em}

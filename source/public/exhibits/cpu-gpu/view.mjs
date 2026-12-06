@@ -52,6 +52,8 @@ export function mount(root){
     drawStore(root,'orders','query');
     const ids=new Set(demo.ids);
     for(const tile of take(root,'example-source').children)tile.toggleAttribute('data-match',ids.has(Number(tile.dataset.orderId)));
+    take(root,'pass-copies').replaceChildren(...demo.source.filter(row=>ids.has(row.id)).map(row=>make('span','qz-tile','$'+row.total)));
+    take(root,'example-output').hidden=false;
     take(root,'example-answer').textContent=demo.total+' orders match.';
     exampleShown=true;
     example.textContent='Next: pack a GPU copy →';
@@ -127,7 +129,7 @@ export function mount(root){
       function draw(time){for(const demo of demos)demo.frame(time);}
       function go(i){
         cancelAnimationFrame(playback);mark(i);
-        draw(moments[i].end);player.textContent=i===2?'Replay':'Play';
+        draw(moments[i].end);player.textContent=i===2?'Replay':'Play steps';
       }
       function auto(from){
         cancelAnimationFrame(playback);
@@ -149,9 +151,17 @@ export function mount(root){
         };
         playback=requestAnimationFrame(tick);
       }
-      for(const [i,button] of selectors.entries())button.onclick=()=>go(i);
+      for(const [i,button] of selectors.entries()){
+        button.onclick=()=>go(i);
+        button.onkeydown=event=>{
+          if(!['ArrowLeft','ArrowRight'].includes(event.key))return;
+          event.preventDefault();
+          const next=Math.max(0,Math.min(2,i+(event.key==='ArrowRight'?1:-1)));
+          go(next);selectors[next].focus();
+        };
+      }
       player.onclick=()=>{
-        if(player.textContent==='Pause'){cancelAnimationFrame(playback);player.textContent='Play';}
+        if(player.textContent==='Pause'){cancelAnimationFrame(playback);player.textContent='Play steps';}
         else auto(selected===2?0:selected);
       };
       if(reduced.matches)go(0);else auto(0);
@@ -194,7 +204,10 @@ export function mount(root){
   take(root,'next').onclick=()=>{if(index===lessons.length-1)show('game');else{index++;show('lesson');}};
 
   const list=take(root,'jobs'), detail=take(root,'job-detail'), score=take(root,'queue-score');
+  const scoreBoard=take(root,'scoreboard');
+  const shortTime=n=>n>=1000?(n/1000).toFixed(2)+' s':duration(n);
   function planChanged(){
+    scoreBoard.hidden=true;
     for(const node of list.querySelectorAll('[data-job-state]'))node.replaceChildren();
     detail.hidden=true;
     score.textContent=history.length?'Plan changed. Score it again.':'';
@@ -203,7 +216,7 @@ export function mount(root){
     queueRows(list,queue,settings,i=>{
       [queue[i-1],queue[i]]=[queue[i],queue[i-1]];
       drawQueue();planChanged();
-      (list.children[i-1].querySelector('button:enabled')??list.children[i-1].querySelector('select')).focus();
+      (list.children[i-1].querySelector('[data-job-up]:enabled')??list.children[i-1].querySelector('button:enabled')).focus();
     },(id,route)=>{settings[id]=route;planChanged();});
   }
   for(const first of root.querySelectorAll('[data-first-route]')){
@@ -220,7 +233,7 @@ export function mount(root){
     drawQueue();
     take(root,'first-job').hidden=true;
     take(root,'full-queue').hidden=false;
-    list.querySelector('select').focus({preventScroll:true});
+    list.querySelector('button:enabled').focus({preventScroll:true});
     list.scrollIntoView({block:'nearest'});
   };
   drawQueue();
@@ -239,11 +252,17 @@ export function mount(root){
       inspect.type='button';
       inspect.setAttribute('aria-label','Trace '+job.name);
       inspect.onclick=()=>{drawJob(detail,job,plan);detail.scrollIntoView({block:'nearest'});};
-      cell.replaceChildren(make('span','',duration(plan.end)+(plan.warm?' · GPU copy reused':'')),inspect);
+      cell.replaceChildren(make('span','',shortTime(plan.end)+(plan.warm?' · GPU copy reused':'')),inspect);
     }
-    score.textContent='All five answers verified. This plan: '+duration(run.total)+' · CPU baseline: '+duration(baseline)+'. '+(run.total===floor?'You found the fastest plan in the model.':'Best: '+duration(best)+' · target: '+duration(floor)+'.');
+    score.textContent='All five answers verified. '+(run.total===floor?'Fastest possible in this model.':run.total<baseline?'Faster than the all-CPU plan.':'Try routing a bigger job to the GPU.');
+    scoreBoard.replaceChildren(...[['This run',run.total],['CPU only',baseline],['Target',floor]].map(([label,value])=>{
+      const card=make('div','');
+      card.append(make('dt','',label),make('dd','',shortTime(value)));
+      return card;
+    }));
+    scoreBoard.hidden=false;
     detail.hidden=true;
-    take(root,'attempts').replaceChildren(...history.slice(0,4).map(attempt=>make('li','',duration(attempt.time)+' · '+attempt.summary)));
+    take(root,'attempts').replaceChildren(...history.slice(0,4).map(attempt=>make('li','',shortTime(attempt.time)+' · '+attempt.summary)));
   };
   show('intro',{focus:false});
 }

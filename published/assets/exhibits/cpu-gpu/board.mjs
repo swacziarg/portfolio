@@ -92,20 +92,40 @@ export function queueRows(root,jobs,settings,move,setRoute){
   root.replaceChildren(...jobs.map((job,index)=>{
     const node=make('li','qm-job');
     const title=make('strong','',job.name);
+    const controls=make('div','qp-routes');
+    const cpu=make('button','','CPU'),gpu=make('button','','GPU');
+    for(const [button,title] of [[cpu,'CPU'],[gpu,'GPU']]){
+      button.type='button';button.setAttribute('aria-label','Use '+title+' for '+job.name);
+    }
     const select=make('select','');
     select.setAttribute('aria-label','Route for '+job.name);
-    for(const [i,route] of routesFor(job).entries()){
-      const option=make('option','',route.label);
+    const variants=routesFor(job);
+    for(const [i,route] of variants.entries()){
+      if(i===0)continue;
+      const option=make('option','',route.label.replace(/^GPU · /,''));
       option.value=String(i);select.append(option);
     }
-    select.value=String(settings[job.id]??0);
-    select.onchange=()=>setRoute(job.id,Number(select.value));
+    let chosen=Number(settings[job.id]??0), lastGPU=chosen||1;
+    function reflect(){
+      cpu.setAttribute('aria-pressed',String(chosen===0));
+      gpu.setAttribute('aria-pressed',String(chosen!==0));
+      select.hidden=chosen===0||variants.length<3;
+      select.value=String(lastGPU);
+    }
+    function choose(value){
+      chosen=value;if(value)lastGPU=value;reflect();setRoute(job.id,value);
+    }
+    cpu.onclick=()=>choose(0);
+    gpu.onclick=()=>choose(lastGPU);
+    select.onchange=()=>choose(Number(select.value));
+    reflect();
+    controls.append(cpu,gpu,select);
     const up=make('button','','↑');
-    up.type='button';up.setAttribute('aria-label','Move '+job.name+' earlier');up.disabled=index===0;
+    up.type='button';up.dataset.jobUp='';up.setAttribute('aria-label','Move '+job.name+' earlier');up.disabled=index===0;
     up.onclick=()=>move(index);
     const detail=make('div','qm-job-state');
     detail.dataset.jobState=job.id;
-    node.dataset.job=job.id;node.append(title,select,up,detail);
+    node.dataset.job=job.id;node.append(title,controls,up,detail);
     return node;
   }));
 }
@@ -121,8 +141,10 @@ export function makeDemonstration(plan,label,hot,{rows=false}={}){
   const panel=make('section','qz-demo');
   const header=make('div','qz-demo-head');
   const elapsed=make('strong','','0 ms');
+  const badge=make('span','qp-stage-stamp','Ready');
   header.append(make('h3','',label));
   if(!rows)header.append(elapsed);
+  header.append(badge);
   const source=make('div','qz-source');
   source.append(make('span','','Input'),make('strong','',String(plan.source.length)));
   const path=make('div','qz-path');
@@ -154,6 +176,7 @@ export function makeDemonstration(plan,label,hot,{rows=false}={}){
     const kind=step?.kind??'done';
     const ratio=step?Math.min(1,Math.max(0,(time-step.start)/(step.end-step.start))):1;
     panel.dataset.phase=kind;
+    assign(badge,kind==='done'?'Done':kind==='copy'?'Waiting':kind==='filter'?'Checking':kind==='launch'?'Starting':kind==='prepare'?'Preparing':kind==='return'?'Returning':'Working');
     assign(elapsed,duration(time));
     assign(source.querySelector('strong'),String(kind==='prepare'&&step.after?Math.round(step.before+(step.after-step.before)*ratio):plan.checked));
     assign(caption,kind==='copy'?'Copy '+step.index+' of '+step.batches:plan.device==='cpu'?'No GPU copy':kind==='reuse'?'Already in GPU memory':kind==='launch'?'Starting GPU workers':kind==='return'?'Return answer':kind==='prepare'?'Reducing input':kind==='done'?'Input complete':'GPU has the input');

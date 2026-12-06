@@ -69,11 +69,19 @@ export function mountMemoryLab(root,actions){
     }
     take(root,'cell-count').textContent=(batch?.cells.length??0)+' / '+cells.length;
     take(root,'batch-legend').textContent=plan.batches.length+(plan.batches.length===1?' copy':' copies');
+    take(root,'copy-indicators').replaceChildren(...plan.batches.map((batch,i)=>{
+      const icon=make('i','');
+      icon.toggleAttribute('data-shown',i===0);
+      icon.title='Copy '+(i+1)+': '+batch.cells.length+' cells';
+      return icon;
+    }));
   }
 
   function render(){
     plan=memoryPuzzle({early,removed:[...removed]});
     west.setAttribute('aria-pressed',String(early));
+    take(root,'regions').toggleAttribute('data-west-only',early);
+    take(root,'east-strip').setAttribute('aria-label',early?'40 East orders left behind':'40 East orders included');
     take(root,'west-count').textContent=early?'20 orders':'60 orders';
     for(const [i,button] of buttons.entries()){
       const field=packFields[i], dock=removed.has(field.key)?'cpu':'gpu';

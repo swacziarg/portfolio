@@ -28,6 +28,7 @@ function Branch({ position, edge, label }: {position: "top" | "down" | "bottom";
 
 function Store() {
   return <section className="qm-store" aria-label="Store database">
+    <p className="qp-diagram-label">Store database</p>
     <div className="qm-schema">
       {entities.map(([id, name, caption]) => <button type="button" key={id} data-entity={id} className={"qm-entity qm-" + id} aria-pressed="false" disabled>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d={icons[id]} /></svg>
@@ -45,6 +46,7 @@ function FirstQuery() {
   return <section className="qm-query" data-intro aria-labelledby="qm-question">
     <h2 id="qm-question" tabIndex={-1}>Which orders are over $100?</h2>
     <div className="qz-intro-orders" data-example-source />
+    <div className="qp-filter-output" data-example-output hidden><span>Pass the filter →</span><div data-pass-copies /></div>
     <p data-example-answer role="status" />
     <button type="button" className="qm-primary" data-example disabled>Check the orders</button>
   </section>;
@@ -83,6 +85,7 @@ function MemoryPuzzle() {
     <div className="qz-pack">
       <div className="qz-package">
         <button type="button" className="qz-west" data-west aria-pressed="false">Keep West orders <span data-west-count>60 orders</span></button>
+        <div className="qp-regions" data-regions aria-label="Rows included in the input"><span>West <b>20</b></span><span data-east-strip>East <b>40</b></span></div>
         <div className="qz-dock" data-dock="gpu">
           <h3>Send to GPU</h3>
           <div data-fields="gpu" />
@@ -95,7 +98,7 @@ function MemoryPuzzle() {
       <div className="qz-bin">
         <h3>GPU memory <span data-cell-count>0 / 48</span></h3>
         <div className="qz-cells" aria-hidden="true" data-gpu-cells>{Array.from({length:48},(_,i)=><i key={i} />)}</div>
-        <p className="qz-copy-count" data-batch-legend />
+        <div className="qp-trip-line"><p className="qz-copy-count" data-batch-legend /><span data-copy-indicators aria-hidden="true" /></div>
       </div>
     </div>
     <div className="qz-actions">
@@ -117,7 +120,7 @@ function Workload() {
     <p>Beat the all-CPU time. Keep every answer correct.</p>
     <div className="qz-first-job" data-first-job>
       <p className="qz-kicker">First job</p>
-      <h3>Find order #3</h3>
+      <h3>Find order #3 <span className="qp-request-mark" aria-hidden="true">#03</span></h3>
       <p>One row. Where would you look it up?</p>
       <div className="qz-actions">
         <button type="button" className="qm-primary" data-first-route="cpu">Run on CPU</button>
@@ -131,6 +134,7 @@ function Workload() {
       <ol data-jobs className="qm-jobs" />
       <div className="qz-actions"><button type="button" className="qm-primary" data-run-queue>Score this plan</button><button type="button" data-reset-plan>Reset to CPU</button></div>
       <p className="qm-score" role="status" data-queue-score />
+      <dl className="qp-scoreboard" data-scoreboard hidden />
       <div className="qz-job-detail" data-job-detail hidden />
       <ol data-attempts className="qm-attempts" aria-label="Recent workload attempts" />
     </div>
@@ -139,7 +143,7 @@ function Workload() {
 
 export function CpuGpu() {
   return <article className="query-lab" data-query-lab>
-    <header className="qm-head"><h1>The Query Machine</h1></header>
+    <header className="qm-head"><span className="qp-eyebrow">An experiment in moving data</span><h1>The Query Machine</h1></header>
     <nav className="qz-nav" aria-label="Exhibit pages" data-secondary-nav hidden>
       <button type="button" data-mode="intro" aria-pressed="true" disabled>Store</button>
       <button type="button" data-mode="lab" aria-pressed="false" disabled>Play</button>
@@ -148,7 +152,7 @@ export function CpuGpu() {
     </nav>
     <div data-store><Store /></div>
     <React.Fragment><FirstQuery /><MemoryPuzzle /><Comparison /><Workload /></React.Fragment>
-    <p className="qm-model-note" data-model-note hidden>Illustrative timings for a discrete GPU. This is not a hardware benchmark. Jobs do not overlap.</p>
+    <p className="qm-model-note" data-model-note hidden>Simulated timings, not a hardware benchmark.</p>
     <noscript><p>Enable JavaScript to explore the store and run a query.</p></noscript>
   </article>;
 }
