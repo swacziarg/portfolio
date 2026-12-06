@@ -177,6 +177,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .desk-ink path{opacity:0;stroke-dasharray:1;stroke-dashoffset:1;animation:var(--pen-state) var(--pen-time) ease-out both;animation-delay:var(--pen-at)}
 .desk-ink .desk-pen-lead{animation-timing-function:linear}
 .desk-phone-blot{opacity:var(--blot)}
+.desk-phone-windup{transform-origin:0 0;animation:var(--phone-windup,none)}
 .desk-phone-travel{opacity:0;animation:var(--phone-trip,none)}
 .desk-phone-core{transform-origin:0 0;animation:var(--phone-roll,none)}
 .desk-phone-bloom{opacity:0;transform-origin:0 0;mix-blend-mode:multiply;animation:var(--phone-bloom,none)}
@@ -184,14 +185,20 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .desk-paper-back{opacity:1;animation:var(--paper-back,none)}
 .desk-paper-front{opacity:0;animation:var(--paper-front,none)}
 
-.desk-scene:has(.desk-phone:focus-visible) .desk-effects{--pen-state:desk-draw;--blot:1;--phone-trip:desk-ink-to-letter 1s both;--phone-roll:desk-ink-absorb 1s both;--phone-bloom:desk-wet-bloom .25s .74s both}
+.desk-scene:has(.desk-phone:focus-visible) .desk-effects{--pen-state:desk-draw;--blot:1;--phone-windup:desk-ink-windup .22s both;--phone-trip:desk-ink-to-letter 1s .22s both;--phone-roll:desk-ink-absorb 1s .22s both;--phone-bloom:desk-wet-bloom .25s .96s both}
 .desk-scene:has(.desk-folder:focus-visible) .desk-effects{--paper-trip:desk-paper-place 1.42s both;--paper-back:desk-paper-behind 1.42s linear both;--paper-front:desk-paper-ahead 1.42s linear both}
 @media(hover:hover) and (pointer:fine){
 
- .desk-scene:has(.desk-phone:hover) .desk-effects{--pen-state:desk-draw;--blot:1;--phone-trip:desk-ink-to-letter 1s both;--phone-roll:desk-ink-absorb 1s both;--phone-bloom:desk-wet-bloom .25s .74s both}
+ .desk-scene:has(.desk-phone:hover) .desk-effects{--pen-state:desk-draw;--blot:1;--phone-windup:desk-ink-windup .22s both;--phone-trip:desk-ink-to-letter 1s .22s both;--phone-roll:desk-ink-absorb 1s .22s both;--phone-bloom:desk-wet-bloom .25s .96s both}
  .desk-scene:has(.desk-folder:hover) .desk-effects{--paper-trip:desk-paper-place 1.42s both;--paper-back:desk-paper-behind 1.42s linear both;--paper-front:desk-paper-ahead 1.42s linear both}
 }
-/* The first d starts at 740ms. From 74% on, the bead tracks its
+@keyframes desk-ink-windup{
+ 0%,14%{transform:none}
+ 59%{transform:translate(-2px,1px) rotate(-7deg) scale(1.09,.90)}
+ 100%{transform:none}
+}
+/* After the 220ms wind-up, the bead reaches the first d at 740ms
+   into the travel timeline. From that point it tracks the letter's
    normalized linear stroke in desk coordinates until the pigment is absorbed. */
 @keyframes desk-ink-to-letter{
  0%{opacity:1;transform:translate(0,0);animation-timing-function:ease-out}
@@ -230,7 +237,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 @keyframes desk-paper-behind{0%,44.99%{opacity:1}45%,100%{opacity:0}}
 @keyframes desk-paper-ahead{0%,44.99%{opacity:0}45%,100%{opacity:1}}
 @media(prefers-reduced-motion:reduce){
- .desk-phone-travel,.desk-phone-core,.desk-phone-bloom,.desk-ink path,.desk-paper-motion,.desk-paper-front,.desk-paper-back{animation:none!important}
+ .desk-phone-windup,.desk-phone-travel,.desk-phone-core,.desk-phone-bloom,.desk-ink path,.desk-paper-motion,.desk-paper-front,.desk-paper-back{animation:none!important}
  .desk-scene:has(.desk-phone:focus-visible) .desk-ink path{stroke-dashoffset:0;opacity:1}
  .desk-scene:has(.desk-folder:focus-visible) .desk-paper-front{opacity:1}
  .desk-scene:has(.desk-folder:focus-visible) .desk-paper-front .desk-paper-motion{transform:translate(29px,167px) rotate(3.5deg)}
