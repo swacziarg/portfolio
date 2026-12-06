@@ -61,6 +61,7 @@
   }
 
   let w, h, visibleH, cx, cy, lastRadius, density, stock, light, underside;
+  const coarse = matchMedia('(pointer:coarse)');
   const viewportHeight = () => {
     const visual = window.visualViewport;
     return Math.ceil(Math.max(window.innerHeight, visual ? visual.height + visual.offsetTop : 0));
@@ -69,11 +70,12 @@
     w = sheet.clientWidth;
     h = sheet.clientHeight;
     if (!w || !h) return false;
-    visibleH = Math.min(h, viewportHeight());
+    if(coarse.matches)sheet.style.top=window.scrollY+'px';
+    visibleH = Math.min(h, viewportHeight() + (coarse.matches ? 84 : 0));
     cx = w * .50;
     // The drawing extends past mobile browser chrome, but the tear is centered
     // in the real viewport, not the taller drawing surface.
-    cy = Math.min(visibleH, window.visualViewport?.height || visibleH) * .44;
+    cy = Math.min(viewportHeight(), window.visualViewport?.height || viewportHeight()) * .44;
     // Account for the inward curl, silhouette variation and the shadow blur.
     lastRadius = (Math.hypot(Math.max(cx,w-cx), Math.max(cy,visibleH-cy)) + 56) / .92;
     density = Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(3900000/(w*h)));
@@ -202,7 +204,7 @@
       }
       if (frame !== last) {
         last = frame;
-        if ((sheet.clientWidth !== w || sheet.clientHeight !== h || Math.min(h,viewportHeight()) !== visibleH) && !size()) { release(); return; }
+        if ((sheet.clientWidth !== w || sheet.clientHeight !== h || Math.min(h,viewportHeight() + (coarse.matches ? 84 : 0)) !== visibleH) && !size()) { release(); return; }
         paint(frame * step);
         sheet.dataset.frame = String(frame);
       }

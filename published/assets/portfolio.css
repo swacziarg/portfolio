@@ -140,6 +140,30 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .desk-links a,.desk-return,.desk-object span{transition:none}
 }
 
+@media (pointer:coarse){
+ /* Let the document paint into the safe area; keep the content out of it. */
+ body{min-height:100vh;min-height:100lvh;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+}
+@media (pointer:coarse) and (prefers-reduced-motion:no-preference){
+ /* iOS can fill a native toolbar inset with a single sampled color when
+    a short document ends above the bar. Give it real page pixels there.
+    Never change the solid html/body color that WebKit may sample instead. */
+ :root:is(.desk-intro,.turn-paper-wait,.turning-page) body{min-height:max(100lvh,calc(100svh + 84px))}
+ .desk-intro .paper-rip{position:absolute;height:calc(100lvh + 84px)}
+ :root:is(.desk-intro,.turn-paper-wait,.turning-page){background:var(--bg)}
+ :root.turning-page:not(.turn-paper-wait){background:var(--bg)}
+ :root:is(.turn-paper-wait,.turning-page) body{
+  background-color:var(--bg);
+  background-image:var(--turn-grain,none),linear-gradient(var(--turn-paper-color),var(--turn-paper-color));
+ }
+ :root.turning-page:not(.turn-paper-wait) body{
+  background-image:var(--turn-strip,none),linear-gradient(var(--turn-background-side,to right),transparent var(--turn-background-cut,100%),var(--bg) var(--turn-background-cut,100%)),var(--turn-grain,none),linear-gradient(var(--turn-paper-color),var(--turn-paper-color));
+  background-size:96px 274px,100% 100lvh,auto,auto;
+  background-position:var(--turn-strip-left,0px) 0,0 0,0 0,0 0;
+  background-repeat:repeat-y,repeat-y,repeat,repeat
+ }
+}
+
 /* Shotz: numbers first, with the real app screen alongside the notes. */
 .shotz-page{max-width:57rem;margin:clamp(2rem,6vw,5rem) auto 0}
 .shotz-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.82fr);gap:clamp(1.6rem,5vw,4.5rem);align-items:end;padding-bottom:clamp(1.8rem,4vw,3.2rem);border-bottom:1px solid var(--line)}
