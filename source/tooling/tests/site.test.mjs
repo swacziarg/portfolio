@@ -324,11 +324,13 @@ test('Only the desk words drop in order before the three footer links',()=>{
  const home=read('/');
  const css=readFileSync('dist/desk-rattle.css','utf8');
  assert.doesNotMatch(home,/propLift|propDrops|deskDrop\b/);
- assert.match(home,/if\(gesture&&scatterAgain\(gesture,performance.now\(\)-gesture.at\)\)return;\s*scene.dataset.deskLinksLanded='';\s*finish\(\);/);
- assert.match(css,/\.desk-object > span \{[\s\S]*?animation:desk-link-drop 390ms both/);
- assert.match(css,/\.desk-maze > span \{\s*animation-delay:390ms/);
- assert.match(css,/\.desk-folder > span \{\s*animation-delay:780ms/);
- assert.match(css,/\.desk-links > a \{[\s\S]*?animation:desk-link-drop 530ms 1170ms both/);
+ assert.match(home,/if\(gesture&&scatterAgain\(gesture,performance.now\(\)-gesture.at\)\)return;[\s\S]*?scene.dataset.deskLinksLanded='';\s*finish\(\);/);
+ assert.match(home,/label.getBoundingClientRect\(\).bottom-viewportTop/);
+ assert.match(css,/var\(--desk-drop-distance,110lvh\)/);
+ assert.match(css,/\.desk-object > span \{[\s\S]*?animation:desk-link-drop 520ms both/);
+ assert.match(css,/\.desk-maze > span \{\s*animation-delay:520ms/);
+ assert.match(css,/\.desk-folder > span \{\s*animation-delay:1040ms/);
+ assert.match(css,/\.desk-links > a \{[\s\S]*?animation:desk-link-drop 600ms 1560ms both/);
 });
 test('Desk flip stays on the homepage and preserves existing artwork links',()=>{
  const home=read('/');

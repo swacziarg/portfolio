@@ -742,6 +742,14 @@
   // Consume the hold before firing, so lifting the same finger can't
   // trigger another blast after the rebuild has already detonated it.
   if(gesture&&scatterAgain(gesture,performance.now()-gesture.at))return;
+  if(!reduced.matches){
+   const viewportTop=window.visualViewport?.offsetTop??0;
+   const labels=scene.closest('.page-surface').querySelectorAll('.desk-object > span, .desk-links > a');
+   for(const label of labels){
+    const travel=Math.max(24,Math.ceil(label.getBoundingClientRect().bottom-viewportTop)+24);
+    label.style.setProperty('--desk-drop-distance',`${travel}px`);
+   }
+  }
   scene.dataset.deskLinksLanded='';
   finish();
  }

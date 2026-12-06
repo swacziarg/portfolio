@@ -47,20 +47,18 @@
 
 @media (prefers-reduced-motion:no-preference) {
  .desk-scene[data-desk-state="idle"][data-desk-links-landed] .desk-object > span {
-  --desk-drop-distance:clamp(62px,10vh,86px);
-  animation:desk-link-drop 390ms both;
+  animation:desk-link-drop 520ms both;
  }
  .desk-scene[data-desk-state="idle"][data-desk-links-landed] .desk-maze > span {
-  animation-delay:390ms;
+  animation-delay:520ms;
  }
  .desk-scene[data-desk-state="idle"][data-desk-links-landed] .desk-folder > span {
-  animation-delay:780ms;
+  animation-delay:1040ms;
  }
  .page-surface:has(.desk-scene[data-desk-state="idle"][data-desk-links-landed]) .desk-links > a {
-  --desk-drop-distance:clamp(62px,14vh,112px);
   position:relative;
   z-index:1;
-  animation:desk-link-drop 530ms 1170ms both;
+  animation:desk-link-drop 600ms 1560ms both;
  }
  .desk-scene[data-desk-state="idle"][data-desk-links-landed] .desk-object:focus-visible > span,
  .page-surface:has(.desk-scene[data-desk-state="idle"][data-desk-links-landed]) .desk-links > a:focus-visible {
@@ -68,20 +66,18 @@
  }
  @keyframes desk-link-drop {
   0% {
-   opacity:0;
-   transform:translateY(calc(-1 * var(--desk-drop-distance)));
+   transform:translateY(calc(-1 * var(--desk-drop-distance,110lvh)));
    animation-timing-function:cubic-bezier(.42,.07,.75,.42);
   }
-  53% {
-   opacity:1;
+  72% {
    transform:translateY(2px);
    animation-timing-function:cubic-bezier(.15,.68,.42,1);
   }
-  70% {
+  85% {
    transform:translateY(-7px);
    animation-timing-function:cubic-bezier(.56,.02,.85,.61);
   }
-  85% {transform:translateY(1px)}
+  94% {transform:translateY(1px)}
   100% {transform:translateY(0)}
  }
 }
