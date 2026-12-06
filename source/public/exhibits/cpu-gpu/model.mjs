@@ -3,6 +3,7 @@ import { datasets, joined, matchingIds } from './store.mjs';
 export const machine={ cpuWorkers:3, gpuWorkers:9, slots:24, cellCapacity:96 };
 export const fmt=n=>n.toLocaleString('en-US');
 export const seconds=n=>(n/1000).toFixed(2)+' s';
+export const costs=Object.freeze({cpuWorkers:3,gpuWorkers:9,capacityCells:96,cpuWave:410,gpuWave:165,launch:365,copyStart:220,copyCell:5.5,returnScalar:150,indexProbe:75});
 const waves=(list,size)=>Array.from({length:Math.ceil(list.length/size)},(_,i)=>list.slice(i*size,(i+1)*size));
 
 function pack(list,capacity){
@@ -22,13 +23,13 @@ export function planQuery(spec, opts={}, cache=null){
   if(cleared)cache=null;
   const {device='cpu',early=false,project=false,pin=false,half=false}=opts;
   const source=datasets[size];
-  const ids=matchingIds(source,query);
-  const pickIds=new Set(ids);
-  const seen=new Set();
+  const expected=matchingIds(source,query);
+  const orderIndex=new Map(source.map(row=>[row.id,row]));
+  const byPrice=(a,b)=>b.total-a.total||a.id-b.id;
   const matchPred=row=>(!query.west||row.region==='West')&&row.total>query.cutoff;
   const isJoin=query.type==='join', isSort=query.type==='sort';
   const narrowed=early&&query.west?source.filter(row=>isJoin?matchPred(row):row.region==='West'):
-    query.type==='lookup'?source.filter(row=>row.id===query.id):source;
+    query.type==='lookup'?(orderIndex.has(query.id)?[orderIndex.get(query.id)]:[]):source;
   const inputKey=size+':'+(isJoin?'join-'+(early?query.cutoff:'full'):query.type==='lookup'?'lookup-'+query.id:isSort?'sort':early&&query.west?'west':'all')+':'+(project?'thin':'full');
   // Joined input charges for each candidate order and its linked item/product data.
   const linksByOrder=new Map();
@@ -36,7 +37,7 @@ export function planQuery(spec, opts={}, cache=null){
   const input=narrowed.map(row=>{
     const cells=isJoin
       ? (project?(early?2:3):4)+(linksByOrder.get(row.id)??0)*(project?3:5)
-      : project?(isSort||query.west&&!early?2:1):4;
+      : project?(query.west&&!early&&!isSort?3:2):4;
     return {id:row.id,cells};
   });
   const inputCells=input.reduce((sum,row)=>sum+row.cells,0);
@@ -45,46 +46,67 @@ export function planQuery(spec, opts={}, cache=null){
   const transient=half?48:machine.cellCapacity;
   const pinned=cache?.cells??0;
   const canRetain=Boolean(gpu&&pin&&inputCells<=transient);
-  const evicted=Boolean(gpu&&!warm&&cache&&(transient-pinned<input[0]?.cells || canRetain&&inputCells+pinned>transient));
+  const evicted=Boolean(gpu&&!warm&&cache&&(transient-pinned<Math.max(0,...input.map(row=>row.cells)) || canRetain&&inputCells+pinned>transient));
   const baseline=gpu&&!warm&&!evicted?pinned:0;
   const batches=gpu&&!warm?pack(input,transient-baseline):[input];
   const nextCache=canRetain?{key:inputKey,cells:inputCells,label:early&&query.west?'West orders':isJoin?'Join inputs':'Orders'}:evicted?null:cache;
-  const steps=[];
+  const steps=[], runs=[];
   let end=0;
   const add=(kind,ms,more={})=>{steps.push({kind,start:end,end:end+ms,...more});end+=ms;};
+  if(query.type==='lookup')add('lookup',costs.indexProbe);
+  if(evicted||cleared)add('evict',105);
   if(!warm && (early&&query.west || project&&gpu)) add('prepare',70+(early&&query.west?source.length*3:0)+(project?narrowed.length:0),{before:source.length,after:narrowed.length,cells:inputCells});
   const evaluation=(batch)=>{
-    const rows=batch.map(unit=>source.find(row=>row.id===unit.id));
+    const rows=batch.map(unit=>orderIndex.get(unit.id));
     const pairs=isJoin?joined(rows):null;
     return rows.map(row=>{
-      const matched=pickIds.has(row.id)&&!seen.has(row.id);
-      if(matched)seen.add(row.id);
-      return {id:row.id,rows:1,label:'$'+row.total,matching:Number(matched),work:pairs?pairs.filter(p=>p.order.id===row.id).length:1};
+      const linked=pairs?.filter(p=>p.order.id===row.id);
+      const matched=isSort || query.type==='lookup'&&row.id===query.id ||
+        matchPred(row)&&(!isJoin||linked.some(p=>p.product.category==='climbing'));
+      return {id:row.id,total:row.total,rows:1,label:'$'+row.total,matching:Number(matched),work:linked?.length??1};
     });
   };
   if(device==='observe'){
     for(const row of evaluation(input))add('filter',420,{units:[row],label:'Check total'});
   }else{
     if(warm)add('reuse',130,{cells:inputCells});
-    if(evicted||cleared)add('evict',105);
     batches.forEach((batch,index)=>{
       const cells=batch.reduce((sum,row)=>sum+row.cells,0);
-      if(gpu&&!warm)add('copy',220+cells*5.5,{index:index+1,batches:batches.length,cells,rows:batch.length,baseline});
-      if(gpu)add('launch',365);
+      if(gpu&&!warm)add('copy',costs.copyStart+cells*costs.copyCell,{index:index+1,batches:batches.length,cells,rows:batch.length,baseline});
+      if(gpu)add('launch',costs.launch);
       if(isSort){
-        const ranked=evaluation(batch).sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));
+        const ranked=evaluation(batch).sort(byPrice);
+        runs.push(ranked);
         add('sort',130+batch.length*Math.log2(Math.max(2,batch.length))*(gpu?4:6),{units:ranked,label:'Rank by total'});
         return;
       }
       for(const wave of waves(evaluation(batch),gpu?machine.gpuWorkers:machine.cpuWorkers)){
         const work=wave.reduce((sum,w)=>sum+w.work,0);
-        add('filter',(gpu?165:410)*(isJoin?work/wave.length:1),{units:wave,label:isJoin?'Join items and match':'Filter rows'});
+        add('filter',(gpu?costs.gpuWave:costs.cpuWave)*(isJoin?work/wave.length:1),{units:wave,label:isJoin?'Join items and match':'Filter rows'});
       }
     });
-    if(gpu)add('return',150+(isSort?source.length*9:0));
+    if(gpu)add('return',costs.returnScalar+(isSort?source.length*9:0));
     if(isSort&&batches.length>1)add('merge',90+source.length*4);
   }
-  return { device,steps,end,total:ids.length,ids,inputCells,source,intermediate:isJoin?joined(narrowed).length:null,
+  const ids=[];
+  if(isSort){
+    const heads=runs.map(()=>0);
+    for(;;){
+      let best=-1;
+      for(let i=0;i<runs.length;i++){
+        const row=runs[i][heads[i]];
+        if(row&&(best<0||byPrice(row,runs[best][heads[best]])<0))best=i;
+      }
+      if(best<0)break;
+      ids.push(runs[best][heads[best]++].id);
+    }
+  }else{
+    const matching=steps.flatMap(step=>(step.units??[]).filter(row=>row.matching).map(row=>row.id));
+    ids.push(...new Set(matching));
+  }
+  const correct=JSON.stringify(ids)===JSON.stringify(expected);
+  const peak=Math.max(gpu?(warm?inputCells:baseline):(cache?.cells??0),...steps.filter(s=>s.kind==='copy').map(s=>s.cells+s.baseline));
+  return { device,steps,end,total:ids.length,ids,correct,peak,inputCells,source,intermediate:isJoin?joined(narrowed).length:null,
     checked:narrowed.length,batches:batches.length,copyCount:steps.filter(s=>s.kind==='copy').length,
     warm,nextCache,canRetain,evicted };
 }
@@ -107,7 +129,7 @@ export function runWorkload(jobs,settings){
     total+=plan.end;
     return {job,plan};
   });
-  return {records,total,cache};
+  return {records,total,cache,correct:records.every(({plan})=>plan.correct)};
 }
 
 export function routesFor(job){
@@ -135,7 +157,7 @@ export function workloadFloor(jobs){
         const pkey=i+':'+r+':'+(cache?.key??'-');
         if(!plans.has(pkey))plans.set(pkey,planQuery(jobs[i],opt,cache));
         const plan=plans.get(pkey);
-        min=Math.min(min,plan.end+optimal(mask|(1<<i),plan.nextCache));
+        if(plan.correct)min=Math.min(min,plan.end+optimal(mask|(1<<i),plan.nextCache));
       }
     }
     memo.set(key,min);

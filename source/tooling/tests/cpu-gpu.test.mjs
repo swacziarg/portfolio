@@ -2,15 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { planQuery, stateAt, machine, routesFor, runWorkload, workloadFloor } from '../../public/exhibits/cpu-gpu/model.mjs';
 import { datasets, customers, orders, items, products, matchingIds } from '../../public/exhibits/cpu-gpu/store.mjs';
-import { campaign, jobs } from '../../public/exhibits/cpu-gpu/campaign.mjs';
+import { lessons as campaign, jobs } from '../../public/exhibits/cpu-gpu/campaign.mjs';
 
 test('store relationships actually resolve their foreign keys',()=>{
   assert.ok(orders.every(row=>customers.some(c=>c.id===row.customer_id)));
   assert.ok(items.every(row=>orders.some(o=>o.id===row.order_id)&&products.some(p=>p.id===row.product_id)));
 });
 test('all routes preserve the result; no frame exceeds capacity',()=>{
-  for(const level of campaign.slice(0,7))for(const device of ['observe','cpu','gpu'])for(const early of [false,true])for(const project of [false,true]){
+  for(const level of campaign)for(const device of ['observe','cpu','gpu'])for(const early of [false,true])for(const project of [false,true]){
     const plan=planQuery(level,{device,early,project});
+    assert.equal(plan.correct,true);
     assert.deepEqual(plan.ids,matchingIds(datasets[level.size],level.query));
     assert.equal(stateAt(plan,plan.end).count,plan.total);
     assert.ok(plan.steps.filter(s=>s.kind==='copy').every(s=>s.cells+s.baseline<=machine.cellCapacity));
@@ -19,14 +20,14 @@ test('all routes preserve the result; no frame exceeds capacity',()=>{
 });
 test('small and large favor different processors; batching changes copy and launch counts',()=>{
   const ms=(i,device)=>planQuery(campaign[i],{device}).end;
-  assert.ok(ms(1,'cpu')<ms(1,'gpu'));
-  assert.ok(ms(2,'gpu')<ms(2,'cpu'));
-  assert.equal(planQuery(campaign[3],{device:'gpu',half:true}).copyCount,5);
-  assert.equal(planQuery(campaign[3],{device:'gpu'}).copyCount,3);
+  assert.ok(ms(0,'cpu')<ms(0,'gpu'));
+  assert.ok(ms(1,'gpu')<ms(1,'cpu'));
+  assert.equal(planQuery(campaign[2],{device:'gpu',half:true}).copyCount,5);
+  assert.equal(planQuery(campaign[2],{device:'gpu'}).copyCount,3);
 });
 test('projection shrinks payload and filtering early shrinks intermediate join rows',()=>{
-  const wide=planQuery(campaign[4],{device:'gpu'}),thin=planQuery(campaign[4],{device:'gpu',project:true});
-  const late=planQuery(campaign[5],{device:'gpu'}),early=planQuery(campaign[5],{device:'gpu',early:true});
+  const wide=planQuery(campaign[3],{device:'gpu'}),thin=planQuery(campaign[3],{device:'gpu',project:true});
+  const late=planQuery(campaign[4],{device:'gpu'}),early=planQuery(campaign[4],{device:'gpu',early:true});
   assert.ok(thin.inputCells<wide.inputCells);
   assert.ok(early.intermediate<late.intermediate);
   assert.deepEqual(early.ids,late.ids);
@@ -34,8 +35,8 @@ test('projection shrinks payload and filtering early shrinks intermediate join r
 });
 test('changing a cutoff reuses the West copy but evaluates a new correct answer',()=>{
   const options={device:'gpu',early:true,project:true,pin:true};
-  const plan=planQuery(campaign[6],options);
-  const next={...campaign[6],query:{...campaign[6].query,cutoff:125}};
+  const plan=planQuery(campaign[5],options);
+  const next={...campaign[5],query:{...campaign[5].query,cutoff:150}};
   const warm=planQuery(next,options,plan.nextCache);
   assert.ok(warm.warm);
   assert.equal(warm.copyCount,0);
@@ -58,4 +59,14 @@ test('ranking returns all order IDs in descending price order and charges for re
   assert.equal(plan.ids[0],7);
   assert.ok(plan.steps.some(step=>step.kind==='return'&&step.end-step.start>150));
   assert.ok(plan.steps.some(step=>step.kind==='merge'));
+});
+
+test('all selectable workload routes satisfy the independent answer and efficiency checks',()=>{
+  const seed=planQuery(campaign.at(-1),{device:'gpu',early:true,project:true,pin:true}).nextCache;
+  for(const job of jobs)for(const route of routesFor(job))for(const cache of [null,seed]){
+    const plan=planQuery(job,route,cache);
+    assert.ok(plan.correct);
+    assert.ok(plan.peak<=machine.cellCapacity);
+    assert.equal(plan.steps.reduce((total,step)=>total+step.end-step.start,0),plan.end);
+  }
 });
