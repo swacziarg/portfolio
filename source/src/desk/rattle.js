@@ -8,10 +8,10 @@
  const status=scene?.querySelector('.desk-flip-status');
  const g=canvas?.getContext('2d');
  if(!button||!g||!image||!nav||!status||typeof Path2D==='undefined')return;
- const W=800,H=533, WAIT=5000, FLIP=1060, IMPACT=.138;
+ const W=800,H=533, WAIT=5000, IMPACT=147, STEP=1/120;
  const scale=canvas.width/W;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- let clicks=0, pieces, shards, impactPoint, assemblyLength, active=false, frame, timer, shake, run=0, art;
+ let clicks=0, pieces, shards, impactPoint, cascade, plume, burstLength, assemblyLength, active=false, frame, timer, shake, run=0, art;
  const clip=(n)=>Math.max(0,Math.min(1,n));
  const ease=(n)=>{n=clip(n);return n*n*(3-2*n);};
  const mix=(a,b,t)=>a+(b-a)*t;
@@ -151,37 +151,13 @@
  }
  function planMotion(origin){
   impactPoint=origin;
-  const [impactX,impactY]=origin;
   let seed=207633;
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   scene.dataset.deskImpact=origin.map(Math.round).join(',');
-  // Each cut gets its own landing zone; colors spread across the whole sheet.
-  const spots=[];
-  for(let y=0;y<5;y++)for(let x=0;x<8;x++){
-   spots.push([40+x*102+(rand()-.5)*37+(y%2?12:-10),161+y*79+(rand()-.5)*38]);
-  }
-  const balance=[0,0,0,0];
-  const average=shards.reduce((sum,p)=>sum+p.area,0)/4;
-  const quadrant=(x,y)=>(x>=W*.5?1:0)+(y>=H*.60?2:0);
-  for(const [i,p] of [...shards].sort((a,b)=>b.area-a.area).entries()){
+  simulateScatter(origin);
+  for(const [i,p] of shards.entries()){
    const [hx,hy]=p.home;
-   let choice=0, best=-Infinity;
-   for(const [j,[x,y]] of spots.entries()){
-    const distance=Math.hypot(x-hx,(y-hy)*1.16);
-    // Let a few bits stay close, but most should be thrown clear of their object.
-    const region=quadrant(x,y);
-    const load=balance[region]/average;
-    const awayX=hx-impactX,awayY=hy-impactY,awayLength=Math.hypot(awayX,awayY)||1;
-    const outward=((x-hx)*awayX+(y-hy)*awayY)/awayLength;
-    const score=Math.min(400,distance)*.49+outward*.48+(rand()-.5)*88-152*load-(i%6===2?distance*.45:0);
-    if(score>best){choice=j;best=score;}
-   }
-   const [sx,sy]=spots.length?spots.splice(choice,1)[0]:[W*rand(),180+290*rand()];
-   const margin=Math.min(62,Math.hypot(p.w,p.h)*.38+8);
-   const ex=limit(sx,margin,W-margin),ey=limit(sy,139+margin*.56,H-margin);
-   balance[quadrant(ex,ey)]+=p.area;
-   const angle=p.baseEnd[2]+(rand()-.5)*2.48;
-   p.end=[ex,ey,angle,p.baseEnd[3]*.88,p.baseEnd[4]*.88];
+   const [ex,ey]=p.end;
    const side=(i+p.group)%2?1:-1;
    const dx=hx-ex,dy=hy-ey,len=Math.hypot(dx,dy)||1;
    const px=-dy/len*side,py=dx/len*side;
@@ -201,25 +177,6 @@
     gate,
    ];
    p.dock=[gate,[mix(gate[0],hx,.46),mix(gate[1],hy,.25)],[mix(gate[0],hx,.86),mix(gate[1],hy,.95)],[hx,hy]];
-  }
-  // One impact propagates across the tabletop in a few frames, not through separate beats.
-  for(const p of shards){
-   const distance=Math.hypot((p.home[0]-impactX)*.85,(p.home[1]-impactY)*.64);
-   p.release=IMPACT+Math.min(.047,distance*.000115)+rand()*.008;
-   p.detachPose=childPose(tip(p.parent,p.group,p.release),p.ox,p.oy);
-   const [x,y]=p.detachPose;
-   const [ex,ey]=p.end;
-   const dx=x-impactX,dy=y-impactY,length=Math.hypot(dx,dy)||1;
-   const kick=94+p.launch*.87;
-   const ox=length<10?Math.sign(ex-impactX):dx/length;
-   const oy=length<10?-1:dy/length;
-   const c1=[limit(x+ox*kick,9,W-9),limit(y+oy*kick,99,H-12)];
-   const c2=[mix(x,ex,.77),limit(ey-(p.group===0?28:44),114,H-14)];
-   p.blast=[[x,y],c1,c2,[ex,ey]];
-   const flightDistance=Math.hypot(ex-x,ey-y);
-   p.land=Math.min(.92,p.release+.39+flightDistance*.00015+rand()*.104);
-   p.reboundX=(p.end[0]>p.detachPose[0]?1:-1)*(2+rand()*5);
-   p.reboundY=4+rand()*11;
   }
   // Join one object at a time. Timings follow the construction order, not the scatter.
   const priorities=[
@@ -261,9 +218,8 @@
  function still(){clear();for(const p of shards)piece(p,p.end);}
  function tip(p,i,t){
   const q=clip(t/IMPACT);
-  // A small lean back followed by the front edge catching the desk's weight.
   const lean=Math.sin(Math.PI*q)*.12,drop=Math.pow(q,2.65);
-  const jolt=ease((t-IMPACT)/.065);
+  const jolt=ease((t-IMPACT)/65);
   const [x,y]=p.home;
   if(i===0){
    const torque=(impactPoint[0]-W/2)/W;
@@ -272,68 +228,168 @@
   const lift=Math.pow(q,1.6)*(9+i*5);
   return [x+(i-2)*(13*drop-6*lean),y-lift-jolt*(3+i),-lean*.55+(i-2)*drop*.15,1,1];
  }
- function flyOut(p,t){
-  if(t<=p.release)return childPose(tip(p.parent,p.group,t),p.ox,p.oy);
-  const from=p.detachPose;
-  const air=clip((t-p.release)/(p.land-p.release));
-  const glide=1-Math.pow(1-air,1.7);
-  // First tangent points away from the click; the last curves down to the landing.
-  const [x,y]=cubic(p.blast,1-Math.pow(1-air,1.48));
-  const roll=mix(from[2],p.end[2],glide)+p.spin*.76*air*(1-air)*4;
-  const shape=ease(air/.77);
-  if(t<p.land)return [x,y,roll,mix(from[3],p.end[3],shape),mix(from[4],p.end[4],shape)];
-  const settle=clip((t-p.land)/(1-p.land));
-  const bounce=Math.abs(Math.sin(settle*Math.PI*2))*Math.pow(1-settle,2.4);
-  return [p.end[0]+bounce*p.reboundX,p.end[1]-bounce*p.reboundY,p.end[2]+bounce*p.spin*.12,p.end[3],p.end[4]];
+
+ // Integrate a damped rigid-body approximation on the sheet. No landing slots.
+ // The added height axis gives each piece an arc while the plane handles sliding.
+ function simulateScatter([ix,iy]){
+  const density=[2.1,2.65,.58,.91], air=[.54,.43,1.55,1.07];
+  const ground=[270,230,395,334], restitution=[.31,.39,.12,.21];
+  let seed=(Math.round(ix)*3049+Math.round(iy)*1033+8219)>>>0;
+  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  let contacts=0,hops=0,settled=0;
+  const bodies=shards.map(p=>{
+   const group=p.group;
+   const mass=Math.max(.32,p.area/1500)*density[group];
+   const reach=Math.hypot(p.home[0]-ix,(p.home[1]-iy)*.87);
+   const release=IMPACT+Math.min(65,reach*.116)+rand()*14;
+   const pose=childPose(tip(p.parent,group,release),p.ox,p.oy);
+   const [x,y,angle,sx,sy]=pose;
+   const dx=x-ix,dy=y-iy,d=Math.hypot(dx,dy);
+   const fan=[.86,.58,1.52,1.19][group];
+   const a=(d<8?(rand()-.5)*Math.PI:Math.atan2(dy,dx))+(rand()-.5)*fan;
+   const impulse=(390+455/(1+(d/185)**1.42))*(.83+rand()*.41)/Math.sqrt(.7+mass);
+   const r=limit(Math.sqrt(p.area/Math.PI)*.80,14,44);
+   return {p,group,release,r,im:1/mass,x,y,z:0,angle,sx,sy,
+    vx:Math.cos(a)*impulse,vy:Math.sin(a)*impulse*.78+12,
+    vz:(155+135/(1+(d/133)**1.5))*(.69+rand()*.58)/Math.sqrt(.49+mass*.40),
+    spin:(rand()-.5)*(group<2?13:22)/Math.sqrt(.7+mass*.42),
+    floorScale:sy<0?-.87:.91,started:false};
+  });
+  plume=[...bodies].sort((a,b)=>a.release-b.release).slice(0,7).flatMap((o,i)=>
+   Array.from({length:3+(i%2)},(_,j)=>{
+    const direction=Math.atan2(o.vy,o.vx)+(rand()-.5)*.70;
+    const speed=(310+rand()*335)*(1-.047*i);
+    return {vx:Math.cos(direction)*speed,vy:Math.sin(direction)*speed,
+     start:Math.max(0,(o.release-IMPACT)*.74+j*8),length:170+rand()*220,
+     thin:.85+rand()*2.8,color:['#80502f','#bb8146','#f0b955','#fbe4a4'][i%4]};
+   }));
+  const reflect=(v,bounce)=>-v*bounce;
+  function edges(o){
+   const c=Math.abs(Math.cos(o.angle)),s=Math.abs(Math.sin(o.angle));
+   const halfX=(o.p.w*Math.abs(o.sx)*c+o.p.h*Math.abs(o.sy)*s)*.5;
+   const halfY=(o.p.w*Math.abs(o.sx)*s+o.p.h*Math.abs(o.sy)*c)*.5;
+   const left=6+halfX*.975,right=W-left;
+   const top=132+o.z*.83+halfY*.92,bottom=H-9-halfY*.96;
+   if(o.x<left){o.x=left;if(o.vx<0){o.vx=reflect(o.vx,.53);o.spin*=.80;}}
+   if(o.x>right){o.x=right;if(o.vx>0){o.vx=reflect(o.vx,.56);o.spin*=.80;}}
+   if(o.y<top){o.y=top;if(o.vy<0){o.vy=reflect(o.vy,.65);o.spin*=.84;}}
+   if(o.y>bottom){o.y=bottom;if(o.vy>0){o.vy=reflect(o.vy,.47);o.spin*=.81;}}
+  }
+  cascade=[];
+  for(let tick=0;tick<=270;tick++){
+   const ms=tick*STEP*1000;
+   for(const o of bodies){
+    if(ms<o.release)continue;
+    o.started=true;
+    const i=o.group, floor=o.z===0&&o.vz===0;
+    const drag=Math.exp(-air[i]*STEP);
+    o.vx*=drag;o.vy*=drag;
+    if(floor){
+     const velocity=Math.hypot(o.vx,o.vy);
+     const friction=Math.max(0,velocity-STEP*ground[i])/Math.max(1,velocity);
+     o.vx*=friction;o.vy*=friction;
+    } else{
+     o.vz-=STEP*1040;
+     o.z+=o.vz*STEP;
+     if(o.z<=0){
+      o.z=0;
+      if(o.vz<-49){o.vz=reflect(o.vz,restitution[i]);o.vx*=.82;o.vy*=.82;o.spin*=.75;hops++;}
+      else o.vz=0;
+     }
+    }
+    o.spin*=Math.exp(-(floor?5.1:1.85)*STEP);
+    o.x+=o.vx*STEP;o.y+=o.vy*STEP;o.angle+=o.spin*STEP;
+    o.sx=mix(o.sx,.94,STEP*8);o.sy=mix(o.sy,o.floorScale,STEP*(floor?13:7));
+    edges(o);
+   }
+   // Resolve in-plane contact impulses only when the pieces are on the same level.
+   for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++){
+    const a=bodies[i],b=bodies[j];
+    if(!a.started||!b.started||Math.abs(a.z-b.z)>17)continue;
+    const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),gap=(a.r+b.r)*1.06;
+    if(len<.1||len>=gap)continue;
+    const nx=dx/len,ny=dy/len,inv=a.im+b.im;
+    const overlap=(gap-len)*.33/inv;
+    a.x-=nx*overlap*a.im;a.y-=ny*overlap*a.im;
+    b.x+=nx*overlap*b.im;b.y+=ny*overlap*b.im;
+    const speed=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
+    if(speed>=-1)continue;
+    const impulse=-1.18*speed/inv;
+    a.vx-=impulse*nx*a.im;a.vy-=impulse*ny*a.im;
+    b.vx+=impulse*nx*b.im;b.vy+=impulse*ny*b.im;
+    const tangent=(b.vy-a.vy)*nx-(b.vx-a.vx)*ny;
+    a.spin-=limit(tangent, -130,130)*.006;
+    b.spin+=limit(tangent, -130,130)*.006;
+    if(speed<-36)contacts++;
+   }
+   for(const o of bodies)if(o.started)edges(o);
+   cascade.push(bodies.map(o=>{
+    if(!o.started)return [...childPose(tip(o.p.parent,o.group,ms),o.p.ox,o.p.oy),0];
+    const airborne=o.z>1&&o.group>=2?.075*Math.sin(ms*.029+o.angle):0;
+    const swell=1+o.z*.0019;
+    return [o.x,o.y-o.z*.83,o.angle,o.sx*swell,(o.sy+airborne)*swell,o.z];
+   }));
+   if(ms>1020){
+    if(bodies.every(o=>o.z<1&&Math.hypot(o.vx,o.vy)<7&&Math.abs(o.spin)<.17))settled++;
+    else settled=0;
+    if(settled>=12)break;
+   }
+  }
+  burstLength=(cascade.length-1)*STEP*1000;
+  const end=cascade.at(-1);
+  shards.forEach((p,i)=>{p.end=end[i].slice(0,5);});
+  scene.dataset.deskRebounds=String(hops);
+  scene.dataset.deskContacts=String(contacts);
  }
  function impactWash(t){
-  const age=(t-IMPACT)/.36;
-  if(age<0||age>=1)return;
-  const [x,y]=impactPoint, r=14+108*(1-Math.pow(1-age,2.25));
-  const fall=Math.pow(1-age,1.48);
-  g.save();
-  g.translate(x,y);
-  // One localized ochre-and-cream wash, with dry pigment kicked out along the rim.
-  if(age<.47){
-   g.globalAlpha=Math.sin(Math.PI*clip(age/.47))*.50;
-   const heat=g.createRadialGradient(0,0,1,0,0,r*.52);
-   heat.addColorStop(0,'#fff3c9');heat.addColorStop(.46,'#f3bb5d');heat.addColorStop(1,'#f3bb5d00');
+  const elapsed=t-IMPACT;
+  if(elapsed<0||elapsed>490)return;
+  const [x,y]=impactPoint;
+  g.save();g.translate(x,y);
+  const age=clip(elapsed/117);
+  if(age<1){
+   const r=9+34*(1-Math.pow(1-age,2));
+   g.globalAlpha=Math.sin(Math.PI*age)*.53;
+   const heat=g.createRadialGradient(0,0,1,0,0,r);
+   heat.addColorStop(0,'#fff3c9');heat.addColorStop(.52,'#ecc16d');heat.addColorStop(1,'#ecc16d00');
    g.fillStyle=heat;g.fillRect(-r,-r,r*2,r*2);
   }
-  for(let i=0;i<25;i++){
-   const angle=i*Math.PI*2/25+Math.sin(i*8.4)*.14;
-   const c=Math.cos(angle),d=Math.sin(angle);
-   const f=.62+.38*Math.pow(Math.cos(i*7.68),2);
-   const inner=r*(.16+age*.37)*f,outer=r*f+8*(1-age);
-   const width=(2.5+(i%5)*1.18)*(1-age*.71);
-   const lift=-11*age;
-   g.globalAlpha=fall*(i%4===0?.9:.60);
-   g.fillStyle=['#7f4624','#b76b29','#e7a454','#ffe5a2','#a26530'][i%5];
-   g.beginPath();
-   g.moveTo(c*inner+d*width*.3,d*inner-c*width*.3+lift);
-   g.lineTo(c*(inner+outer)*.50-d*width,d*(inner+outer)*.50+c*width+lift);
-   g.lineTo(c*outer+d*width*.2,d*outer-c*width*.2+lift);
-   g.lineTo(c*(inner+outer)*.59+d*width*.32,d*(inner+outer)*.59-c*width*.32+lift);
-   g.closePath();g.fill();
-  }
-  const ring=17+140*age;
-  for(let j=0;j<8;j++){
-   g.globalAlpha=fall*(j%2?.52:.33);
-   g.strokeStyle=j%2?'#9b572b':'#e7aa56';g.lineWidth=j%2?2.6:1.6;
-   g.lineCap='round';
-   g.beginPath();g.ellipse(0,-4,ring*(.92+j%3*.07),ring*.53,0,j*.81,j*.81+.20+(j%3)*.07);g.stroke();
+  // Dust follows the nearby fragments' velocities instead of evenly spaced rays.
+  for(const p of plume){
+   const life=elapsed-p.start;
+   if(life<=0||life>=p.length)continue;
+   const seconds=life/1e3, growth=(1-Math.exp(-seconds*5.8))/5.8;
+   const tail=(1-Math.exp(-Math.max(0,seconds-.037)*5.8))/5.8;
+   const x=p.vx*growth,y=p.vy*growth+seconds*seconds*178;
+   const u=p.vx*tail,v=p.vy*tail+Math.max(0,seconds-.037)**2*178;
+   const n=Math.hypot(p.vx,p.vy)||1, widen=p.thin*(1-life/p.length*.7);
+   const sx=-p.vy/n*widen,sy=p.vx/n*widen;
+   g.globalAlpha=(1-life/p.length)**1.65*.82;g.fillStyle=p.color;
+   g.beginPath();g.moveTo(x,y);g.lineTo(mix(x,u,.54)+sx,mix(y,v,.54)+sy);
+   g.lineTo(u,v);g.lineTo(mix(x,u,.68)-sx,mix(y,v,.68)-sy);g.closePath();g.fill();
   }
   g.restore();
  }
  function flip(t){
   clear();
-  if(t<IMPACT){for(const [i,p] of pieces.entries())piece(p,tip(p,i,t));return;}
-  const shock=clip((t-IMPACT)/.19);
-  const kick=(1-shock)*Math.sin(Math.PI*shock*2)*.029;
-  g.save();g.translate(impactPoint[0],impactPoint[1]);g.scale(1+kick,1+kick);g.translate(-impactPoint[0],-impactPoint[1]);
-  for(const p of shards)piece(p,flyOut(p,t));
-  g.restore();
-  impactWash(t);
+  const ms=t*burstLength;
+  if(ms<IMPACT){for(const [i,p] of pieces.entries())piece(p,tip(p,i,ms));return;}
+  const frame=t*(cascade.length-1),i=Math.min(cascade.length-2,Math.floor(frame)),f=frame-i;
+  const sort=[];
+  for(const [j,p] of shards.entries()){
+   const a=cascade[i][j],b=cascade[i+1][j],pose=a.map((value,k)=>mix(value,b[k],f));
+   sort.push({p,pose});
+  }
+  for(const {p,pose} of sort){
+   const z=pose[5];
+   if(z<4)continue;
+   g.save();g.globalAlpha=.10*clip(z/35);g.fillStyle='#4b3117';
+   g.beginPath();g.ellipse(pose[0],pose[1]+z*.83,Math.min(31,p.w*.27),Math.min(11,p.h*.14),pose[2],0,Math.PI*2);g.fill();
+   g.restore();
+  }
+  sort.sort((a,b)=>a.pose[5]-b.pose[5]);
+  for(const {p,pose} of sort)piece(p,pose);
+  impactWash(ms);
  }
  function seatMark(p,age){
   if(age<0||age>=88)return;
@@ -437,7 +493,7 @@
   // Start with the exact illustration so the first frame cannot jump.
   clear();g.drawImage(art,0,0);canvas.hidden=false;nav.inert=true;
   if(reduced.matches)fallApart(token);
-  else {set('flipping');animate(FLIP,flip,()=>fallApart(token),token);}
+  else {set('flipping');animate(burstLength,flip,()=>fallApart(token),token);}
  }
  button.hidden=false;
  button.addEventListener('click',event=>{
