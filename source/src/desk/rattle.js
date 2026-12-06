@@ -380,7 +380,7 @@
    : Math.floor(Math.random()*4294967296);
   let seed=(entropy^Math.imul(++burstSerial,0x9e3779b9)^Math.round(ix)*3049^Math.round(iy)*1033)>>>0;
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-  const strength=(.84+rand()*.34)*(1+.76*charge),wakeX=(rand()-.5)*108,wakeY=(rand()-.5)*64;
+  const strength=(.84+rand()*.34)*(1+1.72*charge),wakeX=(rand()-.5)*108,wakeY=(rand()-.5)*64;
   let contacts=0,hops=0,settled=0;
   contactsPaint=[];
   const bodies=shards.map((p,i)=>{
@@ -395,22 +395,22 @@
    const length=Math.max(1,Math.hypot(x-ix,y-iy));
    const dx=x-ix,dy=y-iy,d=Math.hypot(dx,dy),fan=[1.22,1.12,2.32,1.92][group];
    const a=(d<8?rand()*Math.PI*2:Math.atan2(dy,dx))+(rand()-.5)*fan*(from ? .42 : 1);
-   const impulse=limit((970+1540/(1+(d/200)**1.34))*(.57+rand()*.97)*strength/Math.sqrt(.68+mass),390,2450+650*charge);
+   const impulse=limit((970+1540/(1+(d/200)**1.34))*(.57+rand()*.97)*strength/Math.sqrt(.68+mass),390,2450+1550*charge);
    return {p,group,release,comX,comY,x,y,z:0,stack:0,angle,sx,sy,
     im:1/mass,ii:1/(mass*p.shape.spread),
     vx:Math.cos(a)*impulse+wakeX/Math.sqrt(.7+mass),
     vy:Math.sin(a)*impulse*.94+28+wakeY/Math.sqrt(.7+mass),
     // A follow-up gust can lift grounded shards even when the tap is above them.
     vz:(from ? 500+220/(1+(d/260)**1.5) : 292+245/(1+(d/188)**1.5))
-     *(.56+rand()*.70)*(1+.64*charge)/Math.sqrt(.66+mass*.46),
+     *(.56+rand()*.70)*(1+1.22*charge)/Math.sqrt(.66+mass*.46),
     spin:limit((rand()-.5)*(group<2?20:32)/Math.sqrt(.7+mass*.42)+(x-ix)/length*3,-15,15),
     flutter:(rand()-.5)*Math.PI*2, lateral:[12,11,235,142][group]*(.65+rand()*.75),
     floorScale:group===0?-.87:.91,started:false};
   });
-  plume=[...bodies].sort((a,b)=>a.release-b.release).slice(0,7).flatMap((o,i)=>
+  plume=[...bodies].sort((a,b)=>a.release-b.release).slice(0,7+Math.round(6*charge)).flatMap((o,i)=>
    Array.from({length:3+(i%2)},(_,j)=>{
     const direction=Math.atan2(o.vy,o.vx)+(rand()-.5)*.70;
-    const speed=(490+rand()*500)*(1-.041*i)*(1+.47*charge);
+    const speed=(490+rand()*500)*(1-.041*i)*(1+.70*charge);
     return {vx:Math.cos(direction)*speed,vy:Math.sin(direction)*speed,
      start:Math.max(0,(o.release-IMPACT)*.65+j*6),length:200+rand()*227,
      thin:.85+rand()*2.8,color:['#80502f','#bb8146','#f0b955','#fbe4a4'][i%4]};
@@ -537,12 +537,15 @@
   scene.dataset.deskSolveSlice=String(Math.ceil(Math.max(longest,performance.now()-slice)));
   return true;
  }
- function impactWash(t){
+ function impactWash(t,painter=g,origin=impactPoint,viewScale=1){
+  const g=painter;
   const elapsed=t-IMPACT;
-  if(elapsed<0||elapsed>540)return;
-  const [x,y]=impactPoint;
-  g.save();g.translate(x,y);g.scale(1+.38*impactCharge,1+.38*impactCharge);
-  const flash=clip(elapsed/103);
+  const lifeScale=1+.36*impactCharge;
+  if(elapsed<0||elapsed>540*lifeScale)return;
+  const [x,y]=origin;
+  const size=viewScale*(1+.95*impactCharge);
+  g.save();g.translate(x,y);g.scale(size,size);
+  const flash=clip(elapsed/(103*lifeScale));
   if(flash<1){
    const r=15+76*(1-Math.pow(1-flash,2.7));
    g.globalAlpha=.83*(1-flash*.84);
@@ -551,7 +554,7 @@
    light.addColorStop(.62,'#e3a64bab');light.addColorStop(1,'#d88e3200');
    g.fillStyle=light;g.fillRect(-r,-r,r*2,r*2);
   }
-  const wave=clip(elapsed/202);
+  const wave=clip(elapsed/(202*lifeScale));
   if(wave<1){
    g.globalAlpha=.45*Math.pow(1-wave,1.25);g.strokeStyle='#c69752';
    g.lineWidth=1+3*(1-wave);g.lineCap='round';
@@ -562,7 +565,7 @@
   }
   // A dense central burst thins into torn watercolor wisps away from the tap.
   for(const p of plume){
-   const life=elapsed-p.start;
+   const life=elapsed/lifeScale-p.start;
    if(life<=0||life>=p.length)continue;
    const seconds=life/1e3,growth=(1-Math.exp(-seconds*4.9))/4.9;
    const tail=(1-Math.exp(-Math.max(0,seconds-.051)*4.9))/4.9;
@@ -588,13 +591,6 @@
    shownPoses.push(pose);
    sort.push({p,pose});
   }
-  for(const {p,pose} of sort){
-   const z=pose[5];
-   if(z<4)continue;
-   g.save();g.globalAlpha=.10*clip(z/35);g.fillStyle='#4b3117';
-   g.beginPath();g.ellipse(pose[0],pose[1]+z*.83,Math.min(31,p.w*.27),Math.min(11,p.h*.14),pose[2],0,Math.PI*2);g.fill();
-   g.restore();
-  }
   for(const hit of contactsPaint){
    const age=(ms-hit.ms)/240;
    if(age<0||age>=1)continue;
@@ -609,7 +605,7 @@
   }
   sort.sort((a,b)=>a.pose[5]-b.pose[5]);
   for(const {p,pose} of sort)piece(p,pose);
-  impactWash(ms);
+  if(!repeat)impactWash(ms);
  }
  function seatMark(p,age){
   if(age<0||age>=88)return;
@@ -678,7 +674,7 @@
  function set(mode){scene.dataset.deskState=mode;}
  function finish(){
   run+=1;clearTimeout(timer);cancelAnimationFrame(frame);
-  active=false;press=null;deferredRebuild=null;shownPoses=null;clicks=0;scene.dataset.deskClicks='0';set('idle');canvas.hidden=true;nav.inert=false;
+  active=false;press=null;pulse=null;stopInk();deferredRebuild=null;shownPoses=null;clicks=0;scene.dataset.deskClicks='0';set('idle');canvas.hidden=true;nav.inert=false;
   button.removeAttribute('aria-disabled');status.textContent='Desk restored.';
  }
  function animate(duration,draw,done,token){
@@ -729,7 +725,7 @@
   // Paint the ignition immediately while the solver fills the first frames.
   impactPoint=origin;plume=[];
   set('flipping');
-  impactWash(IMPACT+21);
+  if(!from)impactWash(IMPACT+21);
   let ready=false,start=null;
   const solving=planMotion(origin,token,from,charge).then(ok=>{ready=ok;},()=>{if(token===run)finish();});
   function roll(now){
@@ -746,6 +742,72 @@
   frame=requestAnimationFrame(roll);
   await solving;
  }
+ // Draw the preview and follow-up burst in viewport coordinates, so a
+ // click outside the desk still has a visible center of impact.
+ let ink,inkFrame,pulse;
+ const chargeFor=ms=>clip((ms-TAP_MS)/(FULL_CHARGE_MS-TAP_MS));
+ function stopInk(){
+  cancelAnimationFrame(inkFrame);inkFrame=0;
+  ink?.remove();ink=null;
+ }
+ function wakeInk(){
+  if(!inkFrame)inkFrame=requestAnimationFrame(paintInk);
+ }
+ function chargeRing(ctx,gesture,charge,now){
+  const full=charge===1;
+  const shake=full&&!reduced.matches ? 1 : 0;
+  const time=now-gesture.at-FULL_CHARGE_MS;
+  ctx.save();
+  ctx.translate(gesture.x+shake*(2.4*Math.sin(time*.065)+.8*Math.sin(time*.11)),
+                gesture.y+shake*1.9*Math.cos(time*.09));
+  ctx.lineCap='round';ctx.lineJoin='round';
+  const trace=(length,r)=>{
+   ctx.beginPath();
+   const count=Math.max(1,Math.ceil(length*86));
+   for(let i=0;i<=count;i++){
+    const angle=-Math.PI/2+2*Math.PI*i/count*length;
+    const wobble=.50*Math.sin(angle*7+.5)+.38*Math.cos(angle*13)+.30*Math.sin(angle*29);
+    const radius=r+wobble;
+    const x=Math.cos(angle)*radius,y=Math.sin(angle)*radius;
+    if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
+   }
+  };
+  trace(1,22);ctx.lineWidth=1.15;ctx.strokeStyle='#6b472c48';ctx.stroke();
+  if(charge>0){
+   trace(charge,22);ctx.lineWidth=4.2;ctx.strokeStyle=full?'#b16f3780':'#b47d485d';ctx.stroke();
+   trace(charge,22.4);ctx.lineWidth=2.35;ctx.strokeStyle='#754523e0';ctx.stroke();
+   trace(charge,21.2);ctx.lineWidth=.55;ctx.strokeStyle='#edd1a1b0';ctx.stroke();
+  }
+  ctx.restore();
+  ink.dataset.chargeProgress=charge.toFixed(2);
+  ink.dataset.chargeShaking=String(Boolean(shake));
+ }
+ function paintInk(now){
+  inkFrame=0;
+  if(pulse&&now-pulse.at>760)pulse=null;
+  if(!active||(!press&&!pulse)){stopInk();return;}
+  if(!ink){
+   ink=document.createElement('canvas');
+   ink.className='desk-burst-ink';
+   ink.setAttribute('aria-hidden','true');
+   (scene.closest('.page-surface')??scene.parentElement).append(ink);
+  }
+  const ctx=ink.getContext('2d');
+  if(!ctx){stopInk();return;}
+  const ratio=Math.min(1.5,devicePixelRatio||1),w=Math.round(ink.clientWidth*ratio),h=Math.round(ink.clientHeight*ratio);
+  if(ink.width!==w||ink.height!==h){ink.width=w;ink.height=h;}
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,h);ctx.setTransform(ratio,0,0,ratio,0,0);
+  if(pulse&&!reduced.matches){
+   impactWash(IMPACT+Math.max(0,now-pulse.at),ctx,[pulse.x,pulse.y],pulse.scale);
+   ink.dataset.burstScale=(pulse.scale*(1+.95*impactCharge)).toFixed(2);
+  }
+  if(press)chargeRing(ctx,press,chargeFor(now-press.at),now);
+  else{
+   delete ink.dataset.chargeProgress;
+   delete ink.dataset.chargeShaking;
+  }
+  wakeInk();
+ }
  function scatterAgain(gesture,heldMs){
   const box=scene.getBoundingClientRect();
   if(!box.width||!box.height)return;
@@ -755,9 +817,13 @@
   clearTimeout(timer);cancelAnimationFrame(frame);
   const token=++run;
   deferredRebuild=null;
-  const charge=clip((heldMs-TAP_MS)/(FULL_CHARGE_MS-TAP_MS));
+  const charge=chargeFor(heldMs);
+  pulse=reduced.matches ? null : {
+   x:gesture.x,y:gesture.y,at:performance.now(),scale:limit(box.width/W,.69,1.16)*1.22,
+  };
   scene.dataset.deskBurstCount=String(Number(scene.dataset.deskBurstCount||1)+1);
   scatterAndPlay(origin,token,from,charge).catch(()=>{if(token===run)finish();});
+  wakeInk();
  }
  // Mobile WebKit can omit click on blank, non-interactive parts of the
  // page. Pointer events still give the actual tap point in those areas.
@@ -772,6 +838,7 @@
  document.addEventListener('pointerdown',event=>{
   if(active&&shownPoses&&event.isPrimary&&event.button===0){
    press={id:event.pointerId,x:event.clientX,y:event.clientY,at:performance.now()};
+   wakeInk();
   }
  },true);
  document.addEventListener('pointermove',event=>{

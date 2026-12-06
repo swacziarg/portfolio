@@ -282,9 +282,16 @@ test('Repeat desk blasts use the current shard poses and cancel the old rebuild'
 });
 test('Desk hold strength ramps up continuously and pauses a pending rebuild',()=>{
  const home=read('/');
- assert.match(home,/clip\(\(heldMs-TAP_MS\)\/\(FULL_CHARGE_MS-TAP_MS\)\)/);
+ assert.match(home,/clip\(\(ms-TAP_MS\)\/\(FULL_CHARGE_MS-TAP_MS\)\)/);
  assert.match(home,/if\(press\)\{deferredRebuild=beginRebuild;return;\}/);
- assert.match(home,/strength=\(\.84\+rand\(\)\*\.34\)\*\(1\+\.76\*charge\)/);
+ assert.match(home,/strength=\(\.84\+rand\(\)\*\.34\)\*\(1\+1\.72\*charge\)/);
+});
+test('Desk charge ring shakes only at full power; flying shards have no separate shadows',()=>{
+ const home=read('/');
+ assert.match(home,/const shake=full&&!reduced.matches/);
+ assert.match(home,/trace\(charge,22\)/);
+ assert.match(home,/1\+\.95\*impactCharge/);
+ assert.doesNotMatch(home,/g.fillStyle='#4b3117'/);
 });
 test('Desk flip stays on the homepage and preserves existing artwork links',()=>{
  const home=read('/');
