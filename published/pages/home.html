@@ -348,7 +348,7 @@ permalink: /index.html
   });
  }
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- let clicks=0, pieces, shards, impactPoint, cascade, contactsPaint, plume, burstLength, assemblyLength, active=false, frame, timer, shake, run=0, burstSerial=0, art, dotShard, dotX, dotY;
+ let clicks=0, pieces, shards, impactPoint, cascade, contactsPaint, plume, burstLength, assemblyLength, active=false, frame, timer, shake, run=0, burstSerial=0, art, dotShard, dotX, dotY, shownPoses;
  const clip=(n)=>Math.max(0,Math.min(1,n));
  const ease=(n)=>{n=clip(n);return n*n*(3-2*n);};
  const mix=(a,b,t)=>a+(b-a)*t;
@@ -536,12 +536,12 @@ permalink: /index.html
  function paintDot(x,y){
   if(dotShard)g.drawImage(dot,x-6.25,y-6.25,12.5,12.5);
  }
- async function planMotion(origin,token){
+ async function planMotion(origin,token,from){
   impactPoint=origin;
   let seed=207633;
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   scene.dataset.deskImpact=origin.map(Math.round).join(',');
-  if(!await simulateScatter(origin,token))return false;
+  if(!await simulateScatter(origin,token,from))return false;
   for(const [i,p] of shards.entries()){
    const [hx,hy]=p.home;
    const [ex,ey]=p.end;
@@ -605,7 +605,11 @@ permalink: /index.html
   if(p===dotShard)paintDot(dotX-p.home[0],dotY-p.home[1]);
   g.restore();
  }
- function still(){clear();for(const p of shards)piece(p,p.end);}
+ function still(){
+  clear();
+  shownPoses=shards.map(p=>[...p.end,0]);
+  shards.forEach((p,i)=>piece(p,shownPoses[i]));
+ }
  function tip(p){return p.home;}
  function outline(o){
   const ca=Math.cos(o.angle),sa=Math.sin(o.angle);
@@ -679,7 +683,7 @@ permalink: /index.html
  }
 
  // Rigid shapes roll and turn on the tabletop plane, with a separate lift axis.
- async function simulateScatter([ix,iy],token){
+ async function simulateScatter([ix,iy],token,from){
   const now=performance.now();
   const density=[2.1,2.65,.58,.91], air=[.60,.43,1.38,1.08];
   const ground=[430,395,595,520], restitution=[.33,.37,.11,.20];
@@ -693,22 +697,26 @@ permalink: /index.html
   const strength=.84+rand()*.34,wakeX=(rand()-.5)*108,wakeY=(rand()-.5)*64;
   let contacts=0,hops=0,settled=0;
   contactsPaint=[];
-  const bodies=shards.map(p=>{
+  const bodies=shards.map((p,i)=>{
    const group=p.group,mass=Math.max(.32,p.area/1500)*density[group];
-   const reach=Math.hypot(p.home[0]-ix,(p.home[1]-iy)*.87);
-   const release=IMPACT+Math.min(21,reach*.038)+rand()*5;
-   const anchor=childPose(tip(p.parent,group,release),p.ox,p.oy);
+   const source=from?.[i] ?? p.home;
+   const reach=Math.hypot(source[0]-ix,(source[1]-iy)*.87);
+   const release=from ? IMPACT+Math.min(36,reach*.022)+rand()*9
+    : IMPACT+Math.min(21,reach*.038)+rand()*5;
+   const anchor=from?.[i] ?? childPose(tip(p.parent,group,release),p.ox,p.oy);
    const comX=p.shape.cx-p.w/2,comY=p.shape.cy-p.h/2;
    const [x,y,angle,sx,sy]=childPose(anchor,comX,comY);
    const length=Math.max(1,Math.hypot(x-ix,y-iy));
    const dx=x-ix,dy=y-iy,d=Math.hypot(dx,dy),fan=[1.22,1.12,2.32,1.92][group];
-   const a=(d<8?rand()*Math.PI*2:Math.atan2(dy,dx))+(rand()-.5)*fan;
+   const a=(d<8?rand()*Math.PI*2:Math.atan2(dy,dx))+(rand()-.5)*fan*(from ? .42 : 1);
    const impulse=limit((970+1540/(1+(d/200)**1.34))*(.57+rand()*.97)*strength/Math.sqrt(.68+mass),390,2450);
    return {p,group,release,comX,comY,x,y,z:0,stack:0,angle,sx,sy,
     im:1/mass,ii:1/(mass*p.shape.spread),
     vx:Math.cos(a)*impulse+wakeX/Math.sqrt(.7+mass),
     vy:Math.sin(a)*impulse*.94+28+wakeY/Math.sqrt(.7+mass),
-    vz:(292+245/(1+(d/188)**1.5))*(.56+rand()*.70)/Math.sqrt(.66+mass*.46),
+    // A follow-up gust can lift grounded shards even when the tap is above them.
+    vz:(from ? 500+220/(1+(d/260)**1.5) : 292+245/(1+(d/188)**1.5))
+     *(.56+rand()*.70)/Math.sqrt(.66+mass*.46),
     spin:limit((rand()-.5)*(group<2?20:32)/Math.sqrt(.7+mass*.42)+(x-ix)/length*3,-15,15),
     flutter:(rand()-.5)*Math.PI*2, lateral:[12,11,235,142][group]*(.65+rand()*.75),
     floorScale:group===0?-.87:.91,started:false};
@@ -821,8 +829,8 @@ permalink: /index.html
     a.x-=m.nx*correcting*a.im;a.y-=m.ny*correcting*a.im;
     b.x+=m.nx*correcting*b.im;b.y+=m.ny*correcting*b.im;
    }
-   cascade.push(bodies.map(o=>{
-    if(!o.started)return [...childPose(tip(o.p.parent,o.group,ms),o.p.ox,o.p.oy),0];
+   cascade.push(bodies.map((o,i)=>{
+    if(!o.started)return from?.[i] ?? [...childPose(tip(o.p.parent,o.group,ms),o.p.ox,o.p.oy),0];
     const flutter=o.z>1&&o.group>=2 ? .075*Math.sin(ms*.029+o.angle) : 0;
     const swell=1+o.z*.00145;
     return [...childPose([o.x,o.y-o.z*.83-o.stack,o.angle,o.sx*swell,(o.sy+flutter)*swell],-o.comX,-o.comY),o.z+o.stack];
@@ -882,14 +890,16 @@ permalink: /index.html
   }
   g.restore();
  }
- function flip(ms){
+ function flip(ms,repeat){
   clear();
-  if(ms<IMPACT){g.drawImage(art,0,0);paintDot(dotX,dotY);return;}
+  if(!repeat&&ms<IMPACT){g.drawImage(art,0,0);paintDot(dotX,dotY);return;}
   const frame=Math.min(cascade.length-1,ms/(STEP*1000));
   const i=Math.min(cascade.length-2,Math.floor(frame)),f=frame-i;
   const sort=[];
+  shownPoses=[];
   for(const [j,p] of shards.entries()){
    const a=cascade[i][j],b=cascade[i+1][j],pose=a.map((value,k)=>mix(value,b[k],f));
+   shownPoses.push(pose);
    sort.push({p,pose});
   }
   for(const {p,pose} of sort){
@@ -946,12 +956,15 @@ permalink: /index.html
   const moving=[];
   const seated=[];
   const elapsed=t*assemblyLength;
+  shownPoses=[];
   for(const p of shards){
-   if(elapsed<p.depart){piece(p,p.end);continue;}
-   if(elapsed>=p.arrive){seated.push(p);continue;}
+   if(elapsed<p.depart){shownPoses.push([...p.end,0]);piece(p,p.end);continue;}
+   if(elapsed>=p.arrive){shownPoses.push([...p.home,0]);seated.push(p);continue;}
    const phase=clip((elapsed-p.depart)/(p.arrive-p.depart));
    const [x,y]=flightAt(p,phase);
-   moving.push({p,pose:dockPose(p,x,y,phase),phase});
+   const pose=dockPose(p,x,y,phase);
+   shownPoses.push([...pose,0]);
+   moving.push({p,pose,phase});
   }
   for(const p of seated)piece(p,p.home);
   for(const p of seated)seatMark(p,elapsed-p.arrive);
@@ -979,7 +992,7 @@ permalink: /index.html
  function set(mode){scene.dataset.deskState=mode;}
  function finish(){
   run+=1;clearTimeout(timer);cancelAnimationFrame(frame);
-  active=false;clicks=0;scene.dataset.deskClicks='0';set('idle');canvas.hidden=true;nav.inert=false;
+  active=false;shownPoses=null;clicks=0;scene.dataset.deskClicks='0';set('idle');canvas.hidden=true;nav.inert=false;
   button.removeAttribute('aria-disabled');status.textContent='Desk restored.';
  }
  function animate(duration,draw,done,token){
@@ -1008,36 +1021,55 @@ permalink: /index.html
   active=true;
   button.setAttribute('aria-disabled','true');
   const token=++run;
+  scene.dataset.deskBurstCount='1';
   try{
    if(!pieces){await Promise.all([image.decode(),dot.src?dot.decode().catch(()=>{}):null]);if(token!==run)return;makeSprites();}
    else if(token!==run)return;
    shake?.cancel();
    fitField();captureDot();clear();g.drawImage(art,0,0);paintDot(dotX,dotY);canvas.hidden=false;nav.inert=true;
-   if(reduced.matches){
-    if(await planMotion(origin,token))fallApart(token);
-    return;
-   }
-   // Paint the ignition on the same tap while the solver fills the first frames.
-   impactPoint=origin;plume=[];
-   set('flipping');
-   impactWash(IMPACT+21);
-   let ready=false,start=null;
-   const solving=planMotion(origin,token).then(ok=>{ready=ok;},()=>{if(token===run)finish();});
-   function roll(now){
-    if(token!==run)return;
-    const latest=(cascade.length-1)*STEP*1000;
-    if(latest>=IMPACT+21&&cascade.length>1){
-     if(start===null)start=now;
-     const time=IMPACT+21+now-start;
-     flip(Math.min(time,latest));
-     if(ready&&time>=burstLength){fallApart(token);return;}
-    }
-    frame=requestAnimationFrame(roll);
-   }
-   frame=requestAnimationFrame(roll);
-   await solving;
+   await scatterAndPlay(origin,token);
   }catch{if(token===run)finish();}
  }
+ async function scatterAndPlay(origin,token,from){
+  if(reduced.matches){
+   if(await planMotion(origin,token,from))fallApart(token);
+   return;
+  }
+  // Paint the ignition immediately while the solver fills the first frames.
+  impactPoint=origin;plume=[];
+  set('flipping');
+  impactWash(IMPACT+21);
+  let ready=false,start=null;
+  const solving=planMotion(origin,token,from).then(ok=>{ready=ok;},()=>{if(token===run)finish();});
+  function roll(now){
+   if(token!==run)return;
+   const latest=(cascade.length-1)*STEP*1000;
+   if(cascade.length>1&&(from||latest>=IMPACT+21)){
+    if(start===null)start=now;
+    const time=(from?0:IMPACT+21)+now-start;
+    flip(Math.min(time,latest),!!from);
+    if(ready&&time>=burstLength){fallApart(token);return;}
+   }
+   frame=requestAnimationFrame(roll);
+  }
+  frame=requestAnimationFrame(roll);
+  await solving;
+ }
+ function scatterAgain(event){
+  if(!active||!shownPoses||event.button!==0||event.detail===0)return;
+  event.preventDefault();
+  event.stopPropagation();
+  const box=scene.getBoundingClientRect();
+  if(!box.width||!box.height)return;
+  // Convert viewport coordinates without clamping to the desk artwork.
+  const origin=[(event.clientX-box.left)/box.width*W,(event.clientY-box.top)/box.height*H];
+  const from=shownPoses;
+  clearTimeout(timer);cancelAnimationFrame(frame);
+  const token=++run;
+  scene.dataset.deskBurstCount=String(Number(scene.dataset.deskBurstCount||1)+1);
+  scatterAndPlay(origin,token,from).catch(()=>{if(token===run)finish();});
+ }
+ document.addEventListener('click',scatterAgain,true);
  button.hidden=false;
  button.addEventListener('click',event=>{
   if(active)return;
