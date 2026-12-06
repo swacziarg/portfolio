@@ -137,7 +137,9 @@ test('Paper tear is homepage-only, first-visit, and motion-aware',()=>{
  assert.doesNotMatch(read('/about/'),/class="paper-rip"/);
  const css=readFileSync('dist/portfolio.css','utf8');
  assert.match(home,/const step = 1000 \/ 18/);
- assert.match(home,/const radius = lastRadius \* \(\.35\*t \+ \.65\*t\*t\)/);
+ assert.match(home,/const radius = lastRadius \* \(\.49\*t \+ \.51\*t\*t\)/);
+ assert.match(home,/sheet\.dataset\.frame = '18'/);
+ assert.match(css,/height:calc\(100lvh \+ 4rem\)/);
  assert.match(css,/pointer-events:none;overflow:hidden/);
 });
 

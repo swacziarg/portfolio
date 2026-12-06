@@ -12,7 +12,7 @@
   watchdog = setTimeout(release, 1800);
   let g;
   try { g = sheet?.getContext('2d'); } catch { release(); return; }
-  if (!g) { release(); return; }
+  if (!g || typeof Path2D === 'undefined') { release(); return; }
 
   let seed = 594411;
   const rand = () => {
@@ -60,15 +60,23 @@
       grain:Math.pow(rand(), 3) * 1.7, fray:rand() > .84 ? .9 + rand() * 2.8 : 0});
   }
 
-  let w, h, cx, cy, lastRadius, density, stock, light, underside;
+  let w, h, visibleH, cx, cy, lastRadius, density, stock, light, underside;
+  const viewportHeight = () => {
+    const visual = window.visualViewport;
+    return Math.ceil(Math.max(window.innerHeight, visual ? visual.height + visual.offsetTop : 0));
+  };
   const size = () => {
     w = sheet.clientWidth;
     h = sheet.clientHeight;
     if (!w || !h) return false;
+    visibleH = Math.min(h, viewportHeight());
     cx = w * .50;
-    cy = h * .46;
-    lastRadius = Math.hypot(Math.max(cx,w-cx), Math.max(cy,h-cy)) + 57;
-    density = Math.min(devicePixelRatio || 1, 1.65);
+    // The drawing extends past mobile browser chrome, but the tear is centered
+    // in the real viewport, not the taller drawing surface.
+    cy = Math.min(visibleH, window.visualViewport?.height || visibleH) * .44;
+    // Account for the inward curl, silhouette variation and the shadow blur.
+    lastRadius = (Math.hypot(Math.max(cx,w-cx), Math.max(cy,visibleH-cy)) + 56) / .92;
+    density = Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(3900000/(w*h)));
     sheet.width = Math.ceil(w * density);
     sheet.height = Math.ceil(h * density);
     g.setTransform(density, 0, 0, density, 0, 0);
@@ -103,7 +111,7 @@
   };
 
   const paint = (ms) => {
-    const t = clamp((ms - 58) / 925);
+    const t = clamp((ms - 40) / 900);
     g.clearRect(0, 0, w, h);
     if (!t) {
       g.fillStyle = light; g.fillRect(0, 0, w, h);
@@ -113,12 +121,12 @@
 
     // A puncture pries outward in all directions. Wider folds sit behind
     // fine torn fibers; neither scales up with the viewport like a zigzag.
-    const radius = lastRadius * (.35*t + .65*t*t);
+    const radius = lastRadius * (.49*t + .51*t*t);
     const loosen = ease(clamp(radius / 64));
     const foldSize = Math.min(40, 5 + radius * .22);
     const edge = ring.map((v) => {
-      const wave = .037 * Math.sin(v.a * 3 + 1.4) + .022 * Math.sin(v.a * 7)
-        + .012 * Math.sin(v.a * 13 + 3.5) + .007 * Math.sin(v.a * 29 + .5);
+      const wave = .030 * Math.sin(v.a * 3 + 1.4) + .021 * Math.sin(v.a * 7)
+        + .012 * Math.sin(v.a * 13 + 3.5) + .008 * Math.sin(v.a * 29 + .5);
       const width = foldSize * v.curl * loosen * (.78 + .22 * Math.sin(t * 7 + v.a));
       const base = radius * (1 + wave) + (v.chatter - v.fray * .82) * loosen;
       const inner = Math.max(1, base - width * .55);
@@ -184,10 +192,17 @@
       if (!root.classList.contains('desk-intro')) return;
       if (start === undefined) start = now;
       const frame = Math.floor((now - start) / step);
-      if (frame >= 18) { release(); return; }
+      if (frame >= 18) {
+        // Paint a completely clear terminal frame before dismantling the sheet.
+        // This also covers a dropped last frame on a busy mobile browser.
+        g.clearRect(0, 0, w, h);
+        sheet.dataset.frame = '18';
+        requestAnimationFrame(release);
+        return;
+      }
       if (frame !== last) {
         last = frame;
-        if ((sheet.clientWidth !== w || sheet.clientHeight !== h) && !size()) { release(); return; }
+        if ((sheet.clientWidth !== w || sheet.clientHeight !== h || Math.min(h,viewportHeight()) !== visibleH) && !size()) { release(); return; }
         paint(frame * step);
         sheet.dataset.frame = String(frame);
       }

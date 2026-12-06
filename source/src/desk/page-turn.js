@@ -109,8 +109,10 @@
   // The leading edge covers the departing page; the trailing edge reveals the next.
   function paint(t){
    const w=root.clientWidth;
-   const p=cover?t*(.82+.18*t):1-Math.pow(1-t,1.48);
-   const edge=-pad+(w+2*pad)*p;
+   const p=cover?t*(1.18-.18*t):1-Math.pow(1-t,1.48);
+   // Start just outside the first torn fibers, not a full strip-width offscreen.
+   // Retain the larger far-edge margin so the final frame stays fully covered.
+   const edge=-12+(w+pad+12)*p;
    const x=direction==='left'?w-edge:edge;
    const hidden=hiddenSide==='left'?x:w-x;
    const cut=Math.max(0,Math.min(w,hidden+11));

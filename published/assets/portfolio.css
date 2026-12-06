@@ -113,7 +113,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 }
 .paper-rip{display:none}
 @media (prefers-reduced-motion:no-preference){
- .desk-intro .paper-rip{display:block;position:fixed;inset:0;width:100%;height:100%;z-index:9;pointer-events:none;overflow:hidden}
+ .desk-intro .paper-rip{display:block;position:fixed;top:0;left:0;width:100%;height:calc(100vh + 4rem);height:calc(100lvh + 4rem);z-index:9;pointer-events:none;overflow:hidden}
 }
 
 /* Directional torn-paper motion between actual document navigations. */
