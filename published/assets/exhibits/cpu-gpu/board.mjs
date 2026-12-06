@@ -1,4 +1,4 @@
-import { fmt, routesFor } from './model.mjs';
+import { fmt, routesFor, machine } from './model.mjs';
 import { relationships, schema } from './store.mjs';
 
 export const take=(root,key)=>root.querySelector('[data-'+key+']');
@@ -36,13 +36,13 @@ function groups(plan){
   return [...unique.values()];
 }
 
-export function timeline(plan,max){
+export function timeline(plan,max,{singleWork=false}={}){
   const band=make('div','qz-bar');
   band.style.width=(plan.end/max*100)+'%';
   band.setAttribute('aria-hidden','true');
   for(const step of plan.steps){
     const seg=make('i','');
-    seg.dataset.type=plan.device==='cpu'&&['filter','sort'].includes(step.kind)?'cpu':type(step.kind);
+    seg.dataset.type=!singleWork&&plan.device==='cpu'&&['filter','sort'].includes(step.kind)?'cpu':type(step.kind);
     seg.title=(names[step.kind]??step.kind)+' · '+duration(step.end-step.start);
     seg.style.flexGrow=step.end-step.start;
     band.append(seg);
@@ -136,8 +136,73 @@ export function drawSnapshot(plan,time){
   return (step?names[step.kind]:'Finished')+' · '+checked+' checked';
 }
 
+// Both plans share an axis. Regions show real elapsed model time, not row counts.
+export function comparisonTrack(plans,labels){
+  const limit=Math.max(...plans.map(plan=>plan.end));
+  const chart=make('section','qp-cause-track');
+  chart.setAttribute('aria-label','Where the time goes');
+  const legend=make('div','qp-track-legend');
+  legend.append(make('strong','','Where the time goes'));
+  for(const [kind,label] of [['work','Check'],['transfer','Copy / return'],['launch','Start GPU'],['cpu','CPU prep']]){
+    if(!plans.some(plan=>plan.steps.some(step=>type(step.kind)===kind)))continue;
+    const key=make('span','',label);key.dataset.type=kind;legend.append(key);
+  }
+  chart.append(legend);
+  const needles=[];
+  for(const [i,plan] of plans.entries()){
+    const row=make('div','qp-track-row');
+    row.append(make('strong','',labels[i]),make('span','',duration(plan.end)));
+    const strip=make('div','qp-track-strip');
+    strip.append(timeline(plan,limit,{singleWork:true}));
+    const needle=make('i','qp-track-needle');
+    needle.setAttribute('aria-hidden','true');strip.append(needle);needles.push(needle);
+    row.append(strip);chart.append(row);
+  }
+  return {chart,frame(time){
+    for(const needle of needles)needle.style.left=Math.min(100,time/limit*100)+'%';
+  }};
+}
+
+// Keep the changed thing visible even after playback has stopped.
+export function comparisonInput(plan,metric,limit){
+  if(!metric)return null;
+  const figure=make('div','qp-input-figure');
+  const tiles=make('div','qp-input-pieces');
+  figure.append(tiles);
+  if(metric==='batches'||metric==='payload'){
+    const copies=plan.steps.filter(step=>step.kind==='copy');
+    for(const copy of copies){
+      const piece=make('i','');
+      piece.style.setProperty('--fill',copy.cells/limit*100+'%');
+      piece.setAttribute('aria-hidden','true');
+      tiles.append(piece);
+    }
+    if(metric==='batches')figure.append(make('small','',limit+' cells fit per trip'));
+    else figure.append(make('small','',plan.checked+' orders × '+plan.inputCells/plan.checked+' fields'));
+    return {node:figure,frame(step,ratio){
+      for(const [i,tile] of [...tiles.children].entries()){
+        const active=step?.kind==='copy'&&step.index===i+1;
+        tile.toggleAttribute('data-current',active);
+        tile.style.setProperty('--motion',active?ratio:1);
+      }
+    }};
+  }
+  const piece=make('i','');
+  if(metric==='join'){
+    piece.style.setProperty('--fill',plan.intermediate/limit*100+'%');
+    figure.append(make('small','',plan.checked+' candidate orders'));
+  }else{
+    piece.style.setProperty('--fill','100%');
+    piece.toggleAttribute('data-saved',plan.warm);
+    figure.append(make('small','',plan.warm?plan.inputCells+' cells already here':plan.inputCells+' cells travel again'));
+  }
+  piece.setAttribute('aria-hidden','true');
+  tiles.append(piece);
+  return {node:figure,frame(step){piece.toggleAttribute('data-current',step?.kind==='copy'||step?.kind==='reuse');}};
+}
+
 // One diagram per plan, driven by the same ordered steps as its score.
-export function makeDemonstration(plan,label,hot,{rows=false}={}){
+export function makeDemonstration(plan,label,hot,{rows=false,input=null}={}){
   const panel=make('section','qz-demo');
   const header=make('div','qz-demo-head');
   const elapsed=make('strong','','0 ms');
@@ -154,7 +219,9 @@ export function makeDemonstration(plan,label,hot,{rows=false}={}){
   const caption=make('small','');
   path.append(link,caption);
   const tray=make('div','qz-worktray');
-  const slots=Array.from({length:plan.device==='gpu'?9:3},()=>make('i',''));
+  const workerCount=plan.device==='gpu'?machine.gpuWorkers:machine.cpuWorkers;
+  tray.append(make('strong','qp-worker-count',workerCount+' at a time'));
+  const slots=Array.from({length:workerCount},()=>make('i',''));
   const workers=make('div','qz-workers');workers.append(...slots);
   const output=make('small','');
   tray.append(workers,output);
@@ -164,11 +231,12 @@ export function makeDemonstration(plan,label,hot,{rows=false}={}){
   const resultRows=rows?make('div','qz-result-rows'):null;
   if(resultRows){
     resultRows.setAttribute('aria-hidden','true');
-    resultRows.append(...plan.source.map(()=>make('i','')));
+    resultRows.append(...plan.source.map(row=>make('i','', '$'+row.total)));
   }
   panel.append(header,source,path,tray);
   if(resultRows)panel.append(resultRows);
   panel.append(info,critical);
+  if(input)panel.append(input.node);
   const assign=(element,text)=>{if(element.textContent!==text)element.textContent=text;};
   function frame(ms){
     const time=Math.min(plan.end,ms);
@@ -176,9 +244,10 @@ export function makeDemonstration(plan,label,hot,{rows=false}={}){
     const kind=step?.kind??'done';
     const ratio=step?Math.min(1,Math.max(0,(time-step.start)/(step.end-step.start))):1;
     panel.dataset.phase=kind;
+    input?.frame(step,ratio);
     assign(badge,kind==='done'?'Done':kind==='copy'?'Waiting':kind==='filter'?'Checking':kind==='launch'?'Starting':kind==='prepare'?'Preparing':kind==='return'?'Returning':'Working');
     assign(elapsed,duration(time));
-    assign(source.querySelector('strong'),String(kind==='prepare'&&step.after?Math.round(step.before+(step.after-step.before)*ratio):plan.checked));
+    assign(source.querySelector('strong'),String(kind==='prepare'&&step.after?Math.round(step.before+(step.after-step.before)*ratio):plan.checked)+' orders');
     assign(caption,kind==='copy'?'Copy '+step.index+' of '+step.batches:plan.device==='cpu'?'No GPU copy':kind==='reuse'?'Already in GPU memory':kind==='launch'?'Starting GPU workers':kind==='return'?'Return answer':kind==='prepare'?'Reducing input':kind==='done'?'Input complete':'GPU has the input');
     for(const [i,packet] of packets.entries()){
       const visible=kind==='copy'||kind==='return';
@@ -193,16 +262,17 @@ export function makeDemonstration(plan,label,hot,{rows=false}={}){
     for(const [i,slot] of slots.entries())slot.toggleAttribute('data-working',i<active);
     const checked=plan.steps.filter(s=>(s.kind==='filter'||s.kind==='sort')&&s.end<=time).reduce((n,s)=>n+s.units.length,0);
     if(resultRows){
+      const activeIds=new Set(kind==='filter'?step.units.map(unit=>unit.id):[]);
       const completed=new Map(plan.steps.filter(s=>s.kind==='filter'&&s.end<=time).flatMap(s=>s.units).map(unit=>[unit.id,unit.matching]));
       for(const [i,cell] of [...resultRows.children].entries()){
         const id=plan.source[i].id;
-        cell.dataset.row=completed.has(id)?(completed.get(id)?'match':'rejected'):'waiting';
+        cell.dataset.row=completed.has(id)?(completed.get(id)?'match':'rejected'):activeIds.has(id)?'active':'waiting';
       }
     }
     assign(output,kind==='copy'?'Workers idle':checked+' / '+plan.checked+' checked');
     assign(info,kind==='done'?plan.total+' matches · done':
       kind==='copy'?'Workers are waiting for data.':
-      kind==='filter'?(step.label??'Checking rows')+' · '+active+' active':
+      kind==='filter'?'Checking '+active+' at once':
       names[kind]??kind);
   }
   frame(0);

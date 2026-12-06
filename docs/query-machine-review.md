@@ -17,3 +17,25 @@ Work was isolated to the exhibit and verified against the existing portfolio. Ea
 | 11 · Score readout | The scored queue ended in a sentence of large millisecond values. | Put the run, CPU baseline, and target into three comparable numbers. Checked the score at 390px. |
 
 The timing model is still illustrative. The review checks layout, interactions, and deterministic results; it is not a usability study with participants or a hardware benchmark.
+
+## Five follow-up comparison passes
+
+The memory puzzle now puts the original orders directly above the GPU tray. The
+same color-coded fields light up on both. Inspect any copy to see which source
+orders it contains; other copies are separate trips, not simultaneous occupancy.
+
+1. Added a 6/24-order switch next to the same query, so the only thing changing
+   in the first experiment is the number of orders.
+2. Added time-proportional lanes on one axis. Checking, copy/return, GPU startup,
+   and CPU preparation have separate colors. The playhead moves with both plans.
+3. Put the actual six prices in both live lanes. Active, rejected, and matched
+   orders stay distinguishable in the held moments; 3 vs. 9 worker slots are labeled.
+4. Illustrated the changed input in each later lesson: tray loads per trip,
+   orders × fields, order–item pairs examined, and preloaded vs. recopied cells.
+5. Added the causal result: checking time saved versus copy, startup and return
+   cost. Verified that subtracting the second from the first gives the modeled
+   time gap at both sizes.
+
+Each pass was rebuilt and run through the browser, including the opening, tray
+puzzle, comparison states, and workload scoring. The timings are simulated;
+they are not hardware benchmarks.

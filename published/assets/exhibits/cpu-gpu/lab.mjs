@@ -1,4 +1,5 @@
 import { packFields, memoryPuzzle } from './model.mjs';
+import { orders } from './store.mjs';
 import { take, make } from './board.mjs';
 
 export function mountMemoryLab(root,actions){
@@ -7,7 +8,18 @@ export function mountMemoryLab(root,actions){
   const cells=[...take(root,'gpu-cells').children];
   const note=take(root,'pack-note'),verdict=take(root,'pack-result');
   const west=take(root,'west');
-  let early=false,removed=new Set(),plan,drag=null,suppress=false,won=false;
+  let batchIndex=0, early=false,removed=new Set(),plan,drag=null,suppress=false,won=false;
+  const original=take(root,'original');
+  const sourceOrders=['West','East'].flatMap(region=>orders.filter(order=>order.region===region));
+  const sourceCells=sourceOrders.map(order=>{
+    const tile=make('span','qp-original-order');
+    const fields=packFields.map(field=>{
+      const cell=make('i','');cell.dataset.cell=field.key;return cell;
+    });
+    tile.append(...fields);original.append(tile);
+    return {order,fields};
+  });
+  const picker=take(root,'copy-indicators');
   const buttons=packFields.map(field=>{
     const button=make('button','qz-field',field.label);
     button.type='button'; button.dataset.field=field.key; button.disabled=Boolean(field.locked);
@@ -61,27 +73,41 @@ export function mountMemoryLab(root,actions){
   }
 
   function drawBatch(){
-    const batch=plan.batches[0];
+    const batch=plan.batches[batchIndex];
+    const selected=new Set(batch?.cells.map(cell=>cell.id));
+    for(const {order,fields} of sourceCells){
+      for(const [i,cell] of fields.entries()){
+        cell.toggleAttribute('data-sent',selected.has(order.id)&&plan.columns.includes(packFields[i].key));
+      }
+    }
     for(const [i,node] of cells.entries()){
       const value=batch?.cells[i];
       if(value){node.dataset.cell=value.key;node.toggleAttribute('data-first',value.first);}
       else {node.removeAttribute('data-cell');node.removeAttribute('data-first');}
     }
     take(root,'cell-count').textContent=(batch?.cells.length??0)+' / '+cells.length;
-    take(root,'batch-legend').textContent=plan.batches.length+(plan.batches.length===1?' copy':' copies');
-    take(root,'copy-indicators').replaceChildren(...plan.batches.map((batch,i)=>{
-      const icon=make('i','');
-      icon.toggleAttribute('data-shown',i===0);
-      icon.title='Copy '+(i+1)+': '+batch.cells.length+' cells';
-      return icon;
-    }));
+    const count=plan.batches.length;
+    take(root,'batch-legend').textContent=count+(count===1?' copy':' copies');
+    picker.hidden=count<=1;
+    if(picker.children.length!==count){
+      picker.replaceChildren(...plan.batches.map((_,i)=>{
+        const button=make('button','',String(i+1));
+        button.type='button';
+        button.setAttribute('aria-label','Copy '+(i+1)+' of '+count);
+        button.onclick=()=>{batchIndex=i;drawBatch();};
+        return button;
+      }));
+    }
+    for(const [i,button] of [...picker.children].entries()){
+      button.setAttribute('aria-pressed',String(i===batchIndex));
+    }
   }
 
   function render(){
+    batchIndex=0;
     plan=memoryPuzzle({early,removed:[...removed]});
     west.setAttribute('aria-pressed',String(early));
     take(root,'regions').toggleAttribute('data-west-only',early);
-    take(root,'east-strip').setAttribute('aria-label',early?'40 East orders left behind':'40 East orders included');
     take(root,'west-count').textContent=early?'20 orders':'60 orders';
     for(const [i,button] of buttons.entries()){
       const field=packFields[i], dock=removed.has(field.key)?'cpu':'gpu';

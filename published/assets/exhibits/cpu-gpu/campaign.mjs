@@ -6,10 +6,10 @@ const cpu={label:'CPU',device:'cpu'};
 const gpu={label:'GPU',device:'gpu'};
 
 export const lessons=[
- {title:'Small query', question:'Why can the CPU finish first?', size:'small',query:basic,
+ {title:'Small query', question:'Same query. Who finishes first?', size:'small',query:basic,
   options:[cpu,gpu], action:'Watch both',
   takeaway:'The CPU finishes while the GPU is still checking. The GPU lost time before its workers started.'},
- {title:'More rows',question:'When do more workers pay off?',size:'large',query:basic,
+ {title:'More rows',question:'Same query. Who finishes first?',size:'large',query:basic,
   options:[cpu,gpu],action:'Watch both',
   takeaway:'The GPU saves more on checking than it spends on copying and launching.'},
  {title:'Limited memory',question:'What if the input won’t fit?',size:'warehouse',query:basic,

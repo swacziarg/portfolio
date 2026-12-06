@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { smallQueryMoments, memoryPuzzle, planQuery, stateAt, machine, routesFor, runWorkload, workloadFloor } from '../../public/exhibits/cpu-gpu/model.mjs';
+import { compareScanCosts, smallQueryMoments, memoryPuzzle, planQuery, stateAt, machine, routesFor, runWorkload, workloadFloor } from '../../public/exhibits/cpu-gpu/model.mjs';
 import { datasets, customers, orders, items, products, matchingIds } from '../../public/exhibits/cpu-gpu/store.mjs';
 import { lessons as campaign, jobs } from '../../public/exhibits/cpu-gpu/campaign.mjs';
 
@@ -92,4 +92,12 @@ test('small-query moments show an actual wait, CPU completion, then equal result
   assert.equal(stateAt(cpu,lead.start).step,undefined);
   assert.equal(stateAt(gpu,lead.start).step.kind,'filter');
   assert.equal(stateAt(cpu,done.start).count,stateAt(gpu,done.start).count);
+});
+
+test('the scan explanation accounts for the whole gap and flips with input size',()=>{
+  const summaries=campaign.slice(0,2).map(level=>compareScanCosts(
+    planQuery(level,{device:'cpu'}),planQuery(level,{device:'gpu'})));
+  assert.deepEqual(summaries[0],{saved:655,overhead:867,delta:-212});
+  assert.deepEqual(summaries[1],{saved:2785,overhead:1263,delta:1522});
+  for(const {saved,overhead,delta} of summaries)assert.equal(saved-overhead,delta);
 });

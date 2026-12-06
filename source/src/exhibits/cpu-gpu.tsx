@@ -57,12 +57,18 @@ function Comparison() {
     <p className="qz-kicker" data-position />
     <h2 id="qm-lesson-title" data-title tabIndex={-1} />
     <p data-question />
-    <button type="button" className="qm-primary" data-reveal>Watch both</button>
+    <div className="qp-compare-top">
+      <div className="qp-scale" data-scale role="group" aria-label="Number of orders">
+        <button type="button" data-size="small">6 orders</button>
+        <button type="button" data-size="large">24 orders</button>
+      </div>
+      <button type="button" className="qm-primary" data-reveal>Watch both</button>
+    </div>
     <div data-evidence hidden>
       <section className="qz-beats" data-beats hidden aria-label="Three moments in the small query">
         <p data-beat-caption role="status"></p>
         <div>
-          <button type="button" data-beat="0">Copying</button>
+          <button type="button" data-beat="0">Getting started</button>
           <button type="button" data-beat="1">CPU done</button>
           <button type="button" data-beat="2">Both done</button>
           <button type="button" data-beat-play>Pause</button>
@@ -85,9 +91,8 @@ function MemoryPuzzle() {
     <div className="qz-pack">
       <div className="qz-package">
         <button type="button" className="qz-west" data-west aria-pressed="false">Keep West orders <span data-west-count>60 orders</span></button>
-        <div className="qp-regions" data-regions aria-label="Rows included in the input"><span>West <b>20</b></span><span data-east-strip>East <b>40</b></span></div>
         <div className="qz-dock" data-dock="gpu">
-          <h3>Send to GPU</h3>
+          <h3>Fields to copy</h3>
           <div data-fields="gpu" />
         </div>
         <div className="qz-dock" data-dock="cpu" hidden>
@@ -95,10 +100,18 @@ function MemoryPuzzle() {
           <div data-fields="cpu" />
         </div>
       </div>
-      <div className="qz-bin">
-        <h3>GPU memory <span data-cell-count>0 / 48</span></h3>
+      <div className="qp-memory-stack">
+        <div className="qz-bin">
+          <h3>Original orders <span>Stay on the CPU side</span></h3>
+          <div className="qp-regions" data-regions><span>West <b>20</b></span><span>East <b>40</b></span></div>
+          <div className="qp-original" data-original aria-hidden="true" />
+        </div>
+        <div className="qp-copy-down" aria-hidden="true">↓</div>
+        <div className="qz-bin qp-copy">
+        <h3>GPU copy <span><span data-cell-count>0 / 48</span> cells</span></h3>
         <div className="qz-cells" aria-hidden="true" data-gpu-cells>{Array.from({length:48},(_,i)=><i key={i} />)}</div>
-        <div className="qp-trip-line"><p className="qz-copy-count" data-batch-legend /><span data-copy-indicators aria-hidden="true" /></div>
+        <div className="qp-trip-line"><p className="qz-copy-count" data-batch-legend /><div className="qp-copy-picker" role="group" aria-label="Inspect a GPU copy" data-copy-indicators /></div>
+        </div>
       </div>
     </div>
     <div className="qz-actions">

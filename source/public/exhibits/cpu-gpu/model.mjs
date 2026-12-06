@@ -191,14 +191,24 @@ export function memoryPuzzle({early=false,removed=[]}={}){
 }
 
 
+export function compareScanCosts(cpu,gpu){
+  const checking=plan=>plan.steps.filter(step=>step.kind==='filter').reduce((sum,step)=>sum+step.end-step.start,0);
+  const cpuCheck=checking(cpu), gpuCheck=checking(gpu);
+  return {
+    saved:cpuCheck-gpuCheck,
+    overhead:(gpu.end-gpuCheck)-(cpu.end-cpuCheck),
+    delta:cpu.end-gpu.end,
+  };
+}
+
 export function smallQueryMoments(cpu,gpu) {
   const copy=gpu.steps.find(step=>step.kind==='copy');
   const checking=gpu.steps.find(step=>step.kind==='filter'&&step.end>cpu.end);
   const afterCpu=checking?Math.max(cpu.end,checking.start):cpu.end;
   const finish=Math.max(cpu.end,gpu.end);
   return [
-    {start:0,end:copy.end*.82,text:'CPU starts checking. GPU waits for the rows to copy.'},
-    {start:afterCpu+3,end:Math.min((checking?.end??finish)-3,afterCpu+65),text:'CPU is done. GPU is still checking.'},
-    {start:finish,end:finish,text:'Both find 2 matches. The copy and launch put GPU behind.'},
+    {start:0,end:copy.end*.82,text:'CPU checks 3 at a time. GPU waits for the rows to copy.'},
+    {start:afterCpu+3,end:Math.min((checking?.end??finish)-3,afterCpu+65),text:'CPU is done. The GPU checks all 6 at once, but started late.'},
+    {start:finish,end:finish,text:'Both find 2 matches. The GPU checked faster but spent longer getting started.'},
   ];
 }

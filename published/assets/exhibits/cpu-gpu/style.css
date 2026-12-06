@@ -231,9 +231,6 @@ button[data-guide]{outline:2px solid #8a5c2c;outline-offset:2px}
 /* 05: the tray shows the first copy; the icons show every trip. */
 .qp-trip-line { display:flex;justify-content:space-between;align-items:center;gap:.3rem;margin-top:.3rem }
 .qp-trip-line .qz-copy-count { margin:0!important;color:#39503a }
-.qp-trip-line span { display:flex;gap:.23rem }
-.qp-trip-line i { width:.72rem;height:.63rem;background:#e9ddc3;border:1px solid #977e53;border-radius:1px }
-.qp-trip-line i[data-shown] { background:#bd9858;border-color:#896733 }
 .qz-cells { background:#e5d8bd }
 .qz-cells i[data-first] { border-left-color:#544e3a }
 
@@ -287,3 +284,68 @@ button[data-guide]{outline:2px solid #8a5c2c;outline-offset:2px}
 .qp-scoreboard dt{font-size:.7rem;line-height:1.12;color:#554c3a}
 .qp-scoreboard dd{margin:.13rem 0 0;font-size:clamp(.82rem,2.5vw,1.13rem);font-variant-numeric:tabular-nums;font-weight:750;white-space:nowrap}
 .qm-job strong{word-spacing:.07em}
+
+/* The selected transfer lights up the same fields in the original above it. */
+.qz-pack { align-items:start;grid-template-columns:minmax(0, .82fr) minmax(0,1.18fr) }
+.qp-memory-stack { min-width:0 }
+.qp-memory-stack .qp-regions { margin:.38rem 0 .22rem }
+.qp-original { display:grid;grid-template-columns:repeat(60,minmax(0,1fr));gap:1px }
+.qp-original-order { display:grid;gap:1px }
+.qp-original-order i { height:5px;background:#695e48;opacity:.22;transition:opacity .16s }
+.qp-original-order i[data-sent] { opacity:1 }
+.qp-original-order i[data-cell=id] { background:#61869a }
+.qp-original-order i[data-cell=customer] { background:#b98b60 }
+.qp-original-order i[data-cell=region] { background:#ab8eaa }
+.qp-original-order i[data-cell=total] { background:#71936a }
+.qp-copy-down { text-align:center;font-size:1.2rem;font-weight:660;color:#826948;line-height:1.1 }
+.qp-copy { border-top:3px solid #9d8459 }
+.qp-copy .qz-cells { grid-template-columns:repeat(16,minmax(0,1fr)) }
+.qp-copy .qz-cells i { aspect-ratio:auto;height:clamp(.45rem,1.4vw,.78rem) }
+.qp-copy-picker { display:flex;gap:.18rem;flex-wrap:wrap;justify-content:end }
+.query-lab .qp-copy-picker button { min-width:32px;min-height:34px;padding:0;font-size:.78rem }
+.query-lab .qp-copy-picker button[aria-pressed=true] { background:#705633;color:#fff8e8;border-color:#705633 }
+@media(max-width:525px){.qz-pack { grid-template-columns:minmax(0,1fr) }}
+
+/* Comparison pass 1: change just the size without leaving the experiment. */
+.qp-compare-top { display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.5rem 0 }
+.qp-scale { display:flex;gap:.23rem }
+.query-lab .qp-scale button { min-height:42px }
+.qp-scale button[aria-pressed=true] { background:#e2d6bb;border-color:#927b56;font-weight:740 }
+
+/* Comparison pass 2: color and length show where model time goes. */
+.qp-cause-track { grid-column:1/-1;padding:.55rem .65rem;background:var(--paper);border:1px solid var(--line);border-radius:4px }
+.qp-track-legend { display:flex;align-items:center;gap:.24rem .65rem;flex-wrap:wrap;font-size:.72rem }
+.qp-track-legend strong { font-size:.86rem;margin-right:.14rem }
+.qp-track-legend span::before { content:'';display:inline-block;width:.63em;height:.63em;border-radius:1px;margin-right:.23em;background:var(--phase-color) }
+.qp-cause-track [data-type=work] { --phase-color:#557556 }
+.qp-cause-track [data-type=transfer] { --phase-color:#a55b27 }
+.qp-cause-track [data-type=launch] { --phase-color:#79517c }
+.qp-cause-track [data-type=cpu] { --phase-color:#457287 }
+.qp-track-row { display:grid;grid-template-columns:1fr auto;gap:.12rem .32rem;font-size:.75rem;margin-top:.42rem }
+.qp-track-row>span { font-variant-numeric:tabular-nums;color:var(--muted) }
+.qp-track-strip { height:.69rem;grid-column:1/-1;background:#e7dfcd;position:relative }
+.qp-track-strip .qz-bar i { background:var(--phase-color) }
+.qp-track-needle { height:calc(100% + 4px);width:2px;position:absolute;top:-2px;background:#252820;transform:translateX(-1px);box-shadow:0 0 0 1px #fff9e6 }
+
+/* Comparison pass 3: keep the actual prices on the board as they are checked. */
+.qp-worker-count { display:block;font-size:.74rem;margin-top:.17rem }
+.qz-result-rows { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.qz-result-rows i { display:grid;place-items:center;height:auto;min-height:1.35rem;font:inherit;font-size:.71rem;color:#453c2b }
+.qz-result-rows [data-row=active] { background:#fbefcf;box-shadow:inset 0 -2px #a56e32 }
+.qz-result-rows [data-row=match] { background:#ccdfbd;color:#203d20 }
+.qz-result-rows [data-row=rejected] { color:#453b2a;background:#ded6c4;text-decoration:line-through }
+@media(min-width:650px){.qz-result-rows { grid-template-columns:repeat(6,minmax(0,1fr)) }}
+
+/* Comparison pass 4: show exactly what got smaller, or skipped entirely. */
+.qp-input-figure { margin:.31rem 0 .05rem }
+.qp-input-pieces { display:flex;gap:3px }
+.qp-input-pieces i { min-width:0;flex:1;height:.76rem;border:1px solid #aa9173;border-radius:2px;background:linear-gradient(90deg,#b78248 calc(var(--fill)*var(--motion,1)),#f0e4cb 0) }
+.qp-input-pieces i[data-saved] { border-color:#78906c;background:repeating-linear-gradient(135deg,#dce7d1 0 4px,#c6d7bc 4px 7px) }
+.qp-input-pieces i[data-current] { outline:1px solid #5a4024;outline-offset:1px }
+.qp-input-figure small { display:block;font-size:.7rem;color:var(--muted);margin-top:.15rem }
+
+/* Comparison pass 5: the conclusion accounts for the head start, not just the winner. */
+.qz-explain strong,.qz-explain span { display:block }
+.qz-explain strong { font-size:.93rem;margin-bottom:.13rem }
+.query-lab .qp-copy-picker button { min-height:40px }
+@media(max-width:350px){.qp-copy-picker { gap:2px }.query-lab .qp-copy-picker button { min-width:30px }}
