@@ -267,21 +267,35 @@ export function mount(root){
     cacheMeter.toggleAttribute('data-reuse',reuse);
     factoryMemory.textContent=cache?cache.cells+' cells saved'+(reuse?' · reused':''):'No saved copy';
   }
-  function paintFactory(device,kind,fraction,num,work=0){
+  const clipMotion=t=>Math.min(1,Math.max(0,t));
+  function coast(t){
+    const u=clipMotion(t);
+    return u*u*(3-2*u);
+  }
+  function beltMovement(time,length){
+    const enter=Math.min(300,length*.25), leave=Math.min(270,length*.23);
+    const dock=.603;
+    if(time<enter)return {position:dock*coast(time/enter),state:'arriving',at:0};
+    if(time<length-leave)return {position:dock,state:'docked',at:(time-enter)/(length-enter-leave)};
+    return {position:dock+(1-dock)*coast((time-length+leave)/leave),state:'leaving',at:1};
+  }
+  function paintFactory(device,kind,fraction,num,work=0,state='docked'){
     factory.dataset.route=device;
     factory.dataset.phase=kind;
+    factory.dataset.ticketState=state;
     for(const machine of factoryMachines){
       const active=machine.dataset.machine===device;
-      machine.toggleAttribute('data-active',active&&['lookup','filter','sort','launch'].includes(kind));
+      machine.toggleAttribute('data-active',active&&state==='docked'&&['lookup','filter','sort','launch'].includes(kind));
       for(const [i,slot] of [...machine.querySelectorAll('i')].entries()){
-        slot.toggleAttribute('data-occupied',active&&i<work);
+        slot.toggleAttribute('data-occupied',active&&state==='docked'&&i<work);
       }
     }
     const line=factoryPaths[device];
     if(!line)return;
     const point=line.getPointAtLength(line.getTotalLength()*fraction);
-    factoryPacket.hidden=false;
-    factoryPacket.textContent=String(num);
+    factoryPacket.hidden=kind==='done';
+    const code=num===1&&take(root,'first-job').hidden===false?'#03':'JOB '+num;
+    if(factoryPacket.textContent!==code)factoryPacket.textContent=code;
     factoryPacket.style.left=point.x/4+'%';
     factoryPacket.style.top=point.y/1.86+'%';
   }
@@ -298,13 +312,18 @@ export function mount(root){
     factorySkip.hidden=false;
     factorySkip.onclick=()=>{cancelAnimationFrame(factoryFrame);finish();};
     factoryOutput.textContent='Results';
+    const length=plan.device==='gpu'?1540:1060;
     const travel=now=>{
-      const progress=Math.min(1,(now-start)/(plan.device==='gpu'?1130:690));
-      if(progress===1){finish();return;}
-      const phase=progress<.42?(plan.device==='gpu'?'copy':'lookup'):progress<.78?'filter':'return';
-      const fraction=progress<.42?progress/.42*.38:progress<.78?.38+(progress-.42)/.36*.24:.62+(progress-.78)/.22*.38;
-      paintFactory(plan.device,phase,fraction,1,phase==='filter'||phase==='lookup'?1:0);
-      factoryPhase.textContent=progress<.42?(plan.device==='gpu'?'Copying the order to the GPU.':'CPU is looking up order #3.'):'Finding order #3.';
+      const time=now-start;
+      if(time>=length||pages.game.hidden){finish();return;}
+      const movement=beltMovement(time,length);
+      const step=plan.steps.find(piece=>piece.end>movement.at*plan.end);
+      const phase=movement.state==='leaving'?'return':
+        movement.state==='arriving'&&plan.device==='gpu'?'copy':step?.kind??'filter';
+      paintFactory(plan.device,phase,movement.position,1,phase==='filter'||phase==='lookup'?1:0,movement.state);
+      const status=phase==='copy'?'Copying order #3 to GPU memory.':phase==='return'?'Putting order #3 in Results.':
+        phase==='launch'?'Starting the GPU workers.':'Looking up order #3.';
+      if(factoryPhase.textContent!==status)factoryPhase.textContent=status;
       factoryFrame=requestAnimationFrame(travel);
     };
     factoryFrame=requestAnimationFrame(travel);
@@ -313,7 +332,7 @@ export function mount(root){
   function factoryWaiting(){
     cancelAnimationFrame(factoryFrame);
     factoryPacket.hidden=true;factorySkip.hidden=true;
-    factory.removeAttribute('data-route');factory.removeAttribute('data-phase');
+    factory.removeAttribute('data-route');factory.removeAttribute('data-phase');factory.removeAttribute('data-ticket-state');
     factoryMachines.forEach(machine=>machine.removeAttribute('data-active'));
     factoryOutput.textContent='Results · 0 / 5';
     factoryPhase.textContent='Set the routes, then run the shift.';
@@ -342,7 +361,7 @@ export function mount(root){
     };
     factoryOutput.textContent='Results · 0 / '+count;
     for(const ticket of ticketList.children)ticket.removeAttribute('data-done');
-    const lengths=run.records.map(({plan})=>Math.max(550,Math.min(1350,plan.end/run.total*4500)));
+    const lengths=run.records.map(({plan})=>Math.max(920,Math.min(1530,plan.end/run.total*4400)));
     const at=performance.now();
     const phrasings={lookup:'finding row',prepare:'preparing input on CPU',evict:'clearing GPU memory',reuse:'reusing GPU copy',copy:'copying to GPU',launch:'starting GPU',filter:'checking orders',sort:'ranking orders',merge:'merging on CPU',return:'returning result'};
     function tick(now){
@@ -350,11 +369,10 @@ export function mount(root){
       while(index<count&&cursor>=lengths[index])cursor-=lengths[index++];
       if(index===count||pages.game.hidden){finish();return;}
       const {job,plan}=run.records[index];
-      const ratio=cursor/lengths[index], time=ratio*plan.end;
-      const step=plan.steps.find(piece=>piece.end>time);
-      const kind=step?.kind??'return';
-      const position=ratio<.17?ratio/.17*.37:ratio>.82?.63+(ratio-.82)/.18*.37:.37+(ratio-.17)/.65*.26;
-      paintFactory(plan.device,kind,position,index+1,step?.units?.length??(kind==='lookup'?1:0));
+      const ratio=cursor/lengths[index], movement=beltMovement(cursor,lengths[index]);
+      const step=plan.steps.find(piece=>piece.end>movement.at*plan.end);
+      const kind=movement.state==='leaving'?'return':step?.kind??'return';
+      paintFactory(plan.device,kind,movement.position,index+1,step?.units?.length??(kind==='lookup'?1:0),movement.state);
       if(index!==active||kind!==lastKind){
         const saved=plan.evicted&&(!step||kind!=='evict')?null:run.records[index-1]?.plan.nextCache;
         showSavedCopy(saved,{reuse:plan.warm});

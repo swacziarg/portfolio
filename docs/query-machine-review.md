@@ -96,3 +96,12 @@ not a usability study with recruited participants.
 | 8 | Introduce the factory as one lookup followed by a five-job shift. |
 | 9 | Give visitors a direct way back to Run shift from the bottom of the job list. |
 | 10 | Show a situational next move beside the factory's longest job. |
+
+## Ticket motion
+
+In Compare, a labeled batch goes to GPU memory and individual order prices fan
+into the worker slots. The slots hold their prices while work is in progress. The
+GPU result returns as a labeled piece, with no moving trace while a machine is
+idle. The factory's numbered job ticket now arrives, stops at its machine while
+the work happens, and moves to Results. Both still use the same simulation,
+scoring, and reduced-motion controls.

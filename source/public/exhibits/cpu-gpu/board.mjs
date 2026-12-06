@@ -224,58 +224,87 @@ function makeOrderFlow(plan){
   const canvas=svg('svg',{viewBox:'0 0 260 104',preserveAspectRatio:'none'});
   const origin=gpu?67:20, destination=244;
   const transfer=svg('path',{d:'M19 52H67',class:'qp-transfer-wire'});
-  const transferPacket=svg('circle',{r:3,cy:52,class:'qp-transfer-token'});
+  const transferPacket=make('span','qp-copy-ticket');
+  transferPacket.hidden=true;
   const directTip=svg('path',{d:'M62 48l5 4-5 4',class:gpu?'qp-transfer-wire':'qp-direct-wire'});
-  if(gpu)canvas.append(transfer,directTip,transferPacket);
+  if(gpu)canvas.append(transfer,directTip);
   else canvas.append(svg('path',{d:'M19 52H67',class:'qp-direct-wire'}),directTip);
   canvas.append(svg('path',{d:'M67 52H86',class:'qp-intake-wire'}));
   const rows=Array.from({length:gpu?machine.gpuWorkers:machine.cpuWorkers},(_,i)=>{
     const x=165, y=gpu?9+i*10.75:18+i*34;
     const start=86, bend=(start+x)/2, end=x-12;
     const wire=svg('path',{d:'M'+start+' 52 C'+bend+' 52 '+bend+' '+y+' '+end+' '+y,class:'qp-worker-in'});
-    const travel=svg('circle',{r:2.6,class:'qp-worker-packet'});
+    const ticket=make('span','qp-worker-ticket');
+    ticket.hidden=true;
     const out=svg('path',{d:'M'+(x+10)+' '+y+' C'+(x+36)+' '+y+' '+(destination-18)+' 52 '+destination+' 52',class:'qp-worker-out'});
     const worker=make('span','qp-processor','');
     worker.style.left=x/260*100+'%';worker.style.top=y/104*100+'%';
-    return {x,y,start,bend,end,wire,out,travel,worker};
+    return {x,y,start,bend,end,wire,out,ticket,worker};
   });
-  canvas.append(...rows.map(obj=>obj.out),...rows.map(obj=>obj.wire),...rows.map(obj=>obj.travel));
+  canvas.append(...rows.map(obj=>obj.out),...rows.map(obj=>obj.wire));
   const returnWire=svg('path',{d:'M176 52H244',class:'qp-return-wire'});
-  const returnPacket=svg('circle',{r:3.3,cy:52,class:'qp-return-token'});
-  if(gpu)canvas.append(returnWire,returnPacket);
+  const returnPacket=make('span','qp-return-token','Result');
+  returnPacket.hidden=true;
+  if(gpu)canvas.append(returnWire);
   const start=make('i','qp-flow-node qp-flow-input');
   const intake=make('i','qp-flow-node qp-flow-intake');
   intake.style.left=origin===20?'26%':origin/260*100+'%';
   const sink=make('i','qp-flow-node qp-flow-sink');
-  graphic.append(canvas,start,intake,sink,...rows.map(obj=>obj.worker));
+  graphic.append(canvas,start,intake,sink,...rows.map(obj=>obj.worker),...rows.map(obj=>obj.ticket));
+  if(gpu)graphic.append(transferPacket,returnPacket);
   const captions=make('div','qp-flow-labels');
   captions.append(make('span','','Orders'),make('span','',gpu?'GPU memory':'Direct read'),make('strong','',rows.length+' workers'),make('span','','Done'));
   const wrapper=make('div','qp-order-path');
   wrapper.append(graphic,captions);
+  const clamp=t=>Math.min(1,Math.max(0,t));
+  const ease=t=>t*t*(3-2*t);
+  const label=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
+  function place(node,x,y,scale=1){
+    node.style.setProperty('--x',x/260*100+'%');
+    node.style.setProperty('--y',y/104*100+'%');
+    node.style.setProperty('--scale',String(scale));
+  }
   function frame(kind,step,ratio){
     const work=kind==='filter'||kind==='sort';
     const units=work?step.units:[];
-    graphic.dataset.flow=kind;
+    if(graphic.dataset.flow!==kind)graphic.dataset.flow=kind;
     if(gpu){
       transfer.toggleAttribute('data-active',kind==='copy');
       directTip.toggleAttribute('data-active',kind==='copy');
-      transferPacket.style.visibility=kind==='copy'?'visible':'hidden';
-      transferPacket.setAttribute('cx',String(19+(67-19)*ratio));
-      returnPacket.style.visibility=kind==='return'?'visible':'hidden';
-      returnPacket.setAttribute('cx',String(176+68*ratio));
+      transferPacket.hidden=kind!=='copy';
+      if(kind==='copy'){
+        label(transferPacket,step.rows+' rows');
+        const moving=ease(clamp(ratio/.88));
+        place(transferPacket,19+48*moving,52,.78+.22*Math.sin(Math.PI*moving));
+      }
+      returnPacket.hidden=kind!=='return';
+      if(kind==='return'){
+        const x=176+68*ease(ratio);
+        place(returnPacket,x,52,.94);
+        returnPacket.dataset.position=String(x);
+      }
     }
+    const landed=ratio>=.36;
     for(const [i,row] of rows.entries()){
       const unit=units[i], active=Boolean(unit);
       row.worker.toggleAttribute('data-active',active);
+      row.worker.toggleAttribute('data-docked',active&&landed);
       row.wire.toggleAttribute('data-active',active);
-      row.out.toggleAttribute('data-active',active&&ratio>.72);
-      row.travel.style.visibility=active&&ratio<.75?'visible':'hidden';
-      const t=Math.min(1,ratio/.7), u=1-t;
-      row.travel.setAttribute('cx',String(u*u*u*row.start+3*u*u*t*row.bend+3*u*t*t*row.bend+t*t*t*row.end));
-      row.travel.setAttribute('cy',String((u*u*u+3*u*u*t)*52+(3*u*t*t+t*t*t)*row.y));
-      const label=unit?'$'+unit.total:'';
-      if(row.worker.textContent!==label)row.worker.textContent=label;
-      row.worker.style.setProperty('--done',String(Math.round(ratio*100))+'%');
+      row.out.toggleAttribute('data-active',active&&ratio>.84);
+      row.ticket.hidden=!active||landed;
+      if(!active){label(row.worker,'');continue;}
+      const price='$'+unit.total;
+      label(row.worker,landed?price:'');
+      if(!landed){
+        label(row.ticket,price);
+        // Open the fan from its first visible fork. Tickets move in one cohort,
+        // while the tiny visual offset prevents every price occupying one pixel.
+        const t=.27+.73*ease(clamp((ratio-i*.006)/(.36-i*.006))), u=1-t;
+        const x=u*u*u*row.start+3*u*u*t*row.bend+3*u*t*t*row.bend+t*t*t*row.x;
+        const y=(u*u*u+3*u*u*t)*52+(3*u*t*t+t*t*t)*row.y;
+        place(row.ticket,x,y,.8+.2*t);
+      }
+      row.worker.style.setProperty('--done',String(Math.round(clamp((ratio-.36)/.64)*100))+'%');
     }
   }
   return {wrapper,frame};

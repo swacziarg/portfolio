@@ -556,3 +556,20 @@ button[data-guide]{outline:2px solid #8a5c2c;outline-offset:2px}
 
 /* First-visit pass 10. */
 .qp-factory-bottleneck { padding-top:.18rem;line-height:1.35 }
+
+/* The moving pieces are the orders themselves, not anonymous dots. */
+.qp-worker-ticket,.qp-copy-ticket,.qp-order-flow .qp-return-token {
+ position:absolute;z-index:2;left:var(--x);top:var(--y);transform:translate(-50%,-50%) scale(var(--scale,1));
+ display:grid;place-items:center;padding:.04rem .21rem;min-width:1.43rem;white-space:nowrap;
+ color:#27382b;background:#fff7e4;border:1px solid var(--flow-ink);border-radius:2px;
+ font-size:.64rem;font-weight:760;line-height:1.05;pointer-events:none
+}
+.qp-copy-ticket { color:#56361e;border-color:#986b3d;background:#f4ddb1;min-width:2.45rem;box-shadow:0 2px 0 -1px #ad8459 }
+.qp-order-flow .qp-return-token { visibility:visible;color:#56361e;border-color:#986b3d;background:#f7e4bf }
+.qp-processor[data-active]:not([data-docked]) { background:#f9f0d8;border-style:dashed }
+.qp-processor[data-docked] { font-size:clamp(.64rem,1.05vw,.76rem) }
+.qp-belt-packet { width:auto;min-width:2.1rem;height:1.22rem;padding:0 .22rem;color:#4c3926;background:#fff1d2;border-color:#947149;font-size:.65rem;border-radius:2px }
+.qp-factory-belt[data-ticket-state=docked] .qp-belt-packet { background:#e6efdc;border-color:#667d54 }
+.qp-factory-belt[data-ticket-state=leaving] .qp-belt-packet { background:#fff0cd }
+/* Keep the docking slot below the machine's status and memory readout. */
+.qp-factory-machine { padding-bottom:1.23rem;min-height:5.22rem }
