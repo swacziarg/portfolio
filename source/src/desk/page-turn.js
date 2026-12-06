@@ -220,7 +220,7 @@
   unlock=setTimeout(stop,12000);
   try{location.assign(target.href);}catch{stop();}
  }
- function turnInPlace(url,direction,nextIndex=null,pointer=false){
+ function turnInPlace(url,direction,nextIndex=null){
   stop();busy=true;
   const token=generation;
   const fromIndex=activeIndex;
@@ -253,10 +253,9 @@
      const main=surface.querySelector('main');
      if(main){
       main.tabIndex=-1;
-      if(pointer){
-       main.dataset.turnPointerFocus='';
-       main.addEventListener('blur',()=>{delete main.dataset.turnPointerFocus;},{once:true});
-      }
+      // Restored history entries and synthesized clicks also move focus here.
+      main.dataset.turnFocus='';
+      main.addEventListener('blur',()=>{delete main.dataset.turnFocus;},{once:true});
       main.focus({preventScroll:true});
      }
     });
@@ -337,7 +336,7 @@
   const direction=directionFor(location.pathname,url.pathname);
   e.preventDefault();
   if(localPage(new URL(location.href))&&localPage(url)){
-   turnInPlace(url,direction,null,e.detail>0);
+   turnInPlace(url,direction);
    return;
   }
   stop();
