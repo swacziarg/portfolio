@@ -8,13 +8,24 @@
  const status=scene?.querySelector('.desk-flip-status');
  const g=canvas?.getContext('2d');
  if(!button||!g||!image||!nav||!status||typeof Path2D==='undefined')return;
- const W=800,H=533, WAIT=5000, FLIP=910, ASSEMBLE=2300;
+ const W=800,H=533, WAIT=5000, FLIP=1100, ASSEMBLE=2750;
  const scale=canvas.width/W;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  let clicks=0, pieces, shards, active=false, frame, timer, shake, run=0, art;
  const clip=(n)=>Math.max(0,Math.min(1,n));
  const ease=(n)=>{n=clip(n);return n*n*(3-2*n);};
  const mix=(a,b,t)=>a+(b-a)*t;
+ const limit=(value,min,max)=>Math.max(min,Math.min(max,value));
+ function cubic([a,b,c,d],t){
+  const q=1-t,aa=q*q*q,bb=3*q*q*t,cc=3*q*t*t,dd=t*t*t;
+  return [a[0]*aa+b[0]*bb+c[0]*cc+d[0]*dd,a[1]*aa+b[1]*bb+c[1]*cc+d[1]*dd];
+ }
+ function flightAt(p,t){
+  const bend=.78;
+  if(t<bend)return cubic(p.flight,ease(t/bend));
+  const dock=(t-bend)/(1-bend);
+  return cubic(p.dock,1-Math.pow(1-dock,2.4));
+ }
  const shapes=[
   {key:'table',box:[19,373,761,135],path:'M22 416L20 397 34 377 48 373 751 373Q770 375 778 393L779 417 743 420 745 505 707 507 688 420 109 420 92 507 53 507 63 420Z',end:[401,412,-.085,.94,-.94]},
   {key:'phone',box:[113,154,128,226],path:'M114 252L115 185Q117 156 138 154L210 154Q238 155 239 183L240 343Q238 378 213 379L136 380Q113 379 115 351Z',end:[131,379,-1.03,.83,.83]},
@@ -92,18 +103,47 @@
     const ox=cx-p.w/2,oy=cy-p.h/2;
     const homeX=p.home[0]+ox,homeY=p.home[1]+oy;
     const endBase=childPose(p.end,ox,oy);
-    const direction=oy/p.h;
-    // Table splinters scatter mostly lengthwise; paper and glass tumble more.
-    const scatteredX=Math.max(w*.26,Math.min(W-w*.26,endBase[0]+ox*(group===0?.085:.24)+(rand()-.5)*(group===0?32:58)));
-    const scatteredY=Math.max(160,Math.min(H-h*.38,endBase[1]+direction*30+(rand()-.45)*(group===0?66:96)));
-    const end=[scatteredX,scatteredY,endBase[2]+(rand()-.5)*(group===0?.9:2.0),endBase[3]*.88,endBase[4]*.88];
-    const order=group===0?homeX/W*.30: .31+(group-1)*.054+cy/p.h*.10;
+    const order=group===0?homeX/W*.24: .235+(group-1)*.058+cy/p.h*.075;
     shards.push({
-     parent:p,w,h,layer,ox,oy,end,home:[homeX,homeY,0,1,1],
-     start:.32+rand()*.16,arcX:(rand()-.5)*102,arcY:-26-rand()*100,
-     delay:order+rand()*.055,color:palettes[group],angle:(rand()>.5?1:-1)*Math.PI*2,
+     parent:p,w,h,layer,ox,oy,group,end:endBase,home:[homeX,homeY,0,1,1],
+     start:.29+rand()*.20,launch:60+rand()*86,
+     delay:order+rand()*.05,color:palettes[group],spin:(rand()>.5?1:-1)*(1.3+rand()*2.25),
     });
    }
+  }
+  // Each cut gets its own landing zone; colors spread across the whole sheet.
+  const spots=[];
+  for(let y=0;y<5;y++)for(let x=0;x<8;x++){
+   spots.push([40+x*102+(rand()-.5)*37+(y%2?12:-10),161+y*79+(rand()-.5)*38]);
+  }
+  for(const [i,p] of shards.entries()){
+   const [hx,hy]=p.home;
+   let choice=0, best=-Infinity;
+   for(const [j,[x,y]] of spots.entries()){
+    const distance=Math.hypot(x-hx,(y-hy)*1.16);
+    // Let a few bits stay close, but most should be thrown clear of their object.
+    const score=Math.min(395,distance)+(rand()-.5)*196-(i%6===2?distance*.64:0);
+    if(score>best){choice=j;best=score;}
+   }
+   const [sx,sy]=spots.length?spots.splice(choice,1)[0]:[W*rand(),180+290*rand()];
+   const margin=Math.min(62,Math.hypot(p.w,p.h)*.38+8);
+   const ex=limit(sx,margin,W-margin),ey=limit(sy,139+margin*.56,H-margin);
+   const angle=p.end[2]+(rand()-.5)*2.48;
+   p.end=[ex,ey,angle,p.end[3]*.88,p.end[4]*.88];
+   const side=(i+p.group)%2?1:-1;
+   const dx=hx-ex,dy=hy-ey,len=Math.hypot(dx,dy)||1;
+   const px=-dy/len*side,py=dx/len*side;
+   const hook=p.group===0?72+rand()*56:88+rand()*57;
+   const tangentX=(hx<W*.34?1:hx>W*.67?-1:side)*(48+rand()*42);
+   const tangentY=(hy<275?1:-1)*(37+rand()*40);
+   const gate=[limit(hx+tangentX,29,W-29),limit(hy+tangentY,130,H-28)];
+   p.flight=[
+    [ex,ey],
+    [limit(ex+dx*.14+px*hook,21,W-21),limit(ey+dy*.10+py*hook-47,112,H-18)],
+    [limit(gate[0]+px*hook*.94+tangentX*.45,19,W-19),limit(gate[1]+py*hook*.95+tangentY*.44,106,H-14)],
+    gate,
+   ];
+   p.dock=[gate,[mix(gate[0],hx,.46),mix(gate[1],hy,.25)],[mix(gate[0],hx,.86),mix(gate[1],hy,.95)],[hx,hy]];
   }
   scene.dataset.deskShards=String(shards.length);
  }
@@ -141,41 +181,43 @@
    const q=ease((t-p.start)/(1-p.start));
    const flight=Math.sin(Math.PI*q);
    const pose=p.end.map((v,i)=>mix(attached[i],v,q));
-   pose[0]+=p.arcX*.32*flight;
-   pose[1]+=p.arcY*.52*flight;
+   pose[0]+=Math.sign(p.end[0]-attached[0])*p.launch*.22*flight;
+   pose[1]-=p.launch*.62*flight;
+   pose[2]+=p.spin*.57*flight;
    piece(p,pose);
   }
  }
  function rebuild(t){
   clear();
   const moving=[];
-  // Pieces hook in along the wood first; the three objects close up on top.
+  const seated=[];
+  // Wood docks in order; the painted objects take overlapping approach lanes.
   for(const p of shards){
-   const phase=clip((t-p.delay)/.47);
-   const q=ease(phase), swing=Math.sin(q*Math.PI);
+   const phase=clip((t-p.delay)/(.54+p.group*.012));
    if(phase===0){piece(p,p.end);continue;}
-   if(phase===1){piece(p,p.home);continue;}
-   const leg=p.home.map((v,i)=>mix(p.end[i],v,q));
-   leg[0]+=swing*p.arcX;
-   leg[1]+=swing*p.arcY;
-   leg[2]+=swing*p.angle*.37;
-   moving.push({p,leg,phase});
+   if(phase===1){seated.push(p);continue;}
+   const [x,y]=flightAt(p,phase);
+   const last=ease((phase-.66)/.34);
+   const spin=p.end[2]+Math.sin(Math.PI*phase)*p.spin;
+   const pose=[x,y,mix(spin,0,last),mix(p.end[3],1,last),mix(p.end[4],1,ease((phase-.19)/.53))];
+   moving.push({p,pose,phase});
   }
-  for(const {p,leg,phase} of moving){
-   // A short pigment trail follows the moving fragment, not a second reveal layer.
-   g.save();g.fillStyle=p.color;
-   for(let i=0;i<3;i++){
-    const back=(i+1)*.035;
-    const q=ease(clip(phase-back)),arc=Math.sin(q*Math.PI);
-    const x=mix(p.end[0],p.home[0],q)+p.arcX*arc;
-    const y=mix(p.end[1],p.home[1],q)+p.arcY*arc;
-    g.globalAlpha=(1-i*.25)*Math.sin(Math.PI*phase)*.55;
-    g.beginPath();g.ellipse(x,y,2.1-i*.35,1.3,leg[2],0,2*Math.PI);g.fill();
+  for(const p of seated)piece(p,p.home);
+  for(const {p,pose,phase} of moving){
+   // Paper dust follows the actual curved trajectory and vanishes before docking.
+   if(phase>.08&&phase<.94){
+    g.save();g.strokeStyle=p.color;g.lineCap='round';
+    for(let i=0;i<3;i++){
+     const q=clip(phase-(i+1)*.048);
+     const [x,y]=flightAt(p,q),[u,v]=flightAt(p,clip(q-.012));
+     g.globalAlpha=(.37-i*.09)*Math.sin(Math.PI*phase);
+     g.lineWidth=2-i*.33;
+     g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke();
+    }
+    g.restore();
    }
-   g.restore();
-   piece(p,leg);
+   piece(p,pose);
   }
-  // The final frame is the unaltered artwork, matching the underlying desk.
   if(t===1){clear();g.drawImage(art,0,0);}
  }
  function set(mode){scene.dataset.deskState=mode;}
