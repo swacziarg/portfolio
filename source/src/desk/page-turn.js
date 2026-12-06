@@ -37,6 +37,7 @@
   root.style.removeProperty('--turn-background-side');
   root.style.removeProperty('--turn-strip');
   root.style.removeProperty('--turn-strip-left');
+  root.style.removeProperty('--turn-top-y');
   busy=false;
  }
  const random = (n) => {
@@ -119,6 +120,7 @@
    // The strip paints the ragged boundary. Behind it, a root gradient continues
    // both colors vertically at every scroll position and viewport height.
    root.style.setProperty('--turn-strip-left',`${x-stripWidth/2}px`);
+   root.style.setProperty('--turn-top-y',`${Math.max(0,window.scrollY)}px`);
    root.style.setProperty('--turn-background-cut',`${cut/w*100}%`);
    surface.style.setProperty(`--turn-cut-${hiddenSide}`,`${cut}px`);
   }
@@ -212,6 +214,7 @@
   activePath=url.pathname;activeIndex=index;
   put(lastKey,{index,path:activePath});
   window.scrollTo({top:y,left:0,behavior:'instant'});
+  root.style.setProperty('--turn-top-y',`${Math.max(0,window.scrollY)}px`);
  }
  function nativeTurn(url,direction){
   const target=new URL(url);

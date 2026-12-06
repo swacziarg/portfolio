@@ -173,7 +173,8 @@ test('Directional page turns work without native transitions and honor reduced m
  assert.match(home,/art\.decode\(\)\.then\(play, release\)/);
  assert.match(css,/prefers-reduced-motion:no-preference[\s\S]*background-image:var\(--turn-strip,none\)/);
  assert.match(css,/background-repeat:repeat-y,repeat-y,repeat/);
- assert.match(css,/height:max\(22px,env\(safe-area-inset-top,0px\)\)/);
+ assert.match(css,/background-image:var\(--turn-top-wash\),var\(--turn-strip,none\)/);
+ assert.match(css,/background-position:0 var\(--turn-top-y,0px\)/);
  assert.match(about,/const hiddenSide=\(direction==='left'\)!==cover\?'left':'right'/);
  assert.doesNotMatch(css,/\.turning-page \.turn-paper/);
  assert.doesNotMatch(css,/mobile-paper-settle|@view-transition/);
