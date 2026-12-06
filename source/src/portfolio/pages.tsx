@@ -9,6 +9,7 @@ const intro = 'Simon Wacziarg. CS and philosophy at UW–Madison. Shotz and Trac
 export function Frame({path, route, children}:{path:Paths; route:string; children:ReactNode}) {
  return <>
    {route==='/'&&<canvas className="paper-rip" aria-hidden="true"/>}
+   <div className="page-surface">
    <a className="skip" href="#main">Skip to main content</a>
    {route!=='/'&&<header className="header"><div className="wrap head">
      <a className="wordmark desk-return" href={path('/')}><span aria-hidden="true">←</span> Desk</a>
@@ -17,6 +18,7 @@ export function Frame({path, route, children}:{path:Paths; route:string; childre
    {route==='/'&&<footer className="desk-links wrap" aria-label="Professional links">
     <a href={path('/resume/')}>Résumé</a><a href={person.github}>GitHub</a><a href={person.linkedin}>LinkedIn</a>
    </footer>}
+   </div>
  </>;
 }
 function Intro({label,title,desc,children}:{label:string;title:string;desc:string;children?:ReactNode}) {

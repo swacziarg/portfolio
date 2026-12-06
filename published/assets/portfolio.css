@@ -121,6 +121,11 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .desk-return:hover,.desk-links a:hover{color:#77502b}
 .turn-paper{display:none}
 @media (prefers-reduced-motion:no-preference){
+ /* Mask the document as well as painting a sheet over it. In Safari the
+    viewport can show part of the document outside the overlay's layer. */
+ .turn-paper-wait .page-surface{visibility:hidden}
+ .turning-page .page-surface{clip-path:inset(-200vmax var(--turn-cut-right,0px) -200vmax var(--turn-cut-left,0px))}
+ .turning-page .page-surface .skip{visibility:hidden}
  /* A CSS sheet has no canvas bitmap edge to expose when mobile chrome shifts. */
  .turn-paper-wait::before,.turning-page .turn-paper{position:fixed;top:-55vh;top:-55lvh;left:0;height:215vh;height:215lvh;z-index:8;pointer-events:none}
  .turn-paper-wait::before{content:"";width:100%;background:#ecdcc1}

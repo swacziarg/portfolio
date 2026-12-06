@@ -1,10 +1,11 @@
 (() => {
  const sheet = document.querySelector('.turn-paper');
+ const surface = document.querySelector('.page-surface');
  const root = document.documentElement;
  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
  const base = sheet?.dataset.base;
  const revision = sheet?.dataset.revision;
- if (!sheet || !base) return;
+ if (!sheet || !surface || !base) return;
  const pendingKey = 'portfolio-turn-destination';
  const lastKey = 'portfolio-turn-last';
  const countKey = 'portfolio-turn-count';
@@ -27,6 +28,8 @@
   clearTimeout(timer);
   clearTimeout(unlock);
   root.classList.remove('turn-paper-wait','turning-page');
+  surface.style.removeProperty('--turn-cut-left');
+  surface.style.removeProperty('--turn-cut-right');
   busy=false;
  }
  const random = (n) => {
@@ -54,7 +57,8 @@
  function turn(navigationDirection,phase,done=stop,onePass=false) {
   // Mirror the restored slider without changing the stored history direction.
   const direction=navigationDirection==='right'?'left':'right';
-  if (reduced.matches || !CSS.supports('clip-path','polygon(0 0,100% 0,0 100%)')) { done(); return; }
+  if (reduced.matches || !CSS.supports('clip-path','polygon(0 0,100% 0,0 100%)') ||
+      !CSS.supports('clip-path','inset(0 10px 0 0)')) { done(); return; }
   const ms=onePass?introPace:phase==='exit'?introPace*.25:introPace*.75;
   const cover=phase==='exit';
   const position=cover?'100%':'0%';
@@ -72,15 +76,22 @@
   sheet.style.clipPath=`polygon(${edge.join(',')},${far} 100%,${far} 0)`;
   const pigment=tex();
   if(pigment){sheet.style.setProperty('--turn-grain',`url(${pigment})`);}
-  const w=root.clientWidth,pad=34;
-  if(!w){done();return;}
+  const pad=34;
+  if(!root.clientWidth){done();return;}
   sheet.dataset.direction=direction;
   sheet.dataset.phase=phase;
   let start;
   function paint(t){
+   const w=root.clientWidth;
    const p=cover?t*(.82+.18*t):1-Math.pow(1-t,1.48);
-   const x=-pad+(w+2*pad)*p-(cover?w+36:28);
+   const edge=-pad+(w+2*pad)*p;
+   const x=edge-(cover?w+36:28);
    sheet.style.transform=`scaleX(${direction==='left'?-1:1}) translateX(${x}px)`;
+   // Reveal only the page past the paper edge, independently of the sheet's
+   // height. Leave a small overlap to account for the rough paper fibers.
+   const cut=Math.max(0,Math.min(w,(cover?edge:w-edge)+12));
+   const hiddenSide=(direction==='left')!==cover?'left':'right';
+   surface.style.setProperty(`--turn-cut-${hiddenSide}`,`${cut}px`);
   }
   let completed=false;
   const finish=()=>{
