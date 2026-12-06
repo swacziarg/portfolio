@@ -166,39 +166,73 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
  .resume-section,.resume-row,.resume-projects li{break-inside:avoid}
 }
 
-/* Object-size overlays on the original illustration, not replacement art. */
-.desk-effects{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;--maze-state:none;--pen-state:none;--blot:0;--lift:315px}
-.desk-maze-preview{offset-anchor:0 0;offset-distance:0;offset-rotate:0deg;opacity:0;animation:var(--maze-state)}
-.desk-maze-dot{transform-box:fill-box;transform-origin:center;animation:var(--maze-state-dot,none)}
+/* The moving pigments sample the same watercolor image as the desk. */
+.desk-effects{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;--maze-state:none;--pen-state:none;--blot:0}
+.desk-maze-preview{offset-anchor:0 0;offset-distance:0;offset-rotate:0deg;opacity:0;animation:var(--maze-state);mix-blend-mode:multiply}
+.desk-maze-dot{transform-origin:0 0;animation:var(--maze-state-dot,none)}
 .desk-ink path{opacity:0;stroke-dasharray:1;stroke-dashoffset:1;animation:var(--pen-state) var(--pen-time) ease-out both;animation-delay:var(--pen-at)}
 .desk-phone-blot{opacity:var(--blot)}
-.desk-phone-pop{opacity:0;transform-box:fill-box;transform-origin:center;animation:var(--phone-pop,none)}
-.desk-folder-lift{transform:translateY(var(--lift));transition:transform .86s cubic-bezier(.18,.7,.24,1)}
+.desk-phone-travel{opacity:0;animation:var(--phone-trip,none)}
+.desk-phone-core{transform-origin:0 0;animation:var(--phone-roll,none)}
+.desk-pop-fleck{opacity:0;animation:var(--phone-fleck,none)}
+.desk-paper-motion{transform:translateY(300px);transform-origin:1220px 362px;animation:var(--paper-trip,none)}
+.desk-paper-back{opacity:1;animation:var(--paper-back,none)}
+.desk-paper-front{opacity:0;animation:var(--paper-front,none)}
 .desk-scene:has(.desk-maze:focus-visible) .desk-effects{--maze-state:desk-run-maze 18s .08s linear infinite both;--maze-state-dot:desk-dot-spawn .24s .1s ease-out both}
-.desk-scene:has(.desk-phone:focus-visible) .desk-effects{--pen-state:desk-draw;--phone-pop:desk-pop-ink .74s ease-in-out both;--blot:1}
-.desk-scene:has(.desk-folder:focus-visible) .desk-effects{--lift:0px}
+.desk-scene:has(.desk-phone:focus-visible) .desk-effects{--pen-state:desk-draw;--blot:1;--phone-trip:desk-twirl 1.32s linear both;--phone-roll:desk-roll 1.52s ease-in-out both;--phone-fleck:desk-spray .34s 1.34s ease-out both}
+.desk-scene:has(.desk-folder:focus-visible) .desk-effects{--paper-trip:desk-paper-place 1.42s both;--paper-back:desk-paper-behind 1.42s linear both;--paper-front:desk-paper-ahead 1.42s linear both}
 @media(hover:hover) and (pointer:fine){
  .desk-scene:has(.desk-maze:hover) .desk-effects{--maze-state:desk-run-maze 18s .08s linear infinite both;--maze-state-dot:desk-dot-spawn .24s .1s ease-out both}
- .desk-scene:has(.desk-phone:hover) .desk-effects{--pen-state:desk-draw;--phone-pop:desk-pop-ink .74s ease-in-out both;--blot:1}
- .desk-scene:has(.desk-folder:hover) .desk-effects{--lift:0px}
+ .desk-scene:has(.desk-phone:hover) .desk-effects{--pen-state:desk-draw;--blot:1;--phone-trip:desk-twirl 1.32s linear both;--phone-roll:desk-roll 1.52s ease-in-out both;--phone-fleck:desk-spray .34s 1.34s ease-out both}
+ .desk-scene:has(.desk-folder:hover) .desk-effects{--paper-trip:desk-paper-place 1.42s both;--paper-back:desk-paper-behind 1.42s linear both;--paper-front:desk-paper-ahead 1.42s linear both}
 }
 @keyframes desk-run-maze{from{offset-distance:0%;opacity:1}to{offset-distance:100%;opacity:1}}
 @keyframes desk-dot-spawn{from{transform:scale(.12);opacity:0}to{transform:scale(1);opacity:1}}
-@keyframes desk-pop-ink{
- 0%{opacity:1;transform:rotate(0deg) scale(1)}
- 26%{opacity:1;transform:rotate(-48deg) scale(.91,.79)}
- 64%{opacity:1;transform:rotate(228deg) scale(1.23,1.18)}
- 78%{opacity:1;transform:rotate(319deg) scale(1.12)}
- 100%{opacity:0;transform:rotate(360deg) scale(.02)}
+@keyframes desk-twirl{
+ 0%{opacity:1;transform:translate(0,0)}
+ 10%{transform:translate(-28px,-16px)}
+ 22%{transform:translate(-54px,-54px)}
+ 35%{transform:translate(-35px,-101px)}
+ 49%{transform:translate(22px,-104px)}
+ 61%{transform:translate(54px,-62px)}
+ 72%{transform:translate(38px,-20px)}
+ 81%{transform:translate(0px,3px)}
+ 90%{transform:translate(-20px,35px)}
+ 100%{opacity:1;transform:translate(24px,54px)}
+}
+@keyframes desk-roll{
+ 0%{opacity:1;transform:rotate(0) scale(1)}
+ 28%{opacity:1;transform:rotate(94deg) scale(.93,1.13)}
+ 63%{opacity:1;transform:rotate(287deg) scale(1.02,.89)}
+ 81%{opacity:1;transform:rotate(416deg) scale(.9,1.14)}
+ 88%{opacity:1;transform:rotate(450deg) scale(1.64)}
+ 100%{opacity:0;transform:rotate(490deg) scale(.06)}
+}
+@keyframes desk-spray{
+ 0%{opacity:0;transform:translate(0,0) scale(.6)}
+ 14%{opacity:.86}
+ 70%{opacity:.67}
+ 100%{opacity:0;transform:translate(var(--fleck-x),var(--fleck-y)) scale(.34)}
 }
 @keyframes desk-draw{from{stroke-dashoffset:1;opacity:0}5%{opacity:1}to{stroke-dashoffset:0;opacity:1}}
+@keyframes desk-paper-place{
+ 0%{transform:translate(0,300px) rotate(-2deg);animation-timing-function:cubic-bezier(.19,.71,.3,1)}
+ 43%,47%{transform:translate(10px,-104px) rotate(-6deg);animation-timing-function:cubic-bezier(.4,0,.28,1)}
+ 86%{transform:translate(29px,187px) rotate(5deg);animation-timing-function:ease-out}
+ 100%{transform:translate(29px,167px) rotate(3.5deg)}
+}
+@keyframes desk-paper-behind{0%,44.99%{opacity:1}45%,100%{opacity:0}}
+@keyframes desk-paper-ahead{0%,44.99%{opacity:0}45%,100%{opacity:1}}
 @media(prefers-reduced-motion:reduce){
- .desk-maze-preview,.desk-maze-dot,.desk-phone-pop,.desk-ink path{animation:none!important}
- .desk-folder-lift,.desk-phone-blot{transition:none}
+ .desk-maze-preview,.desk-maze-dot,.desk-phone-travel,.desk-phone-core,.desk-pop-fleck,.desk-ink path,.desk-paper-motion,.desk-paper-front,.desk-paper-back{animation:none!important}
  .desk-scene:has(.desk-phone:focus-visible) .desk-ink path{stroke-dashoffset:0;opacity:1}
  .desk-scene:has(.desk-maze:focus-visible) .desk-maze-preview{opacity:1}
+ .desk-scene:has(.desk-folder:focus-visible) .desk-paper-front{opacity:1}
+ .desk-scene:has(.desk-folder:focus-visible) .desk-paper-front .desk-paper-motion{transform:translate(29px,167px) rotate(3.5deg)}
 }
 @media(prefers-reduced-motion:reduce) and (hover:hover) and (pointer:fine){
  .desk-scene:has(.desk-phone:hover) .desk-ink path{stroke-dashoffset:0;opacity:1}
  .desk-scene:has(.desk-maze:hover) .desk-maze-preview{opacity:1}
+ .desk-scene:has(.desk-folder:hover) .desk-paper-front{opacity:1}
+ .desk-scene:has(.desk-folder:hover) .desk-paper-front .desk-paper-motion{transform:translate(29px,167px) rotate(3.5deg)}
 }
