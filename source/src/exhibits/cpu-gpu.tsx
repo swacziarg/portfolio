@@ -1,65 +1,94 @@
 import React from "react";
 
-const workloads = [["one", "1 row"], ["many", "12 rows"], ["memory", "24 rows"]];
+const previewRows = [
+  [101, "West", 128], [102, "East", 240], [103, "West", 75],
+  [104, "West", 100], [105, "South", 52], [106, "West", 164],
+] as const;
 
-function Junction({ merge = false }: { merge?: boolean }) {
-  return <svg className="qf-junction" viewBox="0 0 400 28" preserveAspectRatio="none" aria-hidden="true">
-    {merge
-      ? <React.Fragment><path d="M100 0v7h200V0M200 7v18" /><path d="m195 20 5 6 5-6" /></React.Fragment>
-      : <React.Fragment><path d="M200 0v8M100 25V8h200v17" /><path d="m95 20 5 6 5-6m190 0 5 6 5-6" /></React.Fragment>}
-  </svg>;
+function Schema() {
+  return <section data-screen="schema" aria-labelledby="schema-heading">
+    <h2 id="schema-heading" tabIndex={-1}>Meet the <code>orders</code> table.</h2>
+    <p>One row per order. <strong>Select the West orders over $100.</strong></p>
+    <table className="qp-table">
+      <caption className="qp-sr">Sample orders. Select all rows that match.</caption>
+      <thead><tr>
+        <th scope="col"><span className="qp-sr">Select</span></th>
+        <th scope="col"><code>order_id</code><small>integer</small></th>
+        <th scope="col"><code>region</code><small>text</small></th>
+        <th scope="col"><code>total</code><small>USD</small></th>
+      </tr></thead>
+      <tbody>{previewRows.map(([id, region, total]) => <tr key={id} data-sample-row data-region={region} data-total={total}>
+        <td><label className="qp-pick"><input type="checkbox" data-select aria-label={`Select order ${id}, ${region}, $${total}`} disabled /></label></td>
+        <th scope="row">{id}</th><td>{region}</td><td>${total}</td>
+      </tr>)}</tbody>
+    </table>
+    <p className="qp-feedback" role="status" data-schema-feedback></p>
+    <button type="button" className="qp-primary" data-check disabled>Check rows</button>
+    <div className="qp-reveal" data-sql-reveal hidden>
+      <h3 tabIndex={-1}>That’s the query.</h3>
+      <pre><code>{"SELECT COUNT(*)\nFROM orders\nWHERE region = 'West'\n  AND total > 100;"}</code></pre>
+      <p>Same question. Now try it on a table with a million orders.</p>
+      <button type="button" className="qp-primary" data-start>Plan the query →</button>
+    </div>
+    <noscript><p>Enable JavaScript to select rows and compare query plans.</p></noscript>
+  </section>;
 }
 
-function FlowLane({ gpu = false }: { gpu?: boolean }) {
-  const lanes = gpu ? 12 : 4;
-  const name = gpu ? "GPU" : "CPU";
-  return <section className="qf-lane" data-board={name.toLowerCase()} aria-label={name + " query path"}>
-    <h2>{name}</h2>
-    <div className="qf-node" data-stage="input">
-      <strong data-source>System memory</strong><small data-source-note>12 rows to read</small>
+function Workshop() {
+  return <section data-screen="workshop" hidden aria-labelledby="mission-heading">
+    <div className="qp-mission">
+      <div><p className="qp-eyebrow" data-level>Round 1 of 2</p><h2 id="mission-heading" tabIndex={-1} data-heading>One query</h2></div>
+      <button type="button" className="qp-link" data-schema-back>See sample rows</button>
     </div>
-    <i className="qf-arrow" aria-hidden="true" />
-    <div className="qf-node qf-prep" data-stage="copy">
-      <strong data-prepare>{gpu ? "Copy rows to GPU memory" : "No GPU copy"}</strong>
-      <small data-prepare-note>{gpu ? "Original stays in system memory" : "CPU reads system memory directly"}</small>
+    <p data-brief>Count West orders over $100. Find the fastest correct plan on this machine.</p>
+    <dl className="qp-machine">
+      <div><dt>Orders in system memory</dt><dd>1,000,000</dd></div>
+      <div><dt>West orders</dt><dd>200,000</dd></div>
+      <div><dt>GPU memory holds</dt><dd>250,000 rows</dd></div>
+    </dl>
+    <div className="qp-workbench">
+      <form className="qp-controls" data-config>
+        <fieldset>
+          <legend>1. What should the plan read?</legend>
+          <label><input type="radio" name="input" value="all" defaultChecked /> All orders</label>
+          <label><input type="radio" name="input" value="west" /> Filter to West on CPU first</label>
+        </fieldset>
+        <fieldset>
+          <legend>2. Where should it finish?</legend>
+          <label><input type="radio" name="device" value="cpu" defaultChecked /> CPU</label>
+          <label><input type="radio" name="device" value="gpu" /> GPU</label>
+        </fieldset>
+        <label className="qp-keep" data-keep-row hidden><input type="checkbox" name="reuse" /> Keep the prepared rows between queries</label>
+        <p className="qp-constraint" data-constraint></p>
+        <button type="submit" className="qp-primary" data-run>Run plan</button>
+      </form>
+      <section className="qp-plan" aria-labelledby="plan-heading"><h3 id="plan-heading">Your query plan</h3>
+        <ol className="qp-flow" data-flow></ol>
+      </section>
     </div>
-    <i className="qf-arrow" aria-hidden="true" />
-    <div className="qf-node qf-filter" data-stage="check">
-      <strong>Filter rows</strong><small data-width>Up to {lanes} at once in this model</small>
-      <div className="qf-workers" data-workers aria-hidden="true">{Array.from({ length: lanes }, (_, i) => <i key={i} />)}</div>
-      <small className="qf-count" data-count>0 / 12 checked</small>
-    </div>
+
+    <section className="qp-score" aria-labelledby="score-heading">
+      <div className="qp-score-head"><h3 id="score-heading">Attempts</h3><span data-best></span></div>
+      <p role="status" aria-atomic="true" data-verdict>Run a plan to see its simulated time and result.</p>
+      <ol data-attempts className="qp-attempts"></ol>
+      <button type="button" className="qp-primary" data-next hidden>Try the dashboard →</button>
+      <button type="button" className="qp-link" data-restart hidden>Start over</button>
+    </section>
+    <details className="qp-note">
+      <summary>Model and assumptions</summary>
+      <p>Times come from a toy cost model, not a hardware benchmark. The whole table starts in system memory. The GPU has separate memory. It can read the data you copy into it in batches, and it can keep data between queries only if the whole prepared input fits. A copy does not remove data from system memory.</p>
+      <p>The model charges for CPU scanning and preparing a reusable subset, host-to-GPU copies, GPU work, and fixed costs per GPU batch. It does not model copy and compute overlapping, indexes, compression, or scratch space beyond the stated input capacity. The dashboard uses different price cutoffs, so caching one answer isn’t enough.</p>
+      <p><a href="https://www.vldb.org/pvldb/vol15/p2491-yogatama.pdf">Read about data placement in CPU/GPU databases</a></p>
+    </details>
   </section>;
 }
 
 export function CpuGpu() {
   return <article className="query-lab" data-query-lab>
-    <header className="qf-head">
-      <p>CPU vs. GPU databases</p>
-      <h1>Same query. Two paths.</h1>
+    <header className="qp-head">
+      <p className="qp-eyebrow">CPU vs. GPU databases</p>
+      <h1>Query Planner</h1>
     </header>
-    <div className="qf-controls">
-      <fieldset data-workloads disabled>
-        <legend>Rows to check</legend>
-        {workloads.map(([id, label]) => <button key={id} type="button" data-work={id} aria-pressed={id === "many"}>{label}</button>)}
-      </fieldset>
-      <button type="button" className="qf-run" data-run disabled>Run query</button>
-      <label className="qf-toggle" data-resident-row><input type="checkbox" data-resident disabled /> A copy is already in GPU memory</label>
-      <label className="qf-toggle" data-room-row hidden><input type="checkbox" data-room disabled /> Double GPU memory: 6 → 12 rows per batch</label>
-    </div>
-    <div className="qf-flow">
-      <div className="qf-endpoint qf-question"><small>QUERY</small><strong>Which orders are over $100?</strong></div>
-      <Junction />
-      <div className="qf-lanes"><FlowLane /><FlowLane gpu /></div>
-      <Junction merge />
-      <div className="qf-endpoint qf-output" data-output><small>SAME RESULT</small><strong data-matches>5 matching rows</strong></div>
-    </div>
-    <p className="qf-result" data-result role="status" aria-atomic="true">Try running with and without a copy already on the GPU.</p>
-    <details className="qf-note">
-      <summary>What this leaves out</summary>
-      <p>This illustrates a filter on a discrete GPU with its own memory. We model checking rows, a fixed GPU launch cost per batch, and an input copy when needed. Real engines can overlap copy and compute, share memory on some systems, or pay other costs to return results. The row counts, batch sizes, and timing are examples, not hardware measurements.</p>
-      <p><a href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html#data-transfer-between-host-and-device">CUDA: memory transfers</a><br /><a href="https://www.vldb.org/pvldb/vol15/p2491-yogatama.pdf">VLDB: data placement in CPU/GPU databases</a></p>
-    </details>
-    <noscript><p>Enable JavaScript to step through the query. For the discrete GPU modeled here, the engine can check rows already in GPU memory or copy them there first. The CPU reads its own copy in system memory.</p></noscript>
+    <React.Fragment><Schema /><Workshop /></React.Fragment>
   </article>;
 }

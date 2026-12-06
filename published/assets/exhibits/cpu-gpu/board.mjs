@@ -1,35 +1,41 @@
-import { lanes } from './model.mjs';
-
 export const take = (root, key) => root.querySelector('[data-' + key + ']');
-export const say = (el, value) => { if (el.textContent !== value) el.textContent = value; };
 
-export function createBoard(root, gpu) {
-  const source = take(root, 'source');
-  const sourceNote = take(root, 'source-note');
-  const prepare = take(root, 'prepare');
-  const prepareNote = take(root, 'prepare-note');
-  const width = take(root, 'width');
-  const tally = take(root, 'count');
-  const working = [...take(root, 'workers').children];
-  return (race, state) => {
-    const { orders, room, onGpu } = race;
-    const { kind, done, batch, working: active } = state ?? { kind: 'ready', done: 0, working: 0 };
-    const maximum = gpu ? room : lanes.cpu;
-    const batches = gpu ? race.gpu.batches : race.cpu.batches;
-    for (const [i, slot] of working.entries()) {
-      slot.toggleAttribute('data-working', i < active);
-      slot.toggleAttribute('data-unavailable', i >= maximum);
+function el(tag, className, label) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (label != null) node.textContent = label;
+  return node;
+}
+
+export function drawFlow(root, plan) {
+  const cards = plan.steps.map(step => {
+    const card = el('li', 'qp-step');
+    card.dataset.kind = step.device === 'CPU' ? 'cpu' : step.device === 'GPU' || step.device.includes('GPU') ? 'gpu' : 'neutral';
+    const line = el('div', 'qp-step-line');
+    line.append(el('span', 'qp-step-device', step.device));
+    const time = el('span', 'qp-step-time', step.cost > 0 ? step.cost.toFixed(2) + ' ms' : '');
+    time.hidden = true;
+    line.append(time);
+    card.append(line, el('strong', 'qp-step-title', step.title), el('small', 'qp-step-caption', step.text));
+    if (step.detail) {
+      const breakdown = el('small', 'qp-step-detail', step.detail);
+      breakdown.hidden = true;
+      card.append(breakdown);
     }
-    root.dataset.step = kind;
-    root.dataset.skip = String(!gpu || onGpu);
-    say(source, gpu && onGpu ? 'GPU memory' : 'System memory');
-    say(sourceNote, orders + (orders === 1 ? ' row to read' : ' rows to read'));
-    say(prepare, !gpu ? 'No GPU copy' : onGpu ? 'Skip the copy' : 'Copy into GPU memory');
-    say(prepareNote, !gpu ? 'Read system memory directly' : onGpu ? 'The GPU already has the rows' :
-      kind === 'copy' && batches > 1 ? 'Copying batch ' + batch + ' of ' + batches :
-      batches > 1 ? batches + ' batches; room for ' + room + ' rows' :
-      'Original stays in system memory');
-    say(width, 'Up to ' + maximum + ' at once in this model');
-    say(tally, done + ' / ' + orders + ' checked');
-  };
+    return card;
+  });
+  root.replaceChildren(...cards);
+  return cards;
+}
+
+export function revealStep(card) {
+  for (const node of card.querySelectorAll('.qp-step-time, .qp-step-detail')) node.hidden = false;
+}
+
+export function drawAttempts(root, attempts) {
+  root.replaceChildren(...attempts.map(({ name, total }) => {
+    const li = el('li', 'qp-attempt');
+    li.append(el('span', '', name), el('strong', '', total.toFixed(2) + ' ms'));
+    return li;
+  }));
 }
