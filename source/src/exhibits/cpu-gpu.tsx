@@ -14,6 +14,18 @@ const icons = {
   items: "m3 7 7-4 7 4-7 4Zm0 4 7 4 7-4m-14 4 7 4 7-4",
 };
 
+function Branch({ position, edge, label }: {position: "top" | "down" | "bottom"; edge: string; label: string}) {
+  const vertical = position === "down";
+  return <span className={"qm-edge qm-" + position} data-edge={edge} role="img" aria-label={label}>
+    <svg viewBox={vertical ? "0 0 24 42" : "0 0 42 24"} aria-hidden="true">
+      <g transform={vertical ? "translate(24 0) rotate(90)" : undefined}>
+        <path d="M2 12h11C23 12 25 4 34 4h5M13 12h26M13 12c10 0 12 8 21 8h5" />
+        <path d="m35 1 4 3-4 3m0 2 4 3-4 3m0 2 4 3-4 3" />
+      </g>
+    </svg>
+  </span>;
+}
+
 function Store() {
   return <section className="qm-store" aria-label="Store database">
     <div className="qm-schema">
@@ -21,11 +33,11 @@ function Store() {
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d={icons[id]} /></svg>
         <span><strong>{name}</strong><small>{caption}</small></span>
       </button>)}
-      <span className="qm-edge qm-top" data-edge="customer-order" aria-label="One customer to many orders">1 <b>→</b> N</span>
-      <span className="qm-edge qm-down" data-edge="order-item" aria-label="One order to many order items">1 <b>↓</b> N</span>
-      <span className="qm-edge qm-bottom" data-edge="product-item" aria-label="One product to many order items">1 <b>→</b> N</span>
+      <Branch position="top" edge="customer-order" label="One customer can place many orders" />
+      <Branch position="down" edge="order-item" label="One order can contain many order items" />
+      <Branch position="bottom" edge="product-item" label="One product can appear in many order items" />
     </div>
-    <p data-entity-info className="qm-context" aria-live="polite">1 = one row · N = many rows. Tap a group to trace its links.</p>
+    <p data-entity-info className="qm-context" aria-live="polite">Tap a group to trace its links.</p>
   </section>;
 }
 
@@ -70,12 +82,13 @@ function Hardware() {
     </div>
     <div className="qm-lanes">
       {(["cpu", "gpu"] as const).map((unit) => <section className={"qm-lane qm-" + unit} key={unit} data-lane={unit} aria-label={unit.toUpperCase() + " lane"}>
-        <button type="button" data-run={unit}><strong>{unit.toUpperCase()}</strong><small>Run here <span aria-hidden="true">→</span></small></button>
+        <button type="button" data-run={unit}><strong>{unit.toUpperCase()}</strong><small data-lane-action>Choose <span aria-hidden="true">→</span></small></button>
         <div className="qm-assigned" data-assigned hidden>Filter placed here</div>
         {unit === "gpu" && <div className="qm-copy"><span data-copy>System memory → GPU memory</span><div aria-hidden="true"><i data-copy-bar /></div></div>}
         {unit === "cpu" && <div className="qm-local">Reads system memory</div>}
         <div className="qm-workers" data-workers aria-hidden="true">{Array.from({length: unit === "cpu" ? 3 : 9}, (_, i) => <i key={i} />)}</div>
         <p data-lane-state>Ready</p>
+        <button type="button" className="qm-primary qm-execute" data-execute aria-label={"Run query on " + unit.toUpperCase()} hidden>Run query</button>
         {unit === "gpu" && <section className="qm-memory" aria-label="GPU memory">
           <div><h3>GPU memory</h3><span data-occupancy>0 / 96 cells</span><button type="button" data-evict hidden>Evict</button></div>
           <div data-memory className="qm-slots" aria-hidden="true">{Array.from({length: 24}, (_, i) => <i key={i} />)}</div>

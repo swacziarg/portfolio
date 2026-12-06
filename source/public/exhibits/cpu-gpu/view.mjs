@@ -13,7 +13,7 @@ export function mount(root){
   const schema=makeStoreView(root),beltView=makeBeltView(root),renderMachine=makeHardwareView(root);
   const optionButtons=[...root.querySelectorAll('[data-option]')],lanes=[...root.querySelectorAll('[data-lane]')];
   let level=0, settings={}, seen=new Map(), cache=null, cutoff=100, frame=0, generation=0;
-  let drag=null, draggingFrame=0, clickBlocked=false;
+  let drag=null, draggingFrame=0, clickBlocked=false, selected=null;
   let queue=[...jobs],routeIndex={},attempts=[],best=Infinity,target;
   const optsFor=[
     [],[],[],['half'],['early','project'],['early'],['pin'],[],
@@ -56,7 +56,7 @@ export function mount(root){
   }
 
   function chooseLevel(index){
-    stop();level=index;seen=new Map();settings={};cache=null;cutoff=100;
+    stop();level=index;seen=new Map();settings={};cache=null;cutoff=100;selected=null;
     if(level===3)settings.half=true;
     if(level===6)settings={early:true,project:true,pin:true};
     const scene=current(),final=level===7;
@@ -76,6 +76,7 @@ export function mount(root){
     op.draggable=false;
     op.toggleAttribute('data-pickable',level>0&&!final);
     for(const lane of lanes)take(lane,'run').disabled=final;
+    syncAssignment();
     setOptions();score.textContent='';result.textContent='';
     hint.textContent=scene.hint??'';
     renderMachine(null,null,null,null);
@@ -175,20 +176,46 @@ export function mount(root){
     frame=requestAnimationFrame(tick);
   }
 
+  function syncAssignment(running=false) {
+    for(const lane of lanes){
+      const chosen=lane.dataset.lane===selected&&level>0&&level<7;
+      const selector=take(lane,'run'), execute=take(lane,'execute');
+      selector.setAttribute('aria-pressed',String(chosen));
+      take(lane,'lane-action').textContent=chosen?'Selected':'Choose →';
+      execute.hidden=!chosen;
+      execute.disabled=running;
+    }
+    if(level>0&&level<7)take(root,'question-verb').textContent=selected?'Run on '+selected.toUpperCase()+' →':'Choose a processor ↓';
+  }
+  function assign(device,{ direct=false }={}){
+    if(level===0||level===7)return;
+    stop();selected=device;next.hidden=true;
+    board(spec());score.textContent='';result.textContent='';
+    renderMachine(device,null,cache,null);
+    syncAssignment();
+    take(root,'instruction').textContent='Filter assigned to '+device.toUpperCase()+'. Press Run query in that lane.';
+    hint.textContent='Next: run the assigned query.';
+    if(direct)focus(take(lanes.find(lane=>lane.dataset.lane===device),'execute'));
+  }
   function run(device){
-    if(level===7)return;
+    if(level===7||level>0&&device!==selected)return;
     stop();next.hidden=true;
+    if(level>0)syncAssignment(true);
     const job=spec();
     const plan=planQuery(job,{...settings,device},cache);
     if(level>0)hint.textContent='Running on '+device.toUpperCase()+'…';
-    play(job,device,plan,()=>milestone(plan,device));
+    play(job,device,plan,()=>{syncAssignment();milestone(plan,device);});
     belt.scrollIntoView({block:'nearest'});
   }
   for(const card of root.querySelectorAll('[data-entity]')){
     card.disabled=false;
     card.onclick=()=>schema(card.dataset.entity,'explore');
   }
-  question.onclick=()=>run(level?'cpu':'observe');
+  question.onclick=()=>{
+    if(level===0)run('observe');
+    else if(selected)run(selected);
+    else if(level<7)focus(take(lanes[0],'run'));
+  };
   next.onclick=()=>chooseLevel(level+1);
   function targetAt(x,y){
     return document.elementFromPoint(x,y)?.closest('[data-lane]');
@@ -245,31 +272,32 @@ export function mount(root){
     const hit=drag.ghost?targetAt(event.clientX,event.clientY):null;
     clickBlocked=Boolean(drag.ghost);
     endDrag();
-    if(hit)run(hit.dataset.lane);
+    if(hit)assign(hit.dataset.lane,{direct:true});
     else if(clickBlocked)take(root,'instruction').textContent=current().hint??'';
     setTimeout(()=>{clickBlocked=false;},0);
   };
   op.onpointercancel=()=>{endDrag();take(root,'instruction').textContent=current().hint??'';};
   for(const lane of lanes){
     const id=lane.dataset.lane;
-    take(lane,'run').onclick=()=>run(id);
+    take(lane,'run').onclick=()=>assign(id,{direct:true});
+    take(lane,'execute').onclick=()=>run(id);
   }
   for(const button of optionButtons)button.onclick=()=>{
     stop();
     const key=button.dataset.option;
     settings[key]=!settings[key];setOptions();
-    board(spec());renderMachine(null,null,cache,null);score.textContent='';result.textContent='';
-    hint.textContent='Plan updated. Tap a processor to run it.';
+    board(spec());renderMachine(selected,null,cache,null);syncAssignment();score.textContent='';result.textContent='';
+    hint.textContent='Plan updated. Assign the filter or run it in the selected lane.';
   };
   take(root,'cutoff').onclick=()=>{
     stop();cutoff=cutoff===100?125:100;setOptions();
-    board(spec());renderMachine(null,null,cache,null);score.textContent='';result.textContent='';
+    board(spec());renderMachine(selected,null,cache,null);syncAssignment();score.textContent='';result.textContent='';
     take(root,'operation').textContent=gateText(spec().query);
     hint.textContent='New question: West orders over $'+cutoff+'. Run on the GPU again.';
   };
   take(root,'evict').onclick=()=>{
     if(root.hasAttribute('data-queue-running'))return;
-    stop();cache=null;renderMachine(null,null,null,null);score.textContent='GPU copy removed. The original orders are still in system memory.';
+    stop();cache=null;renderMachine(selected,null,null,null);syncAssignment();score.textContent='GPU copy removed. The original orders are still in system memory.';
   };
 
   const list=take(root,'jobs');

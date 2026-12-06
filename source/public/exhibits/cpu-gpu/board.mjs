@@ -22,7 +22,7 @@ export function makeStoreView(root){
       card.toggleAttribute('data-unused',mode!=='explore'&&!own);
     }
     for(const edge of edges)edge.toggleAttribute('data-connected',mode==='explore'?links.some(link=>link.id===edge.dataset.edge):mode==='join'&&edge.dataset.edge!=='customer-order');
-    say(info,mode==='join'?'Orders link to products through order items.':mode==='query'?'This query uses only Orders.':id?schema[id].note:'1 = one row · N = many rows. Tap a group to trace its links.');
+    say(info,mode==='join'?'Orders link to products through order items.':mode==='query'?'This query uses only Orders.':id?schema[id].note:'Tap a group to trace its links.');
   };
 }
 

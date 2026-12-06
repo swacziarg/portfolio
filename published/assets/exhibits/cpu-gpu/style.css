@@ -98,9 +98,11 @@
 }
 
 /* Campaign controls, explicit cardinalities, and execution handoff. */
-.qm-schema{grid-template-columns:minmax(0,1fr) clamp(2.2rem,7vw,4rem) minmax(0,1fr);grid-template-rows:auto 1.85rem auto}
-.qm-edge{display:flex;align-items:center;justify-content:center;gap:.12rem;font:650 clamp(.57rem,1.5vw,.78rem)/1 ui-monospace,monospace;white-space:nowrap}
-.qm-edge b{font-size:.96rem}
+.qm-schema{grid-template-columns:minmax(0,1fr) clamp(2.2rem,7vw,4rem) minmax(0,1fr);grid-template-rows:auto 2.35rem auto}
+.qm-edge{display:grid;place-items:center;padding:.1rem}
+.qm-edge svg{display:block;width:100%;max-width:3.2rem;height:auto;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linejoin:round;stroke-linecap:round}
+.qm-edge path{vector-effect:non-scaling-stroke}
+.qm-edge.qm-down svg{width:auto;height:100%;max-height:2.1rem}
 .qm-entity small{overflow-wrap:anywhere}
 .qm-op[data-pickable]{outline:2px solid #a46424;outline-offset:2px;background:#f7dfab;box-shadow:0 0 0 3px #e4b97b36}
 .qm-op[data-processing]{background:#ecc48a}
@@ -142,3 +144,5 @@
 .qm-op[data-pickable]{touch-action:none;cursor:grab}
 [data-dragging] .qm-op[data-pickable]{cursor:grabbing}
 .qm-drag-chip{position:fixed;top:0;left:0;z-index:15;pointer-events:none;white-space:nowrap;padding:.35rem .55rem;border:1px solid #9a652b;border-radius:4px;background:#f7dfab;box-shadow:0 2px 6px #4e351d47;color:#54351c;font:750 .8rem/1.15 Inter Tight,Arial,sans-serif}
+.qm-lane>button.qm-execute{justify-self:start;display:block;border:1px solid var(--lane);background:var(--lane);color:#fffaf0;padding:.35rem .55rem}
+.qm-lane>button.qm-execute:disabled{opacity:.65}
