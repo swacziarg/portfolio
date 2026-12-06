@@ -35,17 +35,28 @@ async function load(name) {
 const upstream = Object.fromEntries(await Promise.all(files.map(async name => [name,await load(name)])));
 const [paper,pigment] = await Promise.all(['paper','pigment'].map(name=>readFile('../published/assets/trace/'+name+'.webp')));
 const artUrl = (name,bytes) => name+'.webp?v='+sha(bytes).slice(0,12);
+const [portfolioCSS, armPageTurn, playPageTurn, desk] = await Promise.all([
+ readFile('public/portfolio.css','utf8'),readFile('src/desk/arm-page-turn.js','utf8'),
+ readFile('src/desk/page-turn.js','utf8'),readFile('dist/index.html','utf8'),
+]);
+const sharedTurn = portfolioCSS.split('/* Shared paper turn: start */')[1]?.split('/* Shared paper turn: end */')[0];
+const marker = desk.match(/<div class="turn-paper" data-base="[^"]*" data-revision="[^"]*" aria-hidden="true"><\/div>/)?.[0];
+if (!sharedTurn || !marker) throw new Error('Could not carry over the portfolio paper turn');
 const style = (await readFile('trace/theme.css','utf8'))
  .replaceAll('__TRACE_PAPER__',artUrl('paper',paper))
- .replaceAll('__TRACE_PIGMENT__',artUrl('pigment',pigment));
+ .replaceAll('__TRACE_PIGMENT__',artUrl('pigment',pigment)) + sharedTurn;
 let html = upstream['index.html'].toString('utf8');
 function replaceOnce(pattern, text) {
  if (!pattern.test(html)) throw new Error('Trace markup changed: ' + pattern);
  html = html.replace(pattern,text);
 }
+replaceOnce(/<body>/, '<body><div class="page-surface trace-surface">');
+replaceOnce(/(<script type="module" src="app\.mjs[^"]*"><\/script>)<\/body>/,
+ (_, app) => '</div>'+marker+'<script>'+playPageTurn+'</script>'+app+'</body>');
+replaceOnce(/initial-scale=1"/, 'initial-scale=1, viewport-fit=cover"');
 replaceOnce(/<title>[^<]+<\/title>/, '<title>Trace | Simon Wacziarg</title>');
 replaceOnce(/<link rel="icon"[^>]+>/, '<link rel="icon" type="image/png" href="../watercolor-icon-32.png">');
-replaceOnce(/<\/head>/, '<link rel="canonical" href="'+canonical+'"><link rel="stylesheet" href="theme.css?v='+sha(style).slice(0,12)+'"><link rel="preload" as="image" href="'+artUrl('paper',paper)+'"></head>');
+replaceOnce(/<\/head>/, '<link rel="canonical" href="'+canonical+'"><link rel="stylesheet" href="theme.css?v='+sha(style).slice(0,12)+'"><link rel="preload" as="image" href="'+artUrl('paper',paper)+'"><meta name="theme-color" content="#f6ede0"><script>'+armPageTurn+'</script></head>');
 // Paint the native onboarding modal before the game board or game module.
 replaceOnce(/(<dialog id="onboarding"[\s\S]*?<\/dialog>)/, '$1<script>const intro=document.getElementById("onboarding");if(typeof intro.showModal==="function")intro.showModal();</script>');
 replaceOnce(/<header class="site-head">/, '<header class="site-head"><a class="trace-desk" href="../"><span aria-hidden="true">←</span> Desk</a>');

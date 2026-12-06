@@ -7,6 +7,7 @@
 }
 :root {
  --paper:#f6ede0;
+ --bg:var(--paper);
  --ink:#211810;
  --muted:#5b4533;
  --rule:#cdbba4;
@@ -96,4 +97,20 @@
  #onboarding .onboarding-panels {border-block:0;padding:0}
  #onboarding .onboarding-panels article,#onboarding .onboarding-panels article + article {border:0;border-top:1px solid #cbbba1}
  #onboarding .onboarding-bottom>div {background:#f8efde url("__TRACE_PAPER__") center / 850px auto}
+}
+
+/* Native dialogs live above their ancestors' clips. Apply the same moving
+   boundary to the dialog, and draw its tint inside the clipped page. */
+@media (prefers-reduced-motion:no-preference) {
+ :root:is(.turn-paper-wait,.turning-page) .trace-surface :is(#onboarding,#reset-board)::backdrop {background:transparent}
+ :root.turn-paper-wait .trace-surface dialog {clip-path:inset(100%)}
+ :root.turning-page .trace-surface:has(dialog[open])::after {
+  content:"";position:fixed;inset:-100lvh 0;z-index:20;pointer-events:none;background:#24180e71;
+ }
+ :root.turning-page .trace-surface dialog[open] {
+  clip-path:inset(0
+   max(0px,calc(var(--turn-cut-right,0px) - (100vw - 100%) / 2))
+   0 max(0px,calc(var(--turn-cut-left,0px) - (100vw - 100%) / 2)));
+  pointer-events:none;
+ }
 }

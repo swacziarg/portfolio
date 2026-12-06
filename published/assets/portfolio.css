@@ -119,6 +119,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* Directional torn-paper motion between actual document navigations. */
 .desk-links a,.desk-return,.desk-object span{transition:color .14s ease,background-color .14s ease}
 .desk-return:hover,.desk-links a:hover{color:#77502b}
+/* Shared paper turn: start */
 .turn-paper{display:none}
 /* Programmatic page-turn focus announces the new main without boxing it in.
    Skip links and focus styles on actual controls are unchanged. */
@@ -170,6 +171,8 @@ main[data-turn-focus]:focus{outline:none}
   background-repeat:repeat-y,repeat-y,repeat,repeat
  }
 }
+
+/* Shared paper turn: end */
 
 /* Shotz: numbers first, with the real app screen alongside the notes. */
 .shotz-page{max-width:57rem;margin:clamp(2rem,6vw,5rem) auto 0}

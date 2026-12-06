@@ -24,10 +24,11 @@
  const depth = pathname => pathname.slice(base.length).split('/').filter(Boolean).length;
  const directionFor = (from,to) => depth(to) < depth(from) ? 'left' : 'right';
 
- let timer, raf, unlock, busy=false, grain, generation=0;
+ let timer, raf, paintTimer, unlock, busy=false, grain, generation=0;
  function stop() {
   generation++;
   cancelAnimationFrame(raf);
+  clearTimeout(paintTimer);
   clearTimeout(timer);
   clearTimeout(unlock);
   root.classList.remove('turn-paper-wait','turning-page');
@@ -89,7 +90,7 @@
  }
  // The homepage tear animates for one second: 18 frames at 18 fps.
  const introPace = 1000;
- function turn(navigationDirection,phase,done=stop,onePass=false) {
+ function turn(navigationDirection,phase,done=stop,onePass=false,toTrace=false) {
   // Mirror the restored slider without changing the stored history direction.
   const direction=navigationDirection==='right'?'left':'right';
   if(reduced.matches||!CSS.supports('clip-path','inset(0 10px 0 0)')){done();return;}
@@ -125,21 +126,28 @@
   let completed=false;
   const finish=()=>{
    if(completed)return;
-   completed=true;clearTimeout(timer);cancelAnimationFrame(raf);
+   completed=true;clearTimeout(timer);clearTimeout(paintTimer);cancelAnimationFrame(raf);
    if(phase==='exit')paint(1);
    done();
   };
   paint(0);
   root.classList.add('turning-page');
   root.classList.remove('turn-paper-wait');
-  timer=setTimeout(finish,ms+94);
+  // WebKit can pause animation-frame callbacks during a document handoff.
+  // Keep the Trace reveal clock independent of that initial pause.
+  const traceHandoff=toTrace||surface.classList.contains('trace-surface')||(!cover&&document.referrer.startsWith(location.origin+base+'trace/'));
+  timer=setTimeout(finish,ms+160);
+  const queueFrame=()=> {
+   if(traceHandoff)paintTimer=setTimeout(()=>frame(performance.now()),16);
+   else raf=requestAnimationFrame(frame);
+  };
   function frame(now){
    if(start===undefined) start=now;
    const elapsed=Math.min(1,(now-start)/ms);
    if(elapsed===1){finish();return}
-   paint(elapsed);raf=requestAnimationFrame(frame);
+   paint(elapsed);queueFrame();
   }
-  raf=requestAnimationFrame(frame);
+  queueFrame();
  }
 
  // Keep the paper and the DOM in the same viewport for the desk's main links.
@@ -317,6 +325,7 @@
   // Freeze its final opaque frame; clearing it here can expose the old page.
   if(busy&&root.classList.contains('turn-paper-wait')){
    cancelAnimationFrame(raf);
+   clearTimeout(paintTimer);
    clearTimeout(timer);
    clearTimeout(unlock);
   } else stop();
@@ -329,8 +338,6 @@
   if(!a||a.hasAttribute('download')||a.target&&a.target!=='_self')return;
   const url=new URL(a.href);
   if(!internal(url)||url.pathname===location.pathname)return;
-  // Trace is a separate document with its own first-paint onboarding.
-  if(url.pathname.slice(base.length)==='trace/')return;
   if(busy){e.preventDefault();return;}
   if(root.classList.contains('desk-intro'))return;
   const direction=directionFor(location.pathname,url.pathname);
@@ -344,6 +351,6 @@
   turn(direction,'exit',()=>{
    if(root.classList.contains('turning-page'))root.classList.add('turn-paper-wait');
    nativeTurn(url,direction);
-  });
+  },false,url.pathname===base+'trace/');
  });
 })();

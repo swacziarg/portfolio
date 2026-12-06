@@ -57,7 +57,7 @@ function graph(p:Page) {
 const armPaperRip = `(()=>{if(document.documentElement.classList.contains('turn-paper-wait')||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const key='portfolio-paper-circle-v1';const nav=performance.getEntriesByType('navigation')[0];let seen=false;try{seen=sessionStorage.getItem(key)==='1'}catch{}if(nav?.type==='back_forward'||(seen&&nav?.type!=='reload'))return;document.documentElement.classList.add('desk-intro')})()`;
 const playPaperRip = readFileSync('src/desk/paper-rip.js', 'utf8');
 const playDeskMaze = readFileSync('src/desk/desk-maze.js', 'utf8');
-const armPageTurn = `(()=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const nav=performance.getEntriesByType('navigation')[0];if(nav?.type==='reload')return;let p;try{p=JSON.parse(sessionStorage.getItem('portfolio-turn-destination'))}catch{}if(nav?.type==='back_forward'||(p?.href===location.href&&Date.now()-p.time<15000)){document.documentElement.classList.add('turn-paper-wait');setTimeout(()=>document.documentElement.classList.remove('turn-paper-wait'),1800)}})()`;
+const armPageTurn = readFileSync('src/desk/arm-page-turn.js','utf8');
 const playPageTurn = readFileSync('src/desk/page-turn.js','utf8');
 const iconRevision = createHash('sha256').update(readFileSync('dist/watercolor-icon-32.png')).update(readFileSync('dist/watercolor-touch-icon.png')).digest('hex').slice(0,12);
 const paperRevision = createHash('sha256').update(playPaperRip).update(playPageTurn).update(armPageTurn).update(cssRevision).update(deskInkRevision).update(playDeskMaze).update(iconRevision).update(shareRevision).update(readFileSync('src/desk/effects.tsx')).digest('hex').slice(0,12);

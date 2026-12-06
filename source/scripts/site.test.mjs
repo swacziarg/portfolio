@@ -92,7 +92,10 @@ test('Trace is available on the portfolio with a separate theme and the standalo
  assert.ok(existsSync('dist/trace/paper.webp')&&existsSync('dist/trace/pigment.webp'));
  assert.match(game,/href="theme\.css\?v=/);
  assert.match(game,/<\/dialog><script>[^<]*intro\.showModal\(\)/);
- assert.match(read('/'),/if\(url\.pathname\.slice\(base\.length\)==='trace\/'\)return;/);
+ assert.match(game,/<body><div class="page-surface trace-surface">/);
+ assert.match(game,/class="turn-paper" data-base=/);
+ assert.match(game,/portfolio-turn-destination/);
+ assert.match(readFileSync('dist/trace/theme.css','utf8'),/turning-page .trace-surface dialog\[open\][\s\S]*?--turn-cut-right/);
  assert.match(game,/<a class="trace-desk" href="\.\.\/"/);
  assert.match(read('/projects/trace/'),/class="btn dark" href="[^"]*trace\/">Play Trace/);
  assert.ok(existsSync('dist/trace/engine.mjs'));

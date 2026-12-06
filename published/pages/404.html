@@ -1,7 +1,8 @@
 ---
 permalink: /404.html
 ---
-<!doctype html><html lang="en"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><meta name="theme-color" content="#f6ede0"/><title>Page Not Found | Simon Wacziarg</title><meta name="description" content="Find projects, experience, or contact information on Simon Wacziarg’s website."/><meta name="robots" content="noindex, nofollow"/><link rel="icon" type="image/png" sizes="32x32" href="/portfolio/watercolor-icon-32.png?v=47fbfa38a6a4"/><link rel="apple-touch-icon" sizes="180x180" href="/portfolio/watercolor-touch-icon.png?v=47fbfa38a6a4"/><meta property="og:title" content="Page Not Found | Simon Wacziarg"/><meta property="og:description" content="Find projects, experience, or contact information on Simon Wacziarg’s website."/><meta property="og:site_name" content="Simon Wacziarg"/><meta property="og:type" content="website"/><meta property="og:url" content="https://swacziarg.github.io/portfolio/404.html"/><meta property="og:image" content="https://swacziarg.github.io/portfolio/watercolor-share.png"/><meta property="og:image:alt" content="Cobalt watercolor mark on warm paper"/><meta property="og:image:width" content="1200"/><meta property="og:image:height" content="630"/><meta name="twitter:card" content="summary_large_image"/><meta name="twitter:image" content="https://swacziarg.github.io/portfolio/watercolor-share.png"/><meta name="twitter:image:alt" content="Cobalt watercolor mark on warm paper"/><meta name="twitter:title" content="Page Not Found | Simon Wacziarg"/><meta name="twitter:description" content="Find projects, experience, or contact information on Simon Wacziarg’s website."/><link rel="stylesheet" href="/portfolio/published/assets/portfolio.css?v=94b0e2118fb6"/><script>(()=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const nav=performance.getEntriesByType('navigation')[0];if(nav?.type==='reload')return;let p;try{p=JSON.parse(sessionStorage.getItem('portfolio-turn-destination'))}catch{}if(nav?.type==='back_forward'||(p?.href===location.href&&Date.now()-p.time<15000)){document.documentElement.classList.add('turn-paper-wait');setTimeout(()=>document.documentElement.classList.remove('turn-paper-wait'),1800)}})()</script></head><body><div class="page-surface"><a class="skip" href="#main">Skip to main content</a><header class="header"><div class="wrap head"><a class="wordmark desk-return" href="/portfolio/"><span aria-hidden="true">←</span> Desk</a></div></header><main id="main" class="wrap interior-main"><div class="intro"><p class="error-code">404</p><h1>Page not found</h1><div class="links"><a class="btn dark" href="/portfolio/">Home</a><a class="text-link" href="/portfolio/projects/">Projects</a></div></div></main></div><div class="turn-paper" data-base="/portfolio/" data-revision="9e37596b1d2a" aria-hidden="true"></div><script>(() => {
+<!doctype html><html lang="en"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><meta name="theme-color" content="#f6ede0"/><title>Page Not Found | Simon Wacziarg</title><meta name="description" content="Find projects, experience, or contact information on Simon Wacziarg’s website."/><meta name="robots" content="noindex, nofollow"/><link rel="icon" type="image/png" sizes="32x32" href="/portfolio/watercolor-icon-32.png?v=47fbfa38a6a4"/><link rel="apple-touch-icon" sizes="180x180" href="/portfolio/watercolor-touch-icon.png?v=47fbfa38a6a4"/><meta property="og:title" content="Page Not Found | Simon Wacziarg"/><meta property="og:description" content="Find projects, experience, or contact information on Simon Wacziarg’s website."/><meta property="og:site_name" content="Simon Wacziarg"/><meta property="og:type" content="website"/><meta property="og:url" content="https://swacziarg.github.io/portfolio/404.html"/><meta property="og:image" content="https://swacziarg.github.io/portfolio/watercolor-share.png"/><meta property="og:image:alt" content="Cobalt watercolor mark on warm paper"/><meta property="og:image:width" content="1200"/><meta property="og:image:height" content="630"/><meta name="twitter:card" content="summary_large_image"/><meta name="twitter:image" content="https://swacziarg.github.io/portfolio/watercolor-share.png"/><meta name="twitter:image:alt" content="Cobalt watercolor mark on warm paper"/><meta name="twitter:title" content="Page Not Found | Simon Wacziarg"/><meta name="twitter:description" content="Find projects, experience, or contact information on Simon Wacziarg’s website."/><link rel="stylesheet" href="/portfolio/published/assets/portfolio.css?v=f683c7e42e24"/><script>(()=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const nav=performance.getEntriesByType('navigation')[0];if(nav?.type==='reload')return;let p;try{p=JSON.parse(sessionStorage.getItem('portfolio-turn-destination'))}catch{}if(nav?.type==='back_forward'||(p?.href===location.href&&Date.now()-p.time<15000)){document.documentElement.classList.add('turn-paper-wait');setTimeout(()=>document.documentElement.classList.remove('turn-paper-wait'),1800)}})();
+</script></head><body><div class="page-surface"><a class="skip" href="#main">Skip to main content</a><header class="header"><div class="wrap head"><a class="wordmark desk-return" href="/portfolio/"><span aria-hidden="true">←</span> Desk</a></div></header><main id="main" class="wrap interior-main"><div class="intro"><p class="error-code">404</p><h1>Page not found</h1><div class="links"><a class="btn dark" href="/portfolio/">Home</a><a class="text-link" href="/portfolio/projects/">Projects</a></div></div></main></div><div class="turn-paper" data-base="/portfolio/" data-revision="f39c542a185c" aria-hidden="true"></div><script>(() => {
  const sheet = document.querySelector('.turn-paper');
  let surface = document.querySelector('.page-surface');
  const root = document.documentElement;
@@ -27,10 +28,11 @@ permalink: /404.html
  const depth = pathname => pathname.slice(base.length).split('/').filter(Boolean).length;
  const directionFor = (from,to) => depth(to) < depth(from) ? 'left' : 'right';
 
- let timer, raf, unlock, busy=false, grain, generation=0;
+ let timer, raf, paintTimer, unlock, busy=false, grain, generation=0;
  function stop() {
   generation++;
   cancelAnimationFrame(raf);
+  clearTimeout(paintTimer);
   clearTimeout(timer);
   clearTimeout(unlock);
   root.classList.remove('turn-paper-wait','turning-page');
@@ -92,7 +94,7 @@ permalink: /404.html
  }
  // The homepage tear animates for one second: 18 frames at 18 fps.
  const introPace = 1000;
- function turn(navigationDirection,phase,done=stop,onePass=false) {
+ function turn(navigationDirection,phase,done=stop,onePass=false,toTrace=false) {
   // Mirror the restored slider without changing the stored history direction.
   const direction=navigationDirection==='right'?'left':'right';
   if(reduced.matches||!CSS.supports('clip-path','inset(0 10px 0 0)')){done();return;}
@@ -128,21 +130,28 @@ permalink: /404.html
   let completed=false;
   const finish=()=>{
    if(completed)return;
-   completed=true;clearTimeout(timer);cancelAnimationFrame(raf);
+   completed=true;clearTimeout(timer);clearTimeout(paintTimer);cancelAnimationFrame(raf);
    if(phase==='exit')paint(1);
    done();
   };
   paint(0);
   root.classList.add('turning-page');
   root.classList.remove('turn-paper-wait');
-  timer=setTimeout(finish,ms+94);
+  // WebKit can pause animation-frame callbacks during a document handoff.
+  // Keep the Trace reveal clock independent of that initial pause.
+  const traceHandoff=toTrace||surface.classList.contains('trace-surface')||(!cover&&document.referrer.startsWith(location.origin+base+'trace/'));
+  timer=setTimeout(finish,ms+160);
+  const queueFrame=()=> {
+   if(traceHandoff)paintTimer=setTimeout(()=>frame(performance.now()),16);
+   else raf=requestAnimationFrame(frame);
+  };
   function frame(now){
    if(start===undefined) start=now;
    const elapsed=Math.min(1,(now-start)/ms);
    if(elapsed===1){finish();return}
-   paint(elapsed);raf=requestAnimationFrame(frame);
+   paint(elapsed);queueFrame();
   }
-  raf=requestAnimationFrame(frame);
+  queueFrame();
  }
 
  // Keep the paper and the DOM in the same viewport for the desk's main links.
@@ -320,6 +329,7 @@ permalink: /404.html
   // Freeze its final opaque frame; clearing it here can expose the old page.
   if(busy&&root.classList.contains('turn-paper-wait')){
    cancelAnimationFrame(raf);
+   clearTimeout(paintTimer);
    clearTimeout(timer);
    clearTimeout(unlock);
   } else stop();
@@ -332,8 +342,6 @@ permalink: /404.html
   if(!a||a.hasAttribute('download')||a.target&&a.target!=='_self')return;
   const url=new URL(a.href);
   if(!internal(url)||url.pathname===location.pathname)return;
-  // Trace is a separate document with its own first-paint onboarding.
-  if(url.pathname.slice(base.length)==='trace/')return;
   if(busy){e.preventDefault();return;}
   if(root.classList.contains('desk-intro'))return;
   const direction=directionFor(location.pathname,url.pathname);
@@ -347,7 +355,7 @@ permalink: /404.html
   turn(direction,'exit',()=>{
    if(root.classList.contains('turning-page'))root.classList.add('turn-paper-wait');
    nativeTurn(url,direction);
-  });
+  },false,url.pathname===base+'trace/');
  });
 })();
 </script></body></html>

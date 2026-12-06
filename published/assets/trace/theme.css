@@ -7,6 +7,7 @@
 }
 :root {
  --paper:#f6ede0;
+ --bg:var(--paper);
  --ink:#211810;
  --muted:#5b4533;
  --rule:#cdbba4;
@@ -97,3 +98,72 @@
  #onboarding .onboarding-panels article,#onboarding .onboarding-panels article + article {border:0;border-top:1px solid #cbbba1}
  #onboarding .onboarding-bottom>div {background:#f8efde url("paper.webp?v=f4be62d2b273") center / 850px auto}
 }
+
+/* Native dialogs live above their ancestors' clips. Apply the same moving
+   boundary to the dialog, and draw its tint inside the clipped page. */
+@media (prefers-reduced-motion:no-preference) {
+ :root:is(.turn-paper-wait,.turning-page) .trace-surface :is(#onboarding,#reset-board)::backdrop {background:transparent}
+ :root.turn-paper-wait .trace-surface dialog {clip-path:inset(100%)}
+ :root.turning-page .trace-surface:has(dialog[open])::after {
+  content:"";position:fixed;inset:-100lvh 0;z-index:20;pointer-events:none;background:#24180e71;
+ }
+ :root.turning-page .trace-surface dialog[open] {
+  clip-path:inset(0
+   max(0px,calc(var(--turn-cut-right,0px) - (100vw - 100%) / 2))
+   0 max(0px,calc(var(--turn-cut-left,0px) - (100vw - 100%) / 2)));
+  pointer-events:none;
+ }
+}
+
+.turn-paper{display:none}
+/* Programmatic page-turn focus announces the new main without boxing it in.
+   Skip links and focus styles on actual controls are unchanged. */
+main[data-turn-focus]:focus{outline:none}
+@media (prefers-reduced-motion:no-preference){
+ /* Paint both halves on the root instead of extending a content layer down
+    the page. The color boundary then stays vertical to the viewport bottom. */
+ :root:is(.turn-paper-wait,.turning-page){--turn-paper-color:#ecdcc1;background:var(--turn-paper-color) var(--turn-grain,none) repeat}
+ :root.turning-page:not(.turn-paper-wait){
+  background-image:var(--turn-strip,none),linear-gradient(var(--turn-background-side,to right),transparent var(--turn-background-cut,100%),var(--bg) var(--turn-background-cut,100%)),var(--turn-grain,none);
+  background-size:96px 274px,100% 100vh,auto;
+  background-position:var(--turn-strip-left,0px) 0,0 0,0 0;
+  background-repeat:repeat-y,repeat-y,repeat
+ }
+ :root:is(.turn-paper-wait,.turning-page) body{background:transparent}
+ .turn-paper-wait .page-surface{visibility:hidden}
+ .turning-page .page-surface{clip-path:inset(-200vmax var(--turn-cut-right,0px) -200vmax var(--turn-cut-left,0px))}
+ .turning-page .page-surface .skip{visibility:hidden}
+
+}
+@media (prefers-reduced-motion:reduce){
+ .desk-links a,.desk-return,.desk-object span{transition:none}
+}
+
+@media (pointer:coarse){
+ /* Let the document paint into the safe area; keep the content out of it. */
+ body{min-height:100vh;min-height:100lvh;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+}
+@media (pointer:coarse) and (prefers-reduced-motion:no-preference){
+ /* iOS can fill a native toolbar inset with a single sampled color when
+    a short document ends above the bar. Give it real page pixels there.
+    Never change the solid html/body color that WebKit may sample instead. */
+ :root:is(.desk-intro,.turn-paper-wait,.turning-page) body{min-height:max(100lvh,calc(100svh + 84px))}
+ .desk-intro .paper-rip{position:absolute;height:calc(100lvh + 84px)}
+ /* The browser chrome uses the page tint, not the animated artwork. Use
+    that same base across the mobile sheet; keep relief in the torn edge. */
+ :root:is(.desk-intro,.turn-paper-wait,.turning-page){--turn-paper-color:var(--bg);background:var(--bg)}
+ :root:is(.turn-paper-wait,.turning-page) body{
+  background-color:var(--bg);
+  background-image:var(--turn-grain,none),linear-gradient(var(--turn-paper-color),var(--turn-paper-color));
+  background-size:auto,auto;
+  background-position:0 0,0 0;
+  background-repeat:repeat,repeat;
+ }
+ :root.turning-page:not(.turn-paper-wait) body{
+  background-image:var(--turn-strip,none),linear-gradient(var(--turn-background-side,to right),transparent var(--turn-background-cut,100%),var(--bg) var(--turn-background-cut,100%)),var(--turn-grain,none),linear-gradient(var(--turn-paper-color),var(--turn-paper-color));
+  background-size:96px 274px,100% 100lvh,auto,auto;
+  background-position:var(--turn-strip-left,0px) 0,0 0,0 0,0 0;
+  background-repeat:repeat-y,repeat-y,repeat,repeat
+ }
+}
+
