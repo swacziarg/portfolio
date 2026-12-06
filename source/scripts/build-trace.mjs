@@ -46,6 +46,8 @@ function replaceOnce(pattern, text) {
 replaceOnce(/<title>[^<]+<\/title>/, '<title>Trace | Simon Wacziarg</title>');
 replaceOnce(/<link rel="icon"[^>]+>/, '<link rel="icon" type="image/png" href="../watercolor-icon-32.png">');
 replaceOnce(/<\/head>/, '<link rel="canonical" href="'+canonical+'"><link rel="stylesheet" href="theme.css?v='+sha(style).slice(0,12)+'"><link rel="preload" as="image" href="'+artUrl('paper',paper)+'"></head>');
+// Paint the native onboarding modal before the game board or game module.
+replaceOnce(/(<dialog id="onboarding"[\s\S]*?<\/dialog>)/, '$1<script>const intro=document.getElementById("onboarding");if(typeof intro.showModal==="function")intro.showModal();</script>');
 replaceOnce(/<header class="site-head">/, '<header class="site-head"><a class="trace-desk" href="../"><span aria-hidden="true">←</span> Desk</a>');
 replaceOnce(/<canvas id="board"/, '<canvas id="board" data-paper-art="'+artUrl('paper',paper)+'" data-pigment-art="'+artUrl('pigment',pigment)+'"');
 await mkdir('dist/trace',{recursive:true});

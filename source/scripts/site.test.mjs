@@ -91,6 +91,8 @@ test('Trace is available on the portfolio with a separate theme and the standalo
  assert.match(game,/<canvas id="board" data-paper-art="paper\.webp\?v=.*?" data-pigment-art="pigment\.webp\?v=/);
  assert.ok(existsSync('dist/trace/paper.webp')&&existsSync('dist/trace/pigment.webp'));
  assert.match(game,/href="theme\.css\?v=/);
+ assert.match(game,/<\/dialog><script>[^<]*intro\.showModal\(\)/);
+ assert.match(read('/'),/if\(url\.pathname\.slice\(base\.length\)==='trace\/'\)return;/);
  assert.match(game,/<a class="trace-desk" href="\.\.\/"/);
  assert.match(read('/projects/trace/'),/class="btn dark" href="[^"]*trace\/">Play Trace/);
  assert.ok(existsSync('dist/trace/engine.mjs'));
@@ -175,8 +177,8 @@ test('Directional page turns work without native transitions and honor reduced m
  assert.match(home,/art\.decode\(\)\.then\(play, release\)/);
  assert.match(css,/prefers-reduced-motion:no-preference[\s\S]*background-image:var\(--turn-strip,none\)/);
  assert.match(css,/background-repeat:repeat-y,repeat-y,repeat/);
- assert.match(css,/background-image:var\(--turn-top-wash\),var\(--turn-strip,none\)/);
- assert.match(css,/background-position:0 var\(--turn-top-y,0px\)/);
+ assert.doesNotMatch(css,/--turn-top-/);
+ assert.doesNotMatch(home,/topWash|#f6ede000/);
  assert.match(about,/const hiddenSide=\(direction==='left'\)!==cover\?'left':'right'/);
  assert.doesNotMatch(css,/\.turning-page \.turn-paper/);
  assert.doesNotMatch(css,/mobile-paper-settle|@view-transition/);

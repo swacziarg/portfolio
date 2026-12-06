@@ -25,7 +25,7 @@ permalink: /trace/
   </ol>
   <div class="onboarding-bottom"><p>Use the arrow keys, WASD, or the on-screen arrows.</p><div><button id="back-onboarding" class="quiet">← Back</button><button id="start-onboarding" class="primary">Build grid →</button></div></div>
  </section>
-</dialog>
+</dialog><script>const intro=document.getElementById("onboarding");if(typeof intro.showModal==="function")intro.showModal();</script>
 <dialog id="reset-board" aria-labelledby="reset-title" aria-describedby="reset-copy">
  <form method="dialog">
   <h2 id="reset-title">Start a new board?</h2>

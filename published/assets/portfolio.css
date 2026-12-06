@@ -154,25 +154,19 @@ main[data-turn-pointer-focus]:focus{outline:none}
  :root:is(.desk-intro,.turn-paper-wait,.turning-page) body{min-height:max(100lvh,calc(100svh + 84px))}
  .desk-intro .paper-rip{position:absolute;height:calc(100lvh + 84px)}
  :root:is(.desk-intro,.turn-paper-wait,.turning-page){background:var(--bg)}
- /* Keep the top blend in the paper's own paint, not in a separate fixed
-    layer: Safari clips those layers at different edges around its toolbar. */
- :root:is(.desk-intro,.turn-paper-wait,.turning-page){
-  --turn-top-depth:max(76px,calc(env(safe-area-inset-top,0px) + 44px));
-  --turn-top-wash:linear-gradient(to bottom,var(--bg) 12%,color-mix(in srgb,var(--bg) 86%,transparent) 32%,color-mix(in srgb,var(--bg) 33%,transparent) 68%,transparent)
- }
  :root.turning-page:not(.turn-paper-wait){background:var(--bg)}
  :root:is(.turn-paper-wait,.turning-page) body{
   background-color:var(--bg);
-  background-image:var(--turn-top-wash),var(--turn-grain,none),linear-gradient(var(--turn-paper-color),var(--turn-paper-color));
-  background-size:100% var(--turn-top-depth),auto,auto;
-  background-position:0 var(--turn-top-y,0px),0 0,0 0;
-  background-repeat:no-repeat,repeat,repeat;
+  background-image:var(--turn-grain,none),linear-gradient(var(--turn-paper-color),var(--turn-paper-color));
+  background-size:auto,auto;
+  background-position:0 0,0 0;
+  background-repeat:repeat,repeat;
  }
  :root.turning-page:not(.turn-paper-wait) body{
-  background-image:var(--turn-top-wash),var(--turn-strip,none),linear-gradient(var(--turn-background-side,to right),transparent var(--turn-background-cut,100%),var(--bg) var(--turn-background-cut,100%)),var(--turn-grain,none),linear-gradient(var(--turn-paper-color),var(--turn-paper-color));
-  background-size:100% var(--turn-top-depth),96px 274px,100% 100lvh,auto,auto;
-  background-position:0 var(--turn-top-y,0px),var(--turn-strip-left,0px) 0,0 0,0 0,0 0;
-  background-repeat:no-repeat,repeat-y,repeat-y,repeat,repeat
+  background-image:var(--turn-strip,none),linear-gradient(var(--turn-background-side,to right),transparent var(--turn-background-cut,100%),var(--bg) var(--turn-background-cut,100%)),var(--turn-grain,none),linear-gradient(var(--turn-paper-color),var(--turn-paper-color));
+  background-size:96px 274px,100% 100lvh,auto,auto;
+  background-position:var(--turn-strip-left,0px) 0,0 0,0 0,0 0;
+  background-repeat:repeat-y,repeat-y,repeat,repeat
  }
 }
 
