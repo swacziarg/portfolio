@@ -295,7 +295,7 @@ permalink: /index.html
  const W=800,H=533, WAIT=5000, FLIP=1060, IMPACT=.232;
  const scale=canvas.width/W;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- let clicks=0, pieces, shards, assemblyLength, active=false, frame, timer, shake, run=0, art;
+ let clicks=0, pieces, shards, impactPoint, assemblyLength, active=false, frame, timer, shake, run=0, art;
  const clip=(n)=>Math.max(0,Math.min(1,n));
  const ease=(n)=>{n=clip(n);return n*n*(3-2*n);};
  const mix=(a,b,t)=>a+(b-a)*t;
@@ -388,12 +388,19 @@ permalink: /index.html
     const homeX=p.home[0]+ox,homeY=p.home[1]+oy;
     const endBase=childPose(p.end,ox,oy);
     shards.push({
-     parent:p,w,h,layer,ox,oy,group,end:endBase,home:[homeX,homeY,0,1,1],
+     parent:p,w,h,layer,ox,oy,group,baseEnd:endBase,home:[homeX,homeY,0,1,1],
      launch:60+(rand()*.36+rand()*.64)*86,
      area,color:palettes[group],spin:(rand()>.5?1:-1)*(1.3+rand()*2.25),
     });
    }
   }
+ }
+ function planMotion(origin){
+  impactPoint=origin;
+  const [impactX,impactY]=origin;
+  let seed=207633;
+  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  scene.dataset.deskImpact=origin.map(Math.round).join(',');
   // Each cut gets its own landing zone; colors spread across the whole sheet.
   const spots=[];
   for(let y=0;y<5;y++)for(let x=0;x<8;x++){
@@ -410,15 +417,17 @@ permalink: /index.html
     // Let a few bits stay close, but most should be thrown clear of their object.
     const region=quadrant(x,y);
     const load=balance[region]/average;
-    const score=Math.min(395,distance)*.66+(rand()-.5)*112-176*load-(i%6===2?distance*.5:0);
+    const awayX=hx-impactX,awayY=hy-impactY,awayLength=Math.hypot(awayX,awayY)||1;
+    const outward=((x-hx)*awayX+(y-hy)*awayY)/awayLength;
+    const score=Math.min(400,distance)*.49+outward*.48+(rand()-.5)*88-152*load-(i%6===2?distance*.45:0);
     if(score>best){choice=j;best=score;}
    }
    const [sx,sy]=spots.length?spots.splice(choice,1)[0]:[W*rand(),180+290*rand()];
    const margin=Math.min(62,Math.hypot(p.w,p.h)*.38+8);
    const ex=limit(sx,margin,W-margin),ey=limit(sy,139+margin*.56,H-margin);
    balance[quadrant(ex,ey)]+=p.area;
-   const angle=p.end[2]+(rand()-.5)*2.48;
-   p.end=[ex,ey,angle,p.end[3]*.88,p.end[4]*.88];
+   const angle=p.baseEnd[2]+(rand()-.5)*2.48;
+   p.end=[ex,ey,angle,p.baseEnd[3]*.88,p.baseEnd[4]*.88];
    const side=(i+p.group)%2?1:-1;
    const dx=hx-ex,dy=hy-ey,len=Math.hypot(dx,dy)||1;
    const px=-dy/len*side,py=dx/len*side;
@@ -436,10 +445,19 @@ permalink: /index.html
   }
   // One impact propagates across the tabletop in a few frames, not through separate beats.
   for(const p of shards){
-   const distance=Math.hypot((p.home[0]-393)*.85,(p.home[1]-399)*.64);
+   const distance=Math.hypot((p.home[0]-impactX)*.85,(p.home[1]-impactY)*.64);
    p.release=IMPACT+Math.min(.058,distance*.00014)+rand()*.015;
    p.detachPose=childPose(tip(p.parent,p.group,p.release),p.ox,p.oy);
-   const flightDistance=Math.hypot(p.end[0]-p.detachPose[0],p.end[1]-p.detachPose[1]);
+   const [x,y]=p.detachPose;
+   const [ex,ey]=p.end;
+   const dx=x-impactX,dy=y-impactY,length=Math.hypot(dx,dy)||1;
+   const kick=62+p.launch*.61;
+   const ox=length<10?Math.sign(ex-impactX):dx/length;
+   const oy=length<10?-1:dy/length;
+   const c1=[limit(x+ox*kick,9,W-9),limit(y+oy*kick,99,H-12)];
+   const c2=[mix(x,ex,.77),limit(ey-(p.group===0?28:44),114,H-14)];
+   p.blast=[[x,y],c1,c2,[ex,ey]];
+   const flightDistance=Math.hypot(ex-x,ey-y);
    p.land=Math.min(.92,p.release+.39+flightDistance*.00015+rand()*.104);
    p.reboundX=(p.end[0]>p.detachPose[0]?1:-1)*(2+rand()*5);
    p.reboundY=4+rand()*11;
@@ -451,25 +469,20 @@ permalink: /index.html
    p=>.68*Math.abs(p.ox)+.24*p.oy,             // Maze from its crease out.
    p=>.79*p.oy+.28*p.ox,                      // Folder from the sheet down.
   ];
-  const beats=[
-   [125,101,112,94],
-   [105,87,115,94],
-   [110,83,110,94],
-   [111,91,112,93],
-  ];
-  let now=24,order=0;
+  let now=26,order=0;
   for(let group=0;group<4;group++){
    const rank=priorities[group];
    const sequence=shards.filter(p=>p.group===group).sort((a,b)=>rank(a)-rank(b));
-   const travel=[462,358,338,364][group];
-   sequence.forEach((p,i)=>{
-    if(i===0)now+=travel;
-    else now+=beats[group][(i-1)%beats[group].length];
-    p.arrive=now;
-    p.depart=now-travel;
+   sequence.forEach(p=>{
+    const distance=Math.hypot(p.home[0]-p.end[0],p.home[1]-p.end[1]);
+    const travel=[173,142,143,157][group]+Math.min(60,distance*.12);
+    p.depart=now;
+    p.arrive=now+travel;
     p.order=++order;
+    // Leave the joint visibly closed before the next piece even lifts.
+    now=p.arrive+[38,28,27,31][group];
    });
-   now+=group===0?183:145;
+   now+=group===0?132:104;
   }
   assemblyLength=now;
   scene.dataset.deskShards=String(shards.length);
@@ -494,7 +507,8 @@ permalink: /index.html
   const jolt=ease((t-IMPACT)/.065);
   const [x,y]=p.home;
   if(i===0){
-   return [x-drop*9,y-10*lean-35*drop+jolt*4,-lean-drop*.18,1-.045*drop,Math.cos(Math.PI*(.57*drop-.34*lean))];
+   const torque=(impactPoint[0]-W/2)/W;
+   return [x-drop*torque*26,y-10*lean-35*drop+jolt*4,-lean+drop*(torque*.42-.08),1-.045*drop,Math.cos(Math.PI*(.57*drop-.34*lean))];
   }
   const lift=Math.pow(q,1.6)*(9+i*5);
   return [x+(i-2)*(13*drop-6*lean),y-lift-jolt*(3+i),-lean*.55+(i-2)*drop*.15,1,1];
@@ -504,10 +518,8 @@ permalink: /index.html
   const from=p.detachPose;
   const air=clip((t-p.release)/(p.land-p.release));
   const glide=1-Math.pow(1-air,1.7);
-  const fall=air;
-  const apex=Math.max(12,Math.min(p.launch*.55,Math.min(from[1],p.end[1])-97));
-  const x=mix(from[0],p.end[0],glide);
-  const y=mix(from[1],p.end[1],fall)-4*apex*air*(1-air);
+  // First tangent points away from the click; the last curves down to the landing.
+  const [x,y]=cubic(p.blast,1-Math.pow(1-air,1.48));
   const roll=mix(from[2],p.end[2],glide)+p.spin*.76*air*(1-air)*4;
   const shape=ease(air/.77);
   if(t<p.land)return [x,y,roll,mix(from[3],p.end[3],shape),mix(from[4],p.end[4],shape)];
@@ -528,7 +540,7 @@ permalink: /index.html
    for(let i=0;i<16;i++){
     const side=i%2===0?1:-1;
     g.beginPath();
-    g.ellipse(393+side*(8+i*7)*drift,399-(13+i*2.2)*drift+17*dust*dust,1.7-i*.048,.64,i*.77,0,Math.PI*2);
+    g.ellipse(impactPoint[0]+side*(8+i*7)*drift,impactPoint[1]-(13+i*2.2)*drift+17*dust*dust,1.7-i*.048,.64,i*.77,0,Math.PI*2);
     g.fill();
    }
    g.restore();
@@ -583,6 +595,7 @@ permalink: /index.html
    piece(p,pose);
   }
   if(scene.dataset.deskDocked!==String(seated.length))scene.dataset.deskDocked=String(seated.length);
+  if(scene.dataset.deskAirborne!==String(moving.length))scene.dataset.deskAirborne=String(moving.length);
   const chapter=moving.length?pieces[moving[0].p.group].key:'';
   if(scene.dataset.deskChapter!==chapter)scene.dataset.deskChapter=chapter;
   if(t===1){clear();g.drawImage(art,0,0);}
@@ -615,13 +628,14 @@ permalink: /index.html
    animate(assemblyLength,rebuild,finish,token);
   },WAIT);
  }
- async function launch(){
+ async function launch(origin){
   active=true;
   button.setAttribute('aria-disabled','true');
   const token=++run;
   try{
    if(!pieces){await image.decode();if(token!==run)return;makeSprites();}
    else if(token!==run)return;
+   planMotion(origin);
   }catch{finish();return;}
   shake?.cancel();
   // Start with the exact illustration so the first frame cannot jump.
@@ -630,10 +644,17 @@ permalink: /index.html
   else {set('flipping');animate(FLIP,flip,()=>fallApart(token),token);}
  }
  button.hidden=false;
- button.addEventListener('click',()=>{
+ button.addEventListener('click',event=>{
   if(active)return;
   clicks+=1;scene.dataset.deskClicks=String(clicks);
-  if(clicks===10){launch();return;}
+  if(clicks===10){
+   shake?.cancel();
+   const box=scene.getBoundingClientRect();
+   const origin=event.detail>0&&box.width&&box.height
+    ? [limit((event.clientX-box.left)/box.width*W,0,W),limit((event.clientY-box.top)/box.height*H,0,H)]
+    : [W/2,395];
+   launch(origin);return;
+  }
   if(reduced.matches)return;
   shake?.cancel();
   const a=clicks%2?1:-1,k=.85+clicks*.085;
