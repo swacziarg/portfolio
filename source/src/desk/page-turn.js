@@ -32,6 +32,8 @@
   surface.style.removeProperty('--turn-cut-right');
   root.style.removeProperty('--turn-background-cut');
   root.style.removeProperty('--turn-background-side');
+  root.style.removeProperty('--turn-strip');
+  root.style.removeProperty('--turn-strip-left');
   busy=false;
  }
  const random = (n) => {
@@ -54,48 +56,66 @@
   grain=tile.toDataURL();
   return grain;
  };
+ // One repeating, shaded paper edge. It is a background on the document root,
+ // so its gradient and torn silhouette cannot end at a separate layer's bottom.
+ const stripWidth=96, repeatHeight=274, edgeCache=new Map();
+ function paperStrip(hiddenSide,pageColor){
+  const key=hiddenSide+pageColor;
+  if(edgeCache.has(key))return edgeCache.get(key);
+  const points=[];
+  for(let y=0;y<=repeatHeight;y+=2){
+   const w=2*Math.PI*y/repeatHeight;
+   const torn=5.5*Math.sin(3*w)+2.8*Math.sin(7*w)+1.05*Math.sin(29*w)+.86*Math.sin(53*w);
+   points.push([stripWidth/2+torn,y]);
+  }
+  const ridge=points.map(([x,y],i)=>`${i?'L':'M'}${x.toFixed(2)},${y}`).join(' ');
+  const face=ridge+` H0 V0Z`;
+  const clear=ridge+` H${stripWidth} V0Z`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${stripWidth}" height="${repeatHeight}" viewBox="0 0 ${stripWidth} ${repeatHeight}">
+   <defs>
+    <linearGradient id="shade" gradientUnits="userSpaceOnUse" x1="2" x2="56"><stop stop-color="#ab7835" stop-opacity="0"/><stop offset=".65" stop-color="#b48243" stop-opacity=".26"/><stop offset="1" stop-color="#9b6b32" stop-opacity=".40"/></linearGradient>
+    <linearGradient id="shadow" gradientUnits="userSpaceOnUse" x1="42" x2="68"><stop stop-color="#634021" stop-opacity=".19"/><stop offset="1" stop-color="#634021" stop-opacity="0"/></linearGradient>
+   </defs>
+   <g${hiddenSide==='right'?' transform="translate(96 0) scale(-1 1)"':''}>
+    <path d="${clear}" fill="${pageColor}"/><path d="${clear}" fill="url(#shadow)"/>
+    <path d="${face}" fill="url(#shade)"/><path d="${ridge}" fill="none" stroke="#f8eacb" stroke-opacity=".88" stroke-width="1.55"/>
+   </g></svg>`;
+  const url=`url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  edgeCache.set(key,url);
+  return url;
+ }
  // The homepage tear animates for one second: 18 frames at 18 fps.
  const introPace = 1000;
  function turn(navigationDirection,phase,done=stop,onePass=false) {
   // Mirror the restored slider without changing the stored history direction.
   const direction=navigationDirection==='right'?'left':'right';
-  if (reduced.matches || !CSS.supports('clip-path','polygon(0 0,100% 0,0 100%)') ||
-      !CSS.supports('clip-path','inset(0 10px 0 0)')) { done(); return; }
+  if(reduced.matches||!CSS.supports('clip-path','inset(0 10px 0 0)')){done();return;}
   const ms=onePass?introPace:phase==='exit'?introPace*.25:introPace*.75;
   const cover=phase==='exit';
-  const position=cover?'100%':'0%';
-  const edge=[];
-  // The leading edge covers the departing page; the trailing edge reveals the next.
-  // Percent-height vertices run along the entire sheet, including its overscan.
-  for(let i=0;i<=360;i++){
-   const y=i/360;
-   const rough=5.7*Math.sin(i*.123)+3.6*Math.sin(i*.306+1.7)+1.15*Math.sin(i*1.41);
-   const fiber=(random(i+175)-.5)*3.2+(random(i+909)>.8?1.5:0);
-   const x=(cover?-28:28)+rough+fiber;
-   edge.push(`calc(${position} ${x<0?'-':'+'} ${Math.abs(x).toFixed(2)}px) ${(y*100).toFixed(3)}%`);
-  }
-  const far=cover?'0':'100%';
-  sheet.style.clipPath=`polygon(${edge.join(',')},${far} 100%,${far} 0)`;
+  const hiddenSide=(direction==='left')!==cover?'left':'right';
   const pigment=tex();
-  if(pigment){root.style.setProperty('--turn-grain',`url(${pigment})`);}
-  const pad=34;
+  if(pigment)root.style.setProperty('--turn-grain',`url(${pigment})`);
+  const pad=stripWidth/2+8;
   if(!root.clientWidth){done();return;}
   sheet.dataset.direction=direction;
   sheet.dataset.phase=phase;
-  const hiddenSide=(direction==='left')!==cover?'left':'right';
+  const bg=getComputedStyle(root).getPropertyValue('--bg').trim();
+  root.style.setProperty('--turn-strip',paperStrip(hiddenSide,bg));
   root.style.setProperty('--turn-background-side',hiddenSide==='left'?'to right':'to left');
   let start;
+  // The leading edge covers the departing page; the trailing edge reveals the next.
   function paint(t){
    const w=root.clientWidth;
    const p=cover?t*(.82+.18*t):1-Math.pow(1-t,1.48);
    const edge=-pad+(w+2*pad)*p;
-   const x=edge-(cover?w+36:28);
-   sheet.style.transform=`scaleX(${direction==='left'?-1:1}) translateX(${x}px)`;
-   // Reveal only the page past the paper edge, independently of the sheet's
-   // height. Leave a small overlap to account for the rough paper fibers.
-   const cut=Math.max(0,Math.min(w,(cover?edge:w-edge)+12));
-   surface.style.setProperty(`--turn-cut-${hiddenSide}`,`${cut}px`);
+   const x=direction==='left'?w-edge:edge;
+   const hidden=hiddenSide==='left'?x:w-x;
+   const cut=Math.max(0,Math.min(w,hidden+11));
+   // The strip paints the ragged boundary. Behind it, a root gradient continues
+   // both colors vertically at every scroll position and viewport height.
+   root.style.setProperty('--turn-strip-left',`${x-stripWidth/2}px`);
    root.style.setProperty('--turn-background-cut',`${cut/w*100}%`);
+   surface.style.setProperty(`--turn-cut-${hiddenSide}`,`${cut}px`);
   }
   let completed=false;
   const finish=()=>{

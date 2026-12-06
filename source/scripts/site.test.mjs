@@ -166,7 +166,10 @@ test('Directional page turns work without native transitions and honor reduced m
  assert.match(home,/portfolio-paper-circle-v1/);
  assert.match(home,/desk-intro:not\(\.tear-ready\)::before/);
  assert.match(home,/art\.decode\(\)\.then\(play, release\)/);
- assert.match(css,/prefers-reduced-motion:no-preference[\s\S]*\.turning-page \.turn-paper/);
+ assert.match(css,/prefers-reduced-motion:no-preference[\s\S]*background-image:var\(--turn-strip,none\)/);
+ assert.match(css,/background-repeat:repeat-y,repeat-y,repeat/);
+ assert.match(about,/const hiddenSide=\(direction==='left'\)!==cover\?'left':'right'/);
+ assert.doesNotMatch(css,/\.turning-page \.turn-paper/);
  assert.doesNotMatch(css,/mobile-paper-settle|@view-transition/);
 });
 test('No Work navigation; Shotz shows the real screen and key links',()=>{
