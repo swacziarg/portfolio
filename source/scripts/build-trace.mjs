@@ -33,9 +33,11 @@ async function load(name) {
  return body;
 }
 const upstream = Object.fromEntries(await Promise.all(files.map(async name => [name,await load(name)])));
-const style = await readFile('trace/theme.css','utf8');
 const [paper,pigment] = await Promise.all(['paper','pigment'].map(name=>readFile('trace/'+name+'.webp')));
 const artUrl = (name,bytes) => name+'.webp?v='+sha(bytes).slice(0,12);
+const style = (await readFile('trace/theme.css','utf8'))
+ .replaceAll('__TRACE_PAPER__',artUrl('paper',paper))
+ .replaceAll('__TRACE_PIGMENT__',artUrl('pigment',pigment));
 let html = upstream['index.html'].toString('utf8');
 function replaceOnce(pattern, text) {
  if (!pattern.test(html)) throw new Error('Trace markup changed: ' + pattern);

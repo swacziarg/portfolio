@@ -1,12 +1,19 @@
 # Simon Wacziarg
 
-[Live portfolio](https://swacziarg.github.io/portfolio/) · [Source code](source/)
+[Portfolio](https://swacziarg.github.io/portfolio/) · [Trace](https://swacziarg.github.io/portfolio/trace/)
 
-A static personal site built with React, TypeScript, and Vite. The portfolio is rendered to HTML at build time; the browser does not need React to read it.
+A static personal site built with TypeScript, React, and Vite.
 
-## Local development
+| Folder | What goes here |
+| --- | --- |
+| [`source/`](source/) | The project you edit: pages, case studies, artwork, and build scripts. |
+| [`published/`](published/) | Generated GitHub Pages output. Do not edit by hand. |
 
-Use Node.js 22.13 or later. From the repository root:
+The résumé, icons, and social images at the root keep their existing public URLs. Trace’s standalone game code lives in [its own repo](https://github.com/swacziarg/trace-grid-memory).
+
+## Develop
+
+Use Node.js 22.13 or later.
 
 ```sh
 cd source
@@ -14,34 +21,18 @@ npm ci
 npm run dev
 ```
 
-Vite prints the preview URL. Local builds are non-indexable by default.
+## Publish
 
-## Where to make changes
-
-- [Pages and layout](source/src/site/pages.tsx)
-- [Résumé and project links](source/src/site/data.ts)
-- [Project writeups](source/content/projects/)
-- [Styles](source/public/portfolio.css)
-- [Art, photos, and downloadable résumé](source/public/)
-- [Paper transitions and desk animations](source/scripts/)
-
-## Publishing
-
-GitHub Pages publishes `main` from the repository root. The files outside `source/` are its generated output. Edit the source first, then run these commands from `source/`:
+Build from `source/`:
 
 ```sh
 export SITE_URL=https://swacziarg.github.io/portfolio/
 export SITE_INDEX=true
 npm run lint && npm run typecheck && npm run build && npm test
-node scripts/stage-pages.mjs
+node scripts/stage-pages.mjs .pages
+node scripts/check-pages.mjs .pages
 ```
 
-The last command writes to a fresh `.pages/` staging directory. Review the diff, then copy the generated files into the repository root. For later builds, use a new directory name or remove the old staging directory first. Commit the reviewed source and generated changes together; leave `_config.yml` in place.
+Review the staged output, then update `published/` and the staged root files together. GitHub Pages publishes from `main` at the root. The only job of the Jekyll front matter is to keep the clean public page URLs.
 
-Trace lives in its [own repository](https://github.com/swacziarg/trace-grid-memory). The legacy `/lab/` URL still works but is not part of the main site navigation.
-
-## Trace
-
-[The portfolio edition](https://swacziarg.github.io/portfolio/trace/) uses the same game files as [standalone Trace](https://swacziarg.github.io/trace-grid-memory/), with a paper theme and a link back to the desk. The game is maintained in the standalone [Trace repository](https://github.com/swacziarg/trace-grid-memory), not in this repository.
-
-To update the portfolio edition after a Trace release, update the commit and four SHA-256 checksums in [the release pin](source/trace/release.json), then rebuild and stage the portfolio as above. The build verifies the pinned files before using them. If working offline, set `TRACE_SOURCE_DIR` to a checkout of that exact Trace commit.
+The [Trace theme](source/trace/) is local; the [release pin](source/trace/release.json) records exactly which game files it uses. Set `TRACE_SOURCE_DIR` to an exact checkout of that commit for offline builds.
