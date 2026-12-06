@@ -275,10 +275,16 @@ test('The three desk previews stay decorative and preserve the links',()=>{
 
 test('Repeat desk blasts use the current shard poses and cancel the old rebuild',()=>{
  const home=read('/');
- assert.match(home,/addEventListener\('pointerup',[\s\S]*?scatterAgain\(event\)/);
+ assert.match(home,/addEventListener\('pointerup',[\s\S]*?scatterAgain\(gesture,performance\.now\(\)-gesture\.at\)/);
  assert.match(home,/const from=shownPoses;\s*clearTimeout\(timer\);cancelAnimationFrame\(frame\);\s*const token=\+\+run/);
- assert.match(home,/scatterAndPlay\(origin,token,from\)/);
+ assert.match(home,/scatterAndPlay\(origin,token,from,charge\)/);
  assert.match(home,/const anchor=from\?\.\[i\]/);
+});
+test('Desk hold strength ramps up continuously and pauses a pending rebuild',()=>{
+ const home=read('/');
+ assert.match(home,/clip\(\(heldMs-TAP_MS\)\/\(FULL_CHARGE_MS-TAP_MS\)\)/);
+ assert.match(home,/if\(press\)\{deferredRebuild=beginRebuild;return;\}/);
+ assert.match(home,/strength=\(\.84\+rand\(\)\*\.34\)\*\(1\+\.76\*charge\)/);
 });
 test('Desk flip stays on the homepage and preserves existing artwork links',()=>{
  const home=read('/');

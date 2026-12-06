@@ -21,3 +21,11 @@
 
 /* The transparent pigment does not need a separate blend layer. */
 .desk-effects .desk-maze-preview {mix-blend-mode:normal}
+
+
+/* Holding the broken desk charges a blast, not a text selection or callout. */
+:root:has(.desk-scene[data-desk-state]:not([data-desk-state="idle"])) {
+ -webkit-touch-callout:none;
+ -webkit-user-select:none;
+ user-select:none;
+}

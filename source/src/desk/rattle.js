@@ -13,6 +13,7 @@
  const g=canvas?.getContext('2d');
  if(!button||!g||!image||!nav||!status||typeof Path2D==='undefined')return;
  const W=800,H=533, WAIT=5000, IMPACT=12, STEP=1/120;
+ const TAP_MS=120,FULL_CHARGE_MS=1800;
  const scale=canvas.width/W;
  // Keep the desk at its original size; give the animation the spare space around it.
  let gutterX=0,gutterTop=0,gutterBottom=0,floorY=H-7;
@@ -33,7 +34,7 @@
   });
  }
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- let clicks=0, pieces, shards, impactPoint, cascade, contactsPaint, plume, burstLength, assemblyLength, active=false, frame, timer, shake, run=0, burstSerial=0, art, dotShard, dotX, dotY, shownPoses;
+ let clicks=0, pieces, shards, impactPoint, impactCharge=0, deferredRebuild, cascade, contactsPaint, plume, burstLength, assemblyLength, active=false, frame, timer, shake, run=0, burstSerial=0, art, dotShard, dotX, dotY, shownPoses;
  const clip=(n)=>Math.max(0,Math.min(1,n));
  const ease=(n)=>{n=clip(n);return n*n*(3-2*n);};
  const mix=(a,b,t)=>a+(b-a)*t;
@@ -221,12 +222,12 @@
  function paintDot(x,y){
   if(dotShard)g.drawImage(dot,x-6.25,y-6.25,12.5,12.5);
  }
- async function planMotion(origin,token,from){
+ async function planMotion(origin,token,from,charge){
   impactPoint=origin;
   let seed=207633;
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   scene.dataset.deskImpact=origin.map(Math.round).join(',');
-  if(!await simulateScatter(origin,token,from))return false;
+  if(!await simulateScatter(origin,token,from,charge))return false;
   for(const [i,p] of shards.entries()){
    const [hx,hy]=p.home;
    const [ex,ey]=p.end;
@@ -368,7 +369,7 @@
  }
 
  // Rigid shapes roll and turn on the tabletop plane, with a separate lift axis.
- async function simulateScatter([ix,iy],token,from){
+ async function simulateScatter([ix,iy],token,from,charge){
   const now=performance.now();
   const density=[2.1,2.65,.58,.91], air=[.60,.43,1.38,1.08];
   const ground=[430,395,595,520], restitution=[.33,.37,.11,.20];
@@ -379,7 +380,7 @@
    : Math.floor(Math.random()*4294967296);
   let seed=(entropy^Math.imul(++burstSerial,0x9e3779b9)^Math.round(ix)*3049^Math.round(iy)*1033)>>>0;
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-  const strength=.84+rand()*.34,wakeX=(rand()-.5)*108,wakeY=(rand()-.5)*64;
+  const strength=(.84+rand()*.34)*(1+.76*charge),wakeX=(rand()-.5)*108,wakeY=(rand()-.5)*64;
   let contacts=0,hops=0,settled=0;
   contactsPaint=[];
   const bodies=shards.map((p,i)=>{
@@ -394,14 +395,14 @@
    const length=Math.max(1,Math.hypot(x-ix,y-iy));
    const dx=x-ix,dy=y-iy,d=Math.hypot(dx,dy),fan=[1.22,1.12,2.32,1.92][group];
    const a=(d<8?rand()*Math.PI*2:Math.atan2(dy,dx))+(rand()-.5)*fan*(from ? .42 : 1);
-   const impulse=limit((970+1540/(1+(d/200)**1.34))*(.57+rand()*.97)*strength/Math.sqrt(.68+mass),390,2450);
+   const impulse=limit((970+1540/(1+(d/200)**1.34))*(.57+rand()*.97)*strength/Math.sqrt(.68+mass),390,2450+650*charge);
    return {p,group,release,comX,comY,x,y,z:0,stack:0,angle,sx,sy,
     im:1/mass,ii:1/(mass*p.shape.spread),
     vx:Math.cos(a)*impulse+wakeX/Math.sqrt(.7+mass),
     vy:Math.sin(a)*impulse*.94+28+wakeY/Math.sqrt(.7+mass),
     // A follow-up gust can lift grounded shards even when the tap is above them.
     vz:(from ? 500+220/(1+(d/260)**1.5) : 292+245/(1+(d/188)**1.5))
-     *(.56+rand()*.70)/Math.sqrt(.66+mass*.46),
+     *(.56+rand()*.70)*(1+.64*charge)/Math.sqrt(.66+mass*.46),
     spin:limit((rand()-.5)*(group<2?20:32)/Math.sqrt(.7+mass*.42)+(x-ix)/length*3,-15,15),
     flutter:(rand()-.5)*Math.PI*2, lateral:[12,11,235,142][group]*(.65+rand()*.75),
     floorScale:group===0?-.87:.91,started:false};
@@ -409,7 +410,7 @@
   plume=[...bodies].sort((a,b)=>a.release-b.release).slice(0,7).flatMap((o,i)=>
    Array.from({length:3+(i%2)},(_,j)=>{
     const direction=Math.atan2(o.vy,o.vx)+(rand()-.5)*.70;
-    const speed=(490+rand()*500)*(1-.041*i);
+    const speed=(490+rand()*500)*(1-.041*i)*(1+.47*charge);
     return {vx:Math.cos(direction)*speed,vy:Math.sin(direction)*speed,
      start:Math.max(0,(o.release-IMPACT)*.65+j*6),length:200+rand()*227,
      thin:.85+rand()*2.8,color:['#80502f','#bb8146','#f0b955','#fbe4a4'][i%4]};
@@ -540,7 +541,7 @@
   const elapsed=t-IMPACT;
   if(elapsed<0||elapsed>540)return;
   const [x,y]=impactPoint;
-  g.save();g.translate(x,y);
+  g.save();g.translate(x,y);g.scale(1+.38*impactCharge,1+.38*impactCharge);
   const flash=clip(elapsed/103);
   if(flash<1){
    const r=15+76*(1-Math.pow(1-flash,2.7));
@@ -677,15 +678,16 @@
  function set(mode){scene.dataset.deskState=mode;}
  function finish(){
   run+=1;clearTimeout(timer);cancelAnimationFrame(frame);
-  active=false;press=null;shownPoses=null;clicks=0;scene.dataset.deskClicks='0';set('idle');canvas.hidden=true;nav.inert=false;
+  active=false;press=null;deferredRebuild=null;shownPoses=null;clicks=0;scene.dataset.deskClicks='0';set('idle');canvas.hidden=true;nav.inert=false;
   button.removeAttribute('aria-disabled');status.textContent='Desk restored.';
  }
  function animate(duration,draw,done,token){
-  let start=null;
+  let last=null,elapsed=0;
   function tick(now){
    if(token!==run)return;
-   if(start===null)start=now;
-   const t=clip((now-start)/duration);
+   if(!press&&last!==null)elapsed+=now-last;
+   last=now;
+   const t=clip(elapsed/duration);
    draw(t);
    if(t<1)frame=requestAnimationFrame(tick);else done();
   }
@@ -694,13 +696,15 @@
  function fallApart(token){
   if(token!==run)return;
   still();set('overturned');status.textContent='Desk overturned.';
-  timer=setTimeout(()=>{
+  function beginRebuild(){
    if(token!==run)return;
+   if(press){deferredRebuild=beginRebuild;return;}
    if(reduced.matches){finish();return;}
    scene.dataset.deskDocked='0';
    set('assembling');status.textContent='Putting the desk back together.';
    animate(assemblyLength,rebuild,finish,token);
-  },WAIT);
+  }
+  timer=setTimeout(beginRebuild,WAIT);
  }
  async function launch(origin){
   active=true;
@@ -715,9 +719,11 @@
    await scatterAndPlay(origin,token);
   }catch{if(token===run)finish();}
  }
- async function scatterAndPlay(origin,token,from){
+ async function scatterAndPlay(origin,token,from,charge=0){
+  impactCharge=charge;
+  scene.dataset.deskBlastCharge=charge.toFixed(2);
   if(reduced.matches){
-   if(await planMotion(origin,token,from))fallApart(token);
+   if(await planMotion(origin,token,from,charge))fallApart(token);
    return;
   }
   // Paint the ignition immediately while the solver fills the first frames.
@@ -725,7 +731,7 @@
   set('flipping');
   impactWash(IMPACT+21);
   let ready=false,start=null;
-  const solving=planMotion(origin,token,from).then(ok=>{ready=ok;},()=>{if(token===run)finish();});
+  const solving=planMotion(origin,token,from,charge).then(ok=>{ready=ok;},()=>{if(token===run)finish();});
   function roll(now){
    if(token!==run)return;
    const latest=(cascade.length-1)*STEP*1000;
@@ -740,34 +746,48 @@
   frame=requestAnimationFrame(roll);
   await solving;
  }
- function scatterAgain(event){
+ function scatterAgain(gesture,heldMs){
   const box=scene.getBoundingClientRect();
   if(!box.width||!box.height)return;
   // Convert viewport coordinates without clamping to the desk artwork.
-  const origin=[(event.clientX-box.left)/box.width*W,(event.clientY-box.top)/box.height*H];
+  const origin=[(gesture.x-box.left)/box.width*W,(gesture.y-box.top)/box.height*H];
   const from=shownPoses;
   clearTimeout(timer);cancelAnimationFrame(frame);
   const token=++run;
+  deferredRebuild=null;
+  const charge=clip((heldMs-TAP_MS)/(FULL_CHARGE_MS-TAP_MS));
   scene.dataset.deskBurstCount=String(Number(scene.dataset.deskBurstCount||1)+1);
-  scatterAndPlay(origin,token,from).catch(()=>{if(token===run)finish();});
+  scatterAndPlay(origin,token,from,charge).catch(()=>{if(token===run)finish();});
  }
  // Mobile WebKit can omit click on blank, non-interactive parts of the
  // page. Pointer events still give the actual tap point in those areas.
  let press;
+ const drift=event=>Math.hypot(event.clientX-press.x,event.clientY-press.y);
+ function cancelPress(){
+  press=null;
+  const resume=deferredRebuild;
+  deferredRebuild=null;
+  resume?.();
+ }
  document.addEventListener('pointerdown',event=>{
   if(active&&shownPoses&&event.isPrimary&&event.button===0){
-   press=[event.pointerId,event.clientX,event.clientY];
+   press={id:event.pointerId,x:event.clientX,y:event.clientY,at:performance.now()};
   }
  },true);
+ document.addEventListener('pointermove',event=>{
+  if(press?.id===event.pointerId&&drift(event)>12)cancelPress();
+ },true);
  document.addEventListener('pointercancel',event=>{
-  if(press?.[0]===event.pointerId)press=null;
+  if(press?.id===event.pointerId)cancelPress();
  },true);
  document.addEventListener('pointerup',event=>{
-  if(press?.[0]!==event.pointerId)return;
-  const [,x,y]=press;press=null;
-  if(!active||!shownPoses||Math.hypot(event.clientX-x,event.clientY-y)>12)return;
-  scatterAgain(event);
+  if(press?.id!==event.pointerId)return;
+  if(!active||!shownPoses||drift(event)>12){cancelPress();return;}
+  const gesture=press;press=null;
+  scatterAgain(gesture,performance.now()-gesture.at);
  },true);
+ document.addEventListener('contextmenu',event=>{if(active&&shownPoses)event.preventDefault();},true);
+ addEventListener('blur',cancelPress);
  document.addEventListener('click',event=>{
   if(!active||!shownPoses||event.detail===0)return;
   event.preventDefault();event.stopPropagation();
