@@ -80,13 +80,18 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .about-interests ul{padding-inline-start:1.2em;margin-top:.42rem}
 .about-interests li+li{margin-top:.14em}
 .about-interests li::marker{color:var(--gray);font-size:.78em}
-.about-photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.45rem,2vw,1.35rem);margin-top:clamp(1.6rem,4.4vw,3.5rem)}
-.about-print{min-width:0;padding:clamp(.25rem,1vw,.62rem);border:1px solid var(--line);background:var(--bg)}
-.about-photo-placeholder,.about-print img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
-.about-photo-climbing{background:#e3ded2}
-.about-photo-travel{background:#dce3e2}
-.about-photo-everyday{background:#e6ddd7}
-.about-print figcaption{font-size:clamp(.72rem,1.6vw,.9rem);color:var(--gray);padding:.36em .1em .02em;line-height:1.35}
+.about-photos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.34fr);gap:clamp(.65rem,2vw,1.35rem);align-items:start;margin-top:clamp(1.6rem,4.4vw,3.5rem)}
+.about-print{min-width:0;padding:clamp(.32rem,1vw,.62rem);border:1px solid var(--line);background:var(--bg)}
+.about-print img{display:block;width:100%;height:auto}
+.about-print-winter img,.about-print-climb img{aspect-ratio:4/5;object-fit:cover}
+.about-print-winter img{object-position:50% 64%}
+.about-print-climb img{object-position:50% 55%}
+.about-print-mountain{margin-top:1.4rem}
+.about-print figcaption{font-size:clamp(.78rem,1.6vw,.9rem);color:var(--gray);padding:.45em .1em .05em;line-height:1.35}
+@media(max-width:36rem){
+ .about-photos{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .about-print-mountain{grid-column:1/-1;margin-top:0}
+}
 .paper-rip{display:none}
 @media (prefers-reduced-motion:no-preference){
  .desk-intro .paper-rip{display:block;position:fixed;inset:0;width:100%;height:100%;z-index:9;pointer-events:none;overflow:hidden}
