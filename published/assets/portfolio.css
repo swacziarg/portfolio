@@ -121,12 +121,13 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .desk-return:hover,.desk-links a:hover{color:#77502b}
 .turn-paper{display:none}
 @media (prefers-reduced-motion:no-preference){
- /* The viewport itself is the paper face. Only the revealed page is drawn
-    on top of it, so a gap in the moving edge cannot show a different color. */
+ /* Paint both halves on the root instead of extending a content layer down
+    the page. The color boundary then stays vertical to the viewport bottom. */
  :root:is(.turn-paper-wait,.turning-page){--turn-paper-color:#ecdcc1;background:var(--turn-paper-color) var(--turn-grain,none) repeat}
+ :root.turning-page:not(.turn-paper-wait){background-image:linear-gradient(var(--turn-background-side,to right),transparent var(--turn-background-cut,100%),var(--bg) var(--turn-background-cut,100%)),var(--turn-grain,none);background-size:100% 100vh,auto;background-repeat:repeat-y,repeat}
  :root:is(.turn-paper-wait,.turning-page) body{background:transparent}
  .turn-paper-wait .page-surface{visibility:hidden}
- .turning-page .page-surface{background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(-200vmax var(--turn-cut-right,0px) -200vmax var(--turn-cut-left,0px))}
+ .turning-page .page-surface{clip-path:inset(-200vmax var(--turn-cut-right,0px) -200vmax var(--turn-cut-left,0px))}
  .turning-page .page-surface .skip{visibility:hidden}
  /* Only the frayed edge travels; the pigment and grain underneath are shared. */
  .turning-page .turn-paper{display:block;position:fixed;top:-55vh;top:-55lvh;left:0;height:215vh;height:215lvh;width:calc(100% + 64px);z-index:8;pointer-events:none;transform-origin:50vw 50%;filter:drop-shadow(0 0 4px #65472542)}

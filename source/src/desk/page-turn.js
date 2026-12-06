@@ -30,6 +30,8 @@
   root.classList.remove('turn-paper-wait','turning-page');
   surface.style.removeProperty('--turn-cut-left');
   surface.style.removeProperty('--turn-cut-right');
+  root.style.removeProperty('--turn-background-cut');
+  root.style.removeProperty('--turn-background-side');
   busy=false;
  }
  const random = (n) => {
@@ -80,6 +82,8 @@
   if(!root.clientWidth){done();return;}
   sheet.dataset.direction=direction;
   sheet.dataset.phase=phase;
+  const hiddenSide=(direction==='left')!==cover?'left':'right';
+  root.style.setProperty('--turn-background-side',hiddenSide==='left'?'to right':'to left');
   let start;
   function paint(t){
    const w=root.clientWidth;
@@ -90,8 +94,8 @@
    // Reveal only the page past the paper edge, independently of the sheet's
    // height. Leave a small overlap to account for the rough paper fibers.
    const cut=Math.max(0,Math.min(w,(cover?edge:w-edge)+12));
-   const hiddenSide=(direction==='left')!==cover?'left':'right';
    surface.style.setProperty(`--turn-cut-${hiddenSide}`,`${cut}px`);
+   root.style.setProperty('--turn-background-cut',`${cut/w*100}%`);
   }
   let completed=false;
   const finish=()=>{
