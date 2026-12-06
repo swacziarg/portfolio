@@ -275,7 +275,7 @@ test('The three desk previews stay decorative and preserve the links',()=>{
 
 test('Repeat desk blasts use the current shard poses and cancel the old rebuild',()=>{
  const home=read('/');
- assert.match(home,/addEventListener\('click',scatterAgain,true\)/);
+ assert.match(home,/addEventListener\('pointerup',[\s\S]*?scatterAgain\(event\)/);
  assert.match(home,/const from=shownPoses;\s*clearTimeout\(timer\);cancelAnimationFrame\(frame\);\s*const token=\+\+run/);
  assert.match(home,/scatterAndPlay\(origin,token,from\)/);
  assert.match(home,/const anchor=from\?\.\[i\]/);

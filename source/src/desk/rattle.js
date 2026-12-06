@@ -677,7 +677,7 @@
  function set(mode){scene.dataset.deskState=mode;}
  function finish(){
   run+=1;clearTimeout(timer);cancelAnimationFrame(frame);
-  active=false;shownPoses=null;clicks=0;scene.dataset.deskClicks='0';set('idle');canvas.hidden=true;nav.inert=false;
+  active=false;press=null;shownPoses=null;clicks=0;scene.dataset.deskClicks='0';set('idle');canvas.hidden=true;nav.inert=false;
   button.removeAttribute('aria-disabled');status.textContent='Desk restored.';
  }
  function animate(duration,draw,done,token){
@@ -741,9 +741,6 @@
   await solving;
  }
  function scatterAgain(event){
-  if(!active||!shownPoses||event.button!==0||event.detail===0)return;
-  event.preventDefault();
-  event.stopPropagation();
   const box=scene.getBoundingClientRect();
   if(!box.width||!box.height)return;
   // Convert viewport coordinates without clamping to the desk artwork.
@@ -754,7 +751,27 @@
   scene.dataset.deskBurstCount=String(Number(scene.dataset.deskBurstCount||1)+1);
   scatterAndPlay(origin,token,from).catch(()=>{if(token===run)finish();});
  }
- document.addEventListener('click',scatterAgain,true);
+ // Mobile WebKit can omit click on blank, non-interactive parts of the
+ // page. Pointer events still give the actual tap point in those areas.
+ let press;
+ document.addEventListener('pointerdown',event=>{
+  if(active&&shownPoses&&event.isPrimary&&event.button===0){
+   press=[event.pointerId,event.clientX,event.clientY];
+  }
+ },true);
+ document.addEventListener('pointercancel',event=>{
+  if(press?.[0]===event.pointerId)press=null;
+ },true);
+ document.addEventListener('pointerup',event=>{
+  if(press?.[0]!==event.pointerId)return;
+  const [,x,y]=press;press=null;
+  if(!active||!shownPoses||Math.hypot(event.clientX-x,event.clientY-y)>12)return;
+  scatterAgain(event);
+ },true);
+ document.addEventListener('click',event=>{
+  if(!active||!shownPoses||event.detail===0)return;
+  event.preventDefault();event.stopPropagation();
+ },true);
  button.hidden=false;
  button.addEventListener('click',event=>{
   if(active)return;
