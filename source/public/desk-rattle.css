@@ -81,3 +81,20 @@
   100% {transform:translateY(0)}
  }
 }
+
+/* The new exhibit gets its own paper slip; it does not replace the desk art. */
+.desk-lab-link{
+ position:absolute;right:1.7%;bottom:-.65rem;z-index:1;
+ display:inline-flex;align-items:center;gap:.27rem;
+ padding:.15rem .6rem .15rem .29rem;min-height:44px;
+ background:#eee6d5;color:#334d42;
+ border:1px solid #b4ab95;border-radius:3px 5px 3px 4px;
+ font-size:.85rem;font-weight:640;text-decoration:none;white-space:nowrap;
+ transform:rotate(-3deg);box-shadow:1px 2px #967f621a;
+}
+.desk-lab-link svg{width:1.55rem;height:1.55rem}
+.desk-lab-link:hover span,.desk-lab-link:focus-visible span{text-decoration:underline}
+.desk-home:has(.desk-scene[data-desk-state]:not([data-desk-state="idle"])) .desk-lab-link{visibility:hidden}
+@media(max-width:45rem){
+ .desk-lab-link{position:relative;right:auto;bottom:auto;margin:-.1rem .55rem .18rem auto;display:flex;width:max-content}
+}

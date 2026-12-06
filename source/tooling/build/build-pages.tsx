@@ -21,6 +21,8 @@ const imageUrl = url('/media/watercolor-share.png') ?? path('/media/watercolor-s
 const shareRevision = createHash('sha256').update(readFileSync('dist/media/watercolor-share.png')).digest('hex').slice(0,12);
 const localImage = (name:string) => url('/media/'+name+'.webp') ?? path('/media/'+name+'.webp');
 const cssRevision = createHash('sha256').update(readFileSync('public/portfolio.css')).digest('hex').slice(0,12);
+const exhibitFiles=['style.css','view.mjs','model.mjs'] as const;
+const exhibitRevision=createHash('sha256').update(exhibitFiles.map(file=>readFileSync('public/exhibits/cpu-gpu/'+file,'utf8')).join('\0')).digest('hex').slice(0,12);
 const pdfPath='dist/simon-wacziarg-resume.pdf';
 const pdfRevision=existsSync(pdfPath)?createHash('sha256').update(readFileSync(pdfPath)).digest('hex').slice(0,12):'';
 const nodes = Object.fromEntries(projects.map(({slug})=>[slug,
@@ -78,6 +80,10 @@ function Document({page}:{page:Page}){
   <link rel="apple-touch-icon" sizes="180x180" href={path('/watercolor-touch-icon.png')+'?v='+iconRevision}/>
   <link rel="stylesheet" href={path('/portfolio.css')+'?v='+cssRevision}/>
   {page.path==='/'&&<link rel="stylesheet" href={path('/desk-rattle.css')+'?v='+rattleRevision}/>}
+  {page.path==='/exhibits/cpu-gpu/'&&<>
+   <link rel="stylesheet" href={path('/exhibits/cpu-gpu/style.css')+'?v='+exhibitRevision}/>
+   <script type="module" src={path('/exhibits/cpu-gpu/view.mjs')+'?v='+exhibitRevision}/>
+  </>}
   {page.path==='/about/'&&<link rel="stylesheet" href={path('/about-gallery.css')+'?v='+galleryRevision}/>}
   <script dangerouslySetInnerHTML={{__html:armPageTurn}}/>
   {page.path==='/'&&<><style>{'@media(prefers-reduced-motion:no-preference){.desk-intro:not(.tear-ready)::before{content:"";position:fixed;top:0;left:0;width:100%;height:calc(100vh + 4rem);height:calc(100lvh + 4rem);z-index:9;pointer-events:none;background:linear-gradient(155deg,#eddfc4,#e7d4b3 43%,#e4cca8 76%,#d7bc94)}}@media(pointer:coarse) and (prefers-reduced-motion:no-preference){.desk-intro:not(.tear-ready)::before{position:absolute;height:calc(100lvh + 84px);background:var(--bg)}}'}</style><script dangerouslySetInnerHTML={{__html:armPaperRip}}/></>}

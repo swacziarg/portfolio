@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-const routes=['/','/about/','/projects/','/projects/shotz/','/projects/trace/','/experience/','/writing/','/resume/','/contact/'];
+const routes=['/','/about/','/projects/','/projects/shotz/','/projects/trace/','/experience/','/exhibits/cpu-gpu/','/writing/','/resume/','/contact/'];
 const base=process.env.SITE_BASE || (process.env.SITE_URL?new URL(process.env.SITE_URL).pathname:'/');
 const own=(ref)=>ref.startsWith(base)?ref.slice(base.length):null;
 const read=(route)=>readFileSync(join('dist',route.replace(/^\//,'')+(route.endsWith('/')?'index.html':'')),'utf8');
@@ -25,7 +25,11 @@ for (const route of routes) {
   assert.match(html,/<meta name="twitter:image" content="[^"]*media\/watercolor-share\.png"/);
   assert.match(html,/<link rel="icon" type="image\/png" sizes="32x32" href="[^"]*watercolor-icon-32\.png\?v=[a-f0-9]{12}"/);
   assert.match(html,/<link rel="apple-touch-icon" sizes="180x180" href="[^"]*watercolor-touch-icon\.png\?v=[a-f0-9]{12}"/);
-  assert.doesNotMatch(html,/<script\b[^>]*\bsrc=/);
+  if(route==='/exhibits/cpu-gpu/'){
+   assert.equal((html.match(/<script\b[^>]*\bsrc=/g)||[]).length,1);
+   assert.match(html,/<script type="module" src="[^"]*exhibits\/cpu-gpu\/view\.mjs\?v=/);
+   assert.match(main,/<noscript>[^]*?read directly from system RAM/);
+  }else assert.doesNotMatch(html,/<script\b[^>]*\bsrc=/);
   assert.doesNotMatch(html,/Lorem ipsum|TODO_PLACEHOLDER|coming soon/i);
   const canonical=extract(html,/<link rel="canonical" href="([^"]+)"/);
   if(index) {
