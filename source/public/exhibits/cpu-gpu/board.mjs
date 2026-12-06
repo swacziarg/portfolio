@@ -19,7 +19,7 @@ export function drawStore(root,id,mode){
     card.toggleAttribute('data-unused',mode!=='explore'&&!own);
   }
   for(const edge of root.querySelectorAll('[data-edge]'))edge.toggleAttribute('data-connected',mode==='explore'?links.some(link=>link.id===edge.dataset.edge):mode==='join'&&edge.dataset.edge!=='customer-order');
-  take(root,'entity-info').textContent=mode==='join'?'Orders link to products through order items.':mode==='query'?'Only Orders is needed for this question.':id?schema[id].note:'Tap a group to trace its links.';
+  take(root,'entity-info').textContent=mode==='join'?'Orders link to products through order items.':mode==='query'?'Only Orders is needed for this question.':id?schema[id].note:'Tap a table to see how it connects.';
 }
 
 export const duration=n=>Number(n.toFixed(1)).toLocaleString('en-US')+' ms';
@@ -201,6 +201,71 @@ export function comparisonInput(plan,metric,limit){
   return {node:figure,frame(step){piece.toggleAttribute('data-current',step?.kind==='copy'||step?.kind==='reuse');}};
 }
 
+// The branches correspond to the model's simultaneous slots, not a serial route.
+function makeOrderFlow(plan){
+  const graphic=make('div','qp-order-flow');
+  graphic.setAttribute('aria-hidden','true');
+  const svg=(name,attrs={})=>{
+    const el=document.createElementNS('http://www.w3.org/2000/svg',name);
+    for(const [key,value] of Object.entries(attrs))el.setAttribute(key,String(value));
+    return el;
+  };
+  const gpu=plan.device==='gpu';
+  const canvas=svg('svg',{viewBox:'0 0 260 104',preserveAspectRatio:'none'});
+  const origin=gpu?67:20, destination=244;
+  const transfer=svg('path',{d:'M19 52H67',class:'qp-transfer-wire'});
+  const transferPacket=svg('circle',{r:3,cy:52,class:'qp-transfer-token'});
+  const directTip=svg('path',{d:'M62 48l5 4-5 4',class:gpu?'qp-transfer-wire':'qp-direct-wire'});
+  if(gpu)canvas.append(transfer,directTip,transferPacket);
+  else canvas.append(svg('path',{d:'M19 52H67',class:'qp-direct-wire'}),directTip);
+  canvas.append(svg('path',{d:'M67 52H86',class:'qp-intake-wire'}));
+  const rows=Array.from({length:gpu?machine.gpuWorkers:machine.cpuWorkers},(_,i)=>{
+    const x=165, y=gpu?9+i*10.75:18+i*34;
+    const start=86, bend=(start+x)/2, end=x-12;
+    const wire=svg('path',{d:'M'+start+' 52 C'+bend+' 52 '+bend+' '+y+' '+end+' '+y,class:'qp-worker-in'});
+    const travel=svg('circle',{r:2.6,class:'qp-worker-packet'});
+    const out=svg('path',{d:'M'+(x+10)+' '+y+' C'+(x+36)+' '+y+' '+(destination-18)+' 52 '+destination+' 52',class:'qp-worker-out'});
+    const worker=make('span','qp-processor','');
+    worker.style.left=x/260*100+'%';worker.style.top=y/104*100+'%';
+    return {x,y,start,bend,end,wire,out,travel,worker};
+  });
+  canvas.append(...rows.map(obj=>obj.out),...rows.map(obj=>obj.wire),...rows.map(obj=>obj.travel));
+  const start=make('i','qp-flow-node qp-flow-input');
+  const intake=make('i','qp-flow-node qp-flow-intake');
+  intake.style.left=origin===20?'26%':origin/260*100+'%';
+  const sink=make('i','qp-flow-node qp-flow-sink');
+  graphic.append(canvas,start,intake,sink,...rows.map(obj=>obj.worker));
+  const captions=make('div','qp-flow-labels');
+  captions.append(make('span','','Orders'),make('span','',gpu?'GPU memory':'Direct read'),make('strong','',rows.length+' workers'),make('span','','Done'));
+  const wrapper=make('div','qp-order-path');
+  wrapper.append(graphic,captions);
+  function frame(kind,step,ratio){
+    const work=kind==='filter'||kind==='sort';
+    const units=work?step.units:[];
+    graphic.dataset.flow=kind;
+    if(gpu){
+      transfer.toggleAttribute('data-active',kind==='copy');
+      directTip.toggleAttribute('data-active',kind==='copy');
+      transferPacket.style.visibility=kind==='copy'?'visible':'hidden';
+      transferPacket.setAttribute('cx',String(19+(67-19)*ratio));
+    }
+    for(const [i,row] of rows.entries()){
+      const unit=units[i], active=Boolean(unit);
+      row.worker.toggleAttribute('data-active',active);
+      row.wire.toggleAttribute('data-active',active);
+      row.out.toggleAttribute('data-active',active&&ratio>.72);
+      row.travel.style.visibility=active&&ratio<.75?'visible':'hidden';
+      const t=Math.min(1,ratio/.7), u=1-t;
+      row.travel.setAttribute('cx',String(u*u*u*row.start+3*u*u*t*row.bend+3*u*t*t*row.bend+t*t*t*row.end));
+      row.travel.setAttribute('cy',String((u*u*u+3*u*u*t)*52+(3*u*t*t+t*t*t)*row.y));
+      const label=unit?'$'+unit.total:'';
+      if(row.worker.textContent!==label)row.worker.textContent=label;
+      row.worker.style.setProperty('--done',String(Math.round(ratio*100))+'%');
+    }
+  }
+  return {wrapper,frame};
+}
+
 // One diagram per plan, driven by the same ordered steps as its score.
 export function makeDemonstration(plan,label,hot,{rows=false,input=null}={}){
   const panel=make('section','qz-demo');
@@ -210,21 +275,11 @@ export function makeDemonstration(plan,label,hot,{rows=false,input=null}={}){
   header.append(make('h3','',label));
   if(!rows)header.append(elapsed);
   header.append(badge);
-  const source=make('div','qz-source');
-  source.append(make('span','','Input'),make('strong','',String(plan.source.length)));
-  const path=make('div','qz-path');
-  const link=make('div','qz-link');
-  const packets=Array.from({length:3},()=>make('i',''));
-  link.append(...packets);
-  const caption=make('small','');
-  path.append(link,caption);
-  const tray=make('div','qz-worktray');
-  const workerCount=plan.device==='gpu'?machine.gpuWorkers:machine.cpuWorkers;
-  tray.append(make('strong','qp-worker-count',workerCount+' at a time'));
-  const slots=Array.from({length:workerCount},()=>make('i',''));
-  const workers=make('div','qz-workers');workers.append(...slots);
-  const output=make('small','');
-  tray.append(workers,output);
+  const flow=makeOrderFlow(plan);
+  const reading=make('div','qp-flow-reading');
+  const caption=make('strong','');
+  const output=make('span','');
+  reading.append(caption,output);
   const info=make('p','qz-state');
   const critical=make('p','qz-critical',hot);
   panel.dataset.device=plan.device;
@@ -233,7 +288,7 @@ export function makeDemonstration(plan,label,hot,{rows=false,input=null}={}){
     resultRows.setAttribute('aria-hidden','true');
     resultRows.append(...plan.source.map(row=>make('i','', '$'+row.total)));
   }
-  panel.append(header,source,path,tray);
+  panel.append(header,flow.wrapper,reading);
   if(resultRows)panel.append(resultRows);
   panel.append(info,critical);
   if(input)panel.append(input.node);
@@ -247,19 +302,11 @@ export function makeDemonstration(plan,label,hot,{rows=false,input=null}={}){
     input?.frame(step,ratio);
     assign(badge,kind==='done'?'Done':kind==='copy'?'Waiting':kind==='filter'?'Checking':kind==='launch'?'Starting':kind==='prepare'?'Preparing':kind==='return'?'Returning':'Working');
     assign(elapsed,duration(time));
-    assign(source.querySelector('strong'),String(kind==='prepare'&&step.after?Math.round(step.before+(step.after-step.before)*ratio):plan.checked)+' orders');
-    assign(caption,kind==='copy'?'Copy '+step.index+' of '+step.batches:plan.device==='cpu'?'No GPU copy':kind==='reuse'?'Already in GPU memory':kind==='launch'?'Starting GPU workers':kind==='return'?'Return answer':kind==='prepare'?'Reducing input':kind==='done'?'Input complete':'GPU has the input');
-    for(const [i,packet] of packets.entries()){
-      const visible=kind==='copy'||kind==='return';
-      packet.hidden=!visible;
-      if(visible){
-        const x=(ratio+i*.19)%1;
-        packet.style.left=((kind==='return'?1-x:x)*92+2)+'%';
-      }
-    }
+    flow.frame(kind,step,ratio);
     const active=kind==='filter'||kind==='sort'?step.units.length:0;
-    workers.style.setProperty('--qz-work',String(Math.round(ratio*100))+'%');
-    for(const [i,slot] of slots.entries())slot.toggleAttribute('data-working',i<active);
+    assign(caption,kind==='copy'?'Copy '+step.index+' / '+step.batches:
+      kind==='launch'?'Starting workers':kind==='reuse'?'Use saved rows':kind==='prepare'?'Prepare input':
+      kind==='filter'?active+' checking together':kind==='return'?'Return results': kind==='done'?'Finished':'Working');
     const checked=plan.steps.filter(s=>(s.kind==='filter'||s.kind==='sort')&&s.end<=time).reduce((n,s)=>n+s.units.length,0);
     if(resultRows){
       const activeIds=new Set(kind==='filter'?step.units.map(unit=>unit.id):[]);
@@ -269,10 +316,10 @@ export function makeDemonstration(plan,label,hot,{rows=false,input=null}={}){
         cell.dataset.row=completed.has(id)?(completed.get(id)?'match':'rejected'):activeIds.has(id)?'active':'waiting';
       }
     }
-    assign(output,kind==='copy'?'Workers idle':checked+' / '+plan.checked+' checked');
+    assign(output,(kind==='copy'?'Workers idle':checked+' / '+plan.checked+' checked'));
     assign(info,kind==='done'?plan.total+' matches · done':
-      kind==='copy'?'Workers are waiting for data.':
-      kind==='filter'?'Checking '+active+' at once':
+      kind==='copy'?'GPU workers cannot start until the copy arrives.':
+      kind==='filter'?'One order per lit worker.':
       names[kind]??kind);
   }
   frame(0);

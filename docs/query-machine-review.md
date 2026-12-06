@@ -39,3 +39,24 @@ orders it contains; other copies are separate trips, not simultaneous occupancy.
 Each pass was rebuilt and run through the browser, including the opening, tray
 puzzle, comparison states, and workload scoring. The timings are simulated;
 they are not hardware benchmarks.
+
+## Guided copy, worker flows, and factory
+
+- Replaced the first tray exercise's simultaneous dragging and guessing with three clear actions: keep West, keep ID and Total, run. The original remains directly above the GPU copy and the same simulated answer now takes five, then two, then one trip. Inspecting individual trips is optional.
+- Put animated, model-driven flow diagrams above the comparison timelines. The small example shows three CPU orders being checked while the GPU waits on transfer, then six GPU branches active together. Each filled worker represents a distinct order in that wave. The modeled machine supports up to three CPU or nine GPU workers.
+- Redesigned the workload in five rounds: illustrated machine lanes; a one-job routing tutorial; sequential dispatch and visible completion; active workers and a retained GPU-memory indicator; then selectable job tickets and a bottleneck hint after scoring. The workload still uses the same correctness and timing model.
+
+## Ten whole-exhibit rounds after integration
+
+1. Added a chapter label, consistent navigation names and a direct route back to the copy puzzle.
+2. Made the entry question, its result, and the next action use the same plain language.
+3. Put the actual number of orders in the selected GPU trip beside the cell count.
+4. Clarified the direction of the flow into the worker branches and distinguished the input node.
+5. Separated primary playback and secondary time inspection; replay and scrub controls say what they do.
+6. Tied the status beneath each machine to the visible workers and orders, including an explicit reason for idle GPU slots.
+7. Matched the factory's hierarchy and spacing to the comparison instead of treating it as another app.
+8. Rebalanced mobile heading, flow height, and touch targets at narrow widths.
+9. Improved keyboard focus and reduced-motion handling across the controls.
+10. Made results and next steps more prominent, with a plain-language explanation of what the timings mean.
+
+The combined build was run from opening to a scored factory shift after each round. The browser review checked the actual source and GPU cell counts, reachable comparison states, active worker branches, both introductory factory routes, the dispatched tickets, completed results, and horizontal overflow.

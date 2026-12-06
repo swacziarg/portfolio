@@ -349,3 +349,162 @@ button[data-guide]{outline:2px solid #8a5c2c;outline-offset:2px}
 .qz-explain strong { font-size:.93rem;margin-bottom:.13rem }
 .query-lab .qp-copy-picker button { min-height:40px }
 @media(max-width:350px){.qp-copy-picker { gap:2px }.query-lab .qp-copy-picker button { min-width:30px }}
+
+/* One decision at a time; the two copies stay in the same place. */
+.qp-pack-actions { display:flex;align-items:center;gap:.42rem;margin:.5rem 0 .65rem;flex-wrap:wrap }
+.qp-pack-actions button { min-height:42px }
+.qp-guided-pack { max-width:38rem }
+.qp-guided-pack .qp-original-order i { height:6px }
+.qp-guided-pack .qz-cells { grid-template-columns:repeat(12,minmax(0,1fr));gap:3px }
+.qp-field-key { display:flex;align-items:center;flex-wrap:wrap;gap:.2rem .62rem;margin:.35rem 0 .21rem }
+.qp-field-chip { font-size:.74rem;font-weight:650 }
+.qp-field-chip::before { content:'';display:inline-block;width:.52em;height:.52em;border-radius:1px;margin-right:.27em;background:var(--field,#b98b60) }
+.qp-field-chip[data-field=id] { --field:#61869a }
+.qp-field-chip[data-field=region] { --field:#ab8eaa }
+.qp-field-chip[data-field=total] { --field:#71936a }
+.qp-field-chip[data-left] { text-decoration:line-through;color:var(--muted) }
+.qp-field-chip[data-left]::before { opacity:.42 }
+.qp-guided-pack .qp-trip-line { align-items:start }
+.qp-guided-pack .qp-trip-line details { font-size:.78rem;text-align:right }
+.qp-guided-pack .qp-trip-line summary { cursor:pointer;min-height:30px }
+
+/* A live fan-out: each filled worker is a separate order checked in the same wave. */
+.qp-order-path { margin:.4rem 0 }
+.qp-order-flow { position:relative;height:clamp(5.15rem,10vw,7rem);border:1px solid #c8b99e;border-radius:3px;background:#eee3cb;overflow:hidden;--flow-ink:#426781;--flow-pale:#dde8ec }
+[data-device=gpu] .qp-order-flow { --flow-ink:#456d46;--flow-pale:#e1ebd4 }
+.qp-order-flow svg { position:absolute;width:100%;height:100%;inset:0 }
+.qp-order-flow path { fill:none;stroke:#9a9079;stroke-width:1.3;vector-effect:non-scaling-stroke }
+.qp-order-flow .qp-worker-out { stroke:#b8aa91 }
+.qp-order-flow [data-active] { stroke:var(--flow-ink);stroke-width:2.3 }
+.qp-order-flow .qp-transfer-wire[data-active],.qp-order-flow .qp-transfer-token { stroke:#995623;fill:none }
+.qp-order-flow .qp-transfer-token { fill:#ab672f }
+.qp-order-flow .qp-worker-packet { fill:var(--flow-ink);stroke:#fcf6e7;stroke-width:.6 }
+.qp-flow-node,.qp-processor { position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);border:1px solid #a3987f;background:#faf0d8;border-radius:2px }
+.qp-flow-node { top:50%;width:.57rem;height:.83rem }
+.qp-flow-input { left:7.3% }
+.qp-flow-sink { left:93.8%;border-radius:50%;width:.55rem;height:.55rem }
+.qp-flow-intake { width:.72rem;height:1.03rem }
+[data-flow=copy] .qp-flow-intake { border-color:#995623;background:#f0c999 }
+[data-flow=done] .qp-flow-sink { background:#c5daba;border-color:#5d7f50 }
+.qp-processor { width:11.6%;height:22%;font-size:clamp(.58rem,1.1vw,.74rem);font-weight:740;line-height:1;white-space:nowrap }
+.qp-processor[data-active] { color:#132c23;border-color:var(--flow-ink);background:linear-gradient(90deg,var(--flow-pale) var(--done,0%),#fff3dc 0) }
+.qp-flow-labels { display:grid;grid-template-columns:1fr 1.4fr 1.7fr .54fr;gap:.13rem;align-items:baseline;margin-top:.14rem;font-size:.68rem }
+.qp-flow-labels>:nth-child(3) { text-align:center }
+.qp-flow-labels>:last-child { text-align:right }
+.qp-flow-reading { display:flex;justify-content:space-between;gap:.2rem;margin:.27rem 0;font-size:.74rem;line-height:1.18 }
+.qp-flow-reading span { color:var(--muted);text-align:right }
+@media(max-width:550px) {
+ .qz-panes[data-panes] { grid-template-columns:minmax(0,1fr) }
+ .qz-result-rows { grid-template-columns:repeat(6,minmax(0,1fr)) }
+ .qz-demo .qz-state { min-height:0 }
+}
+.qp-order-flow { height:clamp(7.8rem,15vw,9rem) }
+[data-device=gpu] .qp-processor { height:9%;width:15% }
+[data-device=cpu] .qp-processor { height:17%;width:15% }
+/* The workload is a dispatch board. Numbered orders move over the two belts. */
+.qp-factory .qp-factory-frame{margin:.7rem 0;border:1px solid #bdac8b;background:#f7edd8;overflow:hidden}
+.qp-factory-belt{position:relative;height:12rem;isolation:isolate;background:radial-gradient(#cbbb9c .65px,transparent .85px) 0 0/12px 12px}
+.qp-factory-pipes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.qp-factory-pipes path{fill:none;stroke:#b9ab8f;stroke-width:5;stroke-dasharray:3 5;vector-effect:non-scaling-stroke}
+.qp-factory-input,.qp-factory-output{position:absolute;left:50%;transform:translateX(-50%);background:#f8efd9;border:1px solid #ad9776;padding:.14rem .4rem;font-size:.72rem;font-weight:750;white-space:nowrap;z-index:1}
+.qp-factory-input{top:3px}.qp-factory-output{bottom:4px}
+.qp-factory-machines{position:absolute;inset:26% 3% auto;display:grid;grid-template-columns:1fr 1fr;gap:5%}
+.qp-factory-machine{position:relative;min-width:0;min-height:4.74rem;text-align:center;border:1px solid #8ba5a8;border-top:3px solid #456a72;background:#e6eded;padding:.19rem .12rem .17rem}
+.qp-factory-machine[data-machine=gpu]{border-color:#93a181;border-top-color:#637d55;background:#e9ecdb}
+.qp-factory-machine strong,.qp-factory-machine small{display:block}
+.qp-factory-machine strong{font-size:.83rem;line-height:1.1}
+.qp-factory-machine small{font-size:.66rem;line-height:1.15;margin-top:.18rem}
+.qp-machine-slots{display:flex;justify-content:center;gap:2px;margin-top:.21rem}
+.qp-machine-slots i{width:clamp(6px,2vw,13px);height:.66rem;border:1px solid currentColor;background:#fcf5e6;color:#59767a}
+[data-machine=gpu] .qp-machine-slots i{color:#637553}
+.qp-factory-readout{min-height:2.45rem;padding:.22rem .49rem;border-top:1px solid #c9b99f;display:flex;justify-content:space-between;gap:.35rem;align-items:center}
+.qp-factory-readout p{font-size:.79rem;line-height:1.2;font-weight:690;margin:0}
+.qp-belt-packet{position:absolute;z-index:2;left:50%;top:12%;transform:translate(-50%,-50%);display:grid;place-items:center;width:1.19rem;height:1.19rem;background:#f2ce84;border:1px solid #795628;color:#4d331c;font-size:.69rem;font-weight:760;border-radius:2px;pointer-events:none}
+.qp-belt-packet[hidden]{display:none}
+
+/* First job: the CPU and GPU take different physical routes through the board. */
+.qp-factory-belt[data-route=cpu] .qp-belt-cpu{stroke:#52747c}
+.qp-factory-belt[data-route=gpu] .qp-belt-gpu{stroke:#688558}
+.qp-factory-belt[data-phase=copy] .qp-belt-gpu,.qp-factory-belt[data-phase=return] path{stroke-dasharray:5 4}
+.qp-machine-slots i[data-occupied]{background:currentColor}
+.qp-factory-readout button{min-height:36px;flex:none;font-size:.71rem}
+
+/* A running shift has a single job token and an accumulating result rack. */
+.qp-factory-output{border-style:solid;border-bottom-width:3px}
+.qp-factory-belt[data-phase=done] .qp-factory-output{background:#dce6cf;border-color:#718761}
+.qp-factory-belt[data-phase=done] .qp-belt-packet{visibility:hidden}
+.qp-factory-belt[data-route] .qp-factory-machine[data-active]{outline:2px solid #7e8c66;outline-offset:2px}
+/* Memory retained from earlier jobs, rather than an invented occupancy count. */
+.qp-cache-meter{display:block;height:.37rem;width:64%;margin:.25rem auto 0;border:1px solid #839376;background:linear-gradient(90deg,#778a5b var(--fill,0%),#fbf4e5 0)}
+.qp-cache-meter[data-reuse]{outline:1px solid #668553;outline-offset:1px}
+
+/* Every ticket is a jump to its job. In flight, the strip doubles as the shift progress. */
+.qp-dispatch-tickets:not([hidden]){list-style:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:.35rem .49rem;margin:0;border-bottom:1px solid #c9b99f}
+.qp-dispatch-tickets li{min-width:0}
+.query-lab .qp-dispatch-tickets button{width:100%;min-height:38px;display:flex;align-items:center;justify-content:center;gap:clamp(.13rem,.65vw,.3rem);padding:0 .13rem;border-style:solid;border-bottom-width:2px}
+.qp-dispatch-tickets li[data-route=cpu] button{background:#e5eded;border-color:#91a8ae;color:#325159}
+.qp-dispatch-tickets li[data-route=gpu] button{background:#e5ebd9;border-color:#94a27f;color:#3e5737}
+.qp-dispatch-tickets li[data-running] button{background:#f2d497;border-color:#a47134;color:#57391c}
+.qp-dispatch-tickets li[data-done] button{border-bottom-color:#54774c}
+.qp-dispatch-tickets button strong{font-size:.83rem}
+.qp-dispatch-tickets button small{font-size:.62rem;line-height:1}
+.qp-factory-bottleneck{display:block;color:var(--muted);font-size:.78rem}
+.qp-factory-history{font-size:.83rem;margin:.63rem 0}
+.qp-factory-history summary{cursor:pointer}
+
+/* Whole exhibit round 1. */
+.qp-eyebrow { letter-spacing:.105em }
+.query-lab .qz-nav button[aria-pressed=true] { border-bottom:3px solid #657456 }
+
+/* Whole exhibit round 2. */
+.qp-filter-output { padding-left:.55rem }
+.qp-filter-output [data-pass-copies] { flex:1 }
+.qz-intro-orders .qz-tile { font-variant-numeric:tabular-nums }
+
+/* Whole exhibit round 3. */
+.qp-trip-line [data-copy-order-count] { display:block;color:var(--muted);font-size:.73rem;margin-top:.09rem }
+.qp-guided-pack .qp-regions span { font-size:.79rem }
+
+/* Whole exhibit round 4. */
+.qp-order-flow path { stroke-linecap:round;stroke-linejoin:round }
+.qp-flow-input { box-shadow:2px -2px 0 -1px #b5a585,3px -3px 0 -1px #796d55 }
+
+/* Whole exhibit round 5. */
+.qp-cause-track { border-top:2px solid #bdb398 }
+.qz-scrub { padding:.49rem .56rem }
+.qz-scrub input { margin:.42rem 0 }
+
+/* Whole exhibit round 6. */
+.qp-flow-reading strong { color:#344636 }
+.qp-flow-reading span { font-variant-numeric:tabular-nums }
+.qz-demo-head h3 { font-size:.98rem }
+
+/* Whole exhibit round 7. */
+.qm-workload .qp-factory-belt { margin-top:.56rem;border-top:3px solid #657456 }
+.qm-workload .qz-first-job { margin-top:.75rem;padding:.66rem }
+.qm-workload .qz-constraint { line-height:1.5 }
+.qm-workload .qp-scoreboard { margin-top:.59rem }
+
+/* Whole exhibit round 8. */
+@media(max-width:440px) {
+  .qm-head h1 { font-size:clamp(1.98rem,10vw,2.7rem) }
+  .query-lab .qz-nav button { padding-inline:.35rem }
+  .qp-flow-labels { font-size:.7rem }
+  .qp-order-flow { height:7.65rem }
+  .qz-beats { padding-block:.35rem }
+  .query-lab .qz-beats button { min-height:42px }
+  .qp-guided-pack .qp-trip-line summary { min-height:36px }
+}
+
+/* Whole exhibit round 9. */
+.query-lab :is(input,select):focus-visible { outline:2px solid var(--blue);outline-offset:3px }
+.query-lab button:disabled { opacity:.54 }
+.query-lab :is(button,summary,a){ -webkit-tap-highlight-color:transparent }
+@media(prefers-reduced-motion:reduce) {
+ .qp-original-order i { transition:none }
+}
+
+/* Whole exhibit round 10. */
+.qz-explain { border-left-width:4px;padding:.51rem .59rem }
+.qz-navigation { border-top:1px solid var(--line);padding-top:.56rem;margin-top:.75rem }
+.qm-model-note { line-height:1.25 }

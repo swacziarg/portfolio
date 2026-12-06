@@ -21,6 +21,7 @@ export function mount(root){
   function show(name,{focus=true}={}){
     cancelAnimationFrame(playback);
     page=name;
+    take(root,'chapter').textContent={intro:'01 / 04 · Store',lab:'02 / 04 · GPU copy',lesson:'03 / 04 · Compare',game:'04 / 04 · Factory'}[name];
     for(const [key,node] of Object.entries(pages))node.hidden=key!==page;
     take(root,'store').hidden=page!=='intro';
     nav.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.mode===page)));
@@ -56,7 +57,7 @@ export function mount(root){
     take(root,'example-output').hidden=false;
     take(root,'example-answer').textContent=demo.total+' orders match.';
     exampleShown=true;
-    example.textContent='Next: pack a GPU copy →';
+    example.textContent='Next: fit a GPU copy →';
   };
   mountMemoryLab(pages.lab,{
     solved:()=>{packSolved=true;},
@@ -74,7 +75,7 @@ export function mount(root){
     const scale=take(root,'scale');
     scale.hidden=index>1;
     for(const button of scale.children)button.setAttribute('aria-pressed',String(button.dataset.size===item.size));
-    take(root,'back').textContent=index===0?'← Store':'← '+lessons[index-1].title;
+    take(root,'back').textContent=index===0?'← GPU copy':'← '+lessons[index-1].title;
     take(root,'next').textContent=index===lessons.length-1?'Optimize workload →':lessons[index+1].title+' →';
     take(root,'evidence').hidden=true;
     lessonCards.replaceChildren();
@@ -121,7 +122,8 @@ export function mount(root){
     breakdown.append(...plans.map((plan,i)=>drawCard(plan,item.options[i].label,item.metric,max,plan.end===min)));
     detail.append(breakdown);
     const track=comparisonTrack(plans,item.options.map(option=>option.label));
-    lessonCards.replaceChildren(track.chart,...demos.map(demo=>demo.panel),detail);
+    reveal.textContent='Restart both';
+    lessonCards.replaceChildren(...demos.map(demo=>demo.panel),track.chart,detail);
     function renderFrame(time){
       for(const demo of demos)demo.frame(time);
       track.frame(time);
@@ -228,13 +230,153 @@ export function mount(root){
     if(reduced.matches){seek(max);stopPlayer();return;}
     seek(0);startPlayer();
   };
-  take(root,'back').onclick=()=>{if(index===0)show('intro');else{index--;show('lesson');}};
+  take(root,'back').onclick=()=>{if(index===0)show('lab');else{index--;show('lesson');}};
   take(root,'next').onclick=()=>{if(index===lessons.length-1)show('game');else{index++;show('lesson');}};
 
   const list=take(root,'jobs'), detail=take(root,'job-detail'), score=take(root,'queue-score');
   const scoreBoard=take(root,'scoreboard');
+  const factory=take(root,'factory-belt'), factoryPacket=take(root,'factory-packet');
+  const factoryPhase=take(root,'factory-phase'), factoryOutput=take(root,'factory-output');
+  const factoryMemory=take(root,'factory-memory'), factorySkip=take(root,'factory-skip');
+  const cacheMeter=take(root,'cache-meter'), ticketList=take(root,'dispatch-tickets');
+  const factoryPaths={
+    cpu:factory.querySelector('.qp-belt-cpu'),
+    gpu:factory.querySelector('.qp-belt-gpu'),
+  };
+  const factoryMachines=[...factory.querySelectorAll('[data-machine]')];
+  let factoryFrame=0;
+  function showSavedCopy(cache,{reuse=false}={}){
+    cacheMeter.style.setProperty('--fill',(cache?.cells??0)/costs.capacityCells*100+'%');
+    cacheMeter.toggleAttribute('data-reuse',reuse);
+    factoryMemory.textContent=cache?cache.cells+' cells saved'+(reuse?' · reused':''):'No saved copy';
+  }
+  function paintFactory(device,kind,fraction,num,work=0){
+    factory.dataset.route=device;
+    factory.dataset.phase=kind;
+    for(const machine of factoryMachines){
+      const active=machine.dataset.machine===device;
+      machine.toggleAttribute('data-active',active&&['lookup','filter','sort','launch'].includes(kind));
+      for(const [i,slot] of [...machine.querySelectorAll('i')].entries()){
+        slot.toggleAttribute('data-occupied',active&&i<work);
+      }
+    }
+    const line=factoryPaths[device];
+    if(!line)return;
+    const point=line.getPointAtLength(line.getTotalLength()*fraction);
+    factoryPacket.hidden=false;
+    factoryPacket.textContent=String(num);
+    factoryPacket.style.left=point.x/4+'%';
+    factoryPacket.style.top=point.y/1.86+'%';
+  }
+  function showFirstTrip(plan){
+    cancelAnimationFrame(factoryFrame);
+    const finish=()=>{
+      paintFactory(plan.device,'done',1,1);
+      factoryPhase.textContent=plan.device==='gpu'?'GPU used a copy to find the order.':'CPU read the order directly.';
+      factoryOutput.textContent='1 result';
+      factorySkip.hidden=true;
+    };
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return;}
+    const start=performance.now();
+    factorySkip.hidden=false;
+    factorySkip.onclick=()=>{cancelAnimationFrame(factoryFrame);finish();};
+    factoryOutput.textContent='Results';
+    const travel=now=>{
+      const progress=Math.min(1,(now-start)/(plan.device==='gpu'?1130:690));
+      if(progress===1){finish();return;}
+      const phase=progress<.42?(plan.device==='gpu'?'copy':'lookup'):progress<.78?'filter':'return';
+      const fraction=progress<.42?progress/.42*.38:progress<.78?.38+(progress-.42)/.36*.24:.62+(progress-.78)/.22*.38;
+      paintFactory(plan.device,phase,fraction,1,phase==='filter'||phase==='lookup'?1:0);
+      factoryPhase.textContent=progress<.42?(plan.device==='gpu'?'Copying the order to the GPU.':'CPU is looking up order #3.'):'Finding order #3.';
+      factoryFrame=requestAnimationFrame(travel);
+    };
+    factoryFrame=requestAnimationFrame(travel);
+  }
+
+  function factoryWaiting(){
+    cancelAnimationFrame(factoryFrame);
+    factoryPacket.hidden=true;factorySkip.hidden=true;
+    factory.removeAttribute('data-route');factory.removeAttribute('data-phase');
+    factoryMachines.forEach(machine=>machine.removeAttribute('data-active'));
+    factoryOutput.textContent='Results · 0 / 5';
+    factoryPhase.textContent='Set the routes, then run the shift.';
+    showSavedCopy(null);
+  }
+  function playShift(run){
+    cancelAnimationFrame(factoryFrame);
+    const count=run.records.length;
+    let active=-1,lastKind='';
+    const finish=()=>{
+      for(const ticket of ticketList.children){
+        ticket.removeAttribute('data-running');ticket.dataset.done='';
+      }
+      const final=run.records.at(-1);
+      paintFactory(final.plan.device,'done',1,count);
+      factoryOutput.textContent='Results · '+count+' / '+count;
+      factoryPhase.textContent='Shift complete. All answers verified.';
+      showSavedCopy(run.cache);
+      factorySkip.hidden=true;
+    };
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return;}
+    factorySkip.hidden=false;
+    factorySkip.onclick=()=>{
+      cancelAnimationFrame(factoryFrame);finish();
+      take(root,'run-queue').focus({preventScroll:true});
+    };
+    factoryOutput.textContent='Results · 0 / '+count;
+    for(const ticket of ticketList.children)ticket.removeAttribute('data-done');
+    const lengths=run.records.map(({plan})=>Math.max(550,Math.min(1350,plan.end/run.total*4500)));
+    const at=performance.now();
+    const phrasings={lookup:'finding row',prepare:'preparing input on CPU',evict:'clearing GPU memory',reuse:'reusing GPU copy',copy:'copying to GPU',launch:'starting GPU',filter:'checking orders',sort:'ranking orders',merge:'merging on CPU',return:'returning result'};
+    function tick(now){
+      let cursor=now-at, index=0;
+      while(index<count&&cursor>=lengths[index])cursor-=lengths[index++];
+      if(index===count||pages.game.hidden){finish();return;}
+      const {job,plan}=run.records[index];
+      const ratio=cursor/lengths[index], time=ratio*plan.end;
+      const step=plan.steps.find(piece=>piece.end>time);
+      const kind=step?.kind??'return';
+      const position=ratio<.17?ratio/.17*.37:ratio>.82?.63+(ratio-.82)/.18*.37:.37+(ratio-.17)/.65*.26;
+      paintFactory(plan.device,kind,position,index+1,step?.units?.length??(kind==='lookup'?1:0));
+      if(index!==active||kind!==lastKind){
+        const saved=plan.evicted&&(!step||kind!=='evict')?null:run.records[index-1]?.plan.nextCache;
+        showSavedCopy(saved,{reuse:plan.warm});
+      }
+      if(index!==active){
+        active=index;factoryOutput.textContent='Results · '+index+' / '+count;
+        for(const [i,ticket] of [...ticketList.children].entries()){
+          ticket.toggleAttribute('data-running',i===index);
+          ticket.toggleAttribute('data-done',i<index);
+        }
+      }
+      if(kind!==lastKind||ratio<.03){
+        lastKind=kind;
+        factoryPhase.textContent=(index+1)+' / '+count+' · '+job.name+': '+(phrasings[kind]??'running')+'.';
+      }
+      factoryFrame=requestAnimationFrame(tick);
+    }
+    factoryFrame=requestAnimationFrame(tick);
+  }
   const shortTime=n=>n>=1000?(n/1000).toFixed(2)+' s':duration(n);
+  function drawTickets(){
+    ticketList.replaceChildren(...queue.map((job,index)=>{
+      const item=make('li','');
+      const route=routesFor(job)[settings[job.id]??0].device;
+      item.dataset.route=route;
+      const button=make('button','','');
+      button.type='button';button.setAttribute('aria-label','Job '+(index+1)+': '+job.name+', '+route.toUpperCase());
+      button.append(make('strong','',String(index+1)),make('small','',route.toUpperCase()));
+      button.onclick=()=>{
+        const machine=list.children[index].querySelector('button[aria-pressed=true]');
+        machine.focus({preventScroll:true});
+        machine.scrollIntoView({block:'nearest'});
+      };
+      item.append(button);return item;
+    }));
+  }
   function planChanged(){
+    factoryWaiting();
+    drawTickets();
     scoreBoard.hidden=true;
     for(const node of list.querySelectorAll('[data-job-state]'))node.replaceChildren();
     detail.hidden=true;
@@ -252,13 +394,14 @@ export function mount(root){
       const route=first.dataset.firstRoute;
       const job=jobs[0], plan=planQuery(job,{device:route});
       settings[job.id]=route==='cpu'?0:1;
+      showFirstTrip(plan);
       for(const button of root.querySelectorAll('[data-first-route]'))button.setAttribute('aria-pressed',String(button===first));
       take(root,'first-score').textContent=plan.correct?'Found it in '+duration(plan.end)+' on '+route.toUpperCase()+'. '+(route==='gpu'?'This route also copied the row and started the GPU.':'No GPU copy needed.'):'This route did not return the expected row.';
       take(root,'open-queue').hidden=false;
     };
   }
   take(root,'open-queue').onclick=()=>{
-    drawQueue();
+    factoryWaiting();drawQueue();drawTickets();ticketList.hidden=false;
     take(root,'first-job').hidden=true;
     take(root,'full-queue').hidden=false;
     list.querySelector('button:enabled').focus({preventScroll:true});
@@ -282,14 +425,21 @@ export function mount(root){
       inspect.onclick=()=>{drawJob(detail,job,plan);detail.scrollIntoView({block:'nearest'});};
       cell.replaceChildren(make('span','',shortTime(plan.end)+(plan.warm?' · GPU copy reused':'')),inspect);
     }
+    const slowest=run.records.reduce((largest,record)=>record.plan.end>largest.plan.end?record:largest);
     score.textContent='All five answers verified. '+(run.total===floor?'Fastest possible in this model.':run.total<baseline?'Faster than the all-CPU plan.':'Try routing a bigger job to the GPU.');
-    scoreBoard.replaceChildren(...[['This run',run.total],['CPU only',baseline],['Target',floor]].map(([label,value])=>{
+    if(run.total!==floor){
+      score.append(make('span','qp-factory-bottleneck','Longest job: '+slowest.job.name+' · '+shortTime(slowest.plan.end)+'.'));
+    }
+    scoreBoard.replaceChildren(...[['This shift',run.total],['CPU only',baseline],['Best possible',floor]].map(([label,value])=>{
       const card=make('div','');
       card.append(make('dt','',label),make('dd','',shortTime(value)));
       return card;
     }));
     scoreBoard.hidden=false;
+    playShift(run);
+    if(!reduced.matches)factory.scrollIntoView({block:'nearest'});
     detail.hidden=true;
+    take(root,'factory-history').hidden=false;
     take(root,'attempts').replaceChildren(...history.slice(0,4).map(attempt=>make('li','',shortTime(attempt.time)+' · '+attempt.summary)));
   };
   show('intro',{focus:false});

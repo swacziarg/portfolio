@@ -101,3 +101,12 @@ test('the scan explanation accounts for the whole gap and flips with input size'
   assert.deepEqual(summaries[1],{saved:2785,overhead:1263,delta:1522});
   for(const {saved,overhead,delta} of summaries)assert.equal(saved-overhead,delta);
 });
+
+test('guided GPU copy moves from five trips to two to one without changing the answer',()=>{
+  const states=[memoryPuzzle(),memoryPuzzle({early:true}),memoryPuzzle({early:true,removed:['customer','region']})];
+  assert.deepEqual(states.map(plan=>plan.batches.length),[5,2,1]);
+  assert.deepEqual(states.map(plan=>plan.batches[0].cells.length),[48,48,40]);
+  assert.deepEqual(states.map(plan=>plan.gpu.inputCells),[240,80,40]);
+  assert.deepEqual(states.map(plan=>plan.gpu.ids),Array(3).fill(states[0].cpu.ids));
+  assert.equal(states[2].gpu.total,17);
+});
