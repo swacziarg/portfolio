@@ -51,7 +51,7 @@ function FirstQuery() {
     </div>
     <div className="qz-actions">
       <button type="button" className="qm-primary" data-example disabled>Show the answer</button>
-      <button type="button" className="qm-primary" data-begin disabled>Start comparisons →</button>
+      <button type="button" className="qm-primary" data-play-memory disabled>Play the memory puzzle →</button>
     </div>
   </section>;
 }
@@ -65,10 +65,50 @@ function Comparison() {
     <div data-evidence hidden>
       <div className="qz-panes" data-panes />
       <p className="qz-explain" role="status" data-takeaway />
+      <div className="qz-scrub"><label htmlFor="qz-time">Drag through both runs <output data-clock /></label><input id="qz-time" type="range" min="0" max="1" defaultValue="0" data-scrub /><div data-snapshots className="qz-snapshots" /></div>
     </div>
     <div className="qz-navigation">
       <button type="button" data-back>← Back</button><button type="button" className="qm-primary" data-next>Next →</button>
     </div>
+  </section>;
+}
+
+function MemoryPuzzle() {
+  return <section className="qz-memory-lab" data-lab hidden aria-labelledby="qz-lab-title">
+    <p className="qz-kicker">Memory puzzle</p>
+    <h2 id="qz-lab-title" tabIndex={-1}>Make it fit in one copy.</h2>
+    <p>Count West orders over $100. The GPU has room for 48 cells. Keep the answer right.</p>
+    <div className="qz-pack">
+      <div className="qz-package">
+        <h3>Pack the input</h3>
+        <button type="button" className="qz-west" data-west aria-pressed="false">Filter to West on CPU <span data-west-count>60 rows</span></button>
+        <p>Tap a field to move it, or drag it to the other tray.</p>
+        <div className="qz-dock" data-dock="gpu">
+          <h4>Copy to GPU <small>one cell per field, per row</small></h4>
+          <div data-fields="gpu" />
+        </div>
+        <div className="qz-dock" data-dock="cpu">
+          <h4>Leave on CPU</h4>
+          <div data-fields="cpu" />
+        </div>
+      </div>
+      <div className="qz-bin">
+        <h3>GPU memory <span data-cell-count>0 / 48</span></h3>
+        <div className="qz-cells" aria-hidden="true" data-gpu-cells>{Array.from({length:48},(_,i)=><i key={i} />)}</div>
+        <div className="qz-batch-nav">
+          <button type="button" data-prev-batch aria-label="Previous copy">←</button>
+          <p data-batch-legend />
+          <button type="button" data-next-batch aria-label="Next copy">→</button>
+        </div>
+        <p className="qz-pack-metrics" data-pack-metrics />
+        <p className="qz-pack-note" data-pack-note role="status" />
+      </div>
+    </div>
+    <div className="qz-actions">
+      <button type="button" className="qm-primary" data-check-pack>Try this pack</button>
+      <button type="button" data-reset-pack>Reset pack</button>
+    </div>
+    <p className="qz-pack-result" role="status" data-pack-result />
   </section>;
 }
 
@@ -91,11 +131,12 @@ export function CpuGpu() {
     <header className="qm-head"><p>CPU vs. GPU databases</p><h1>The Query Machine</h1></header>
     <nav className="qz-nav" aria-label="Exhibit pages">
       <button type="button" data-mode="intro" aria-pressed="true" disabled>Store</button>
+      <button type="button" data-mode="lab" aria-pressed="false" disabled>Play</button>
       <button type="button" data-mode="lesson" aria-pressed="false" disabled>Compare</button>
       <button type="button" data-mode="game" aria-pressed="false" disabled>Optimize workload</button>
     </nav>
     <div data-store><Store /></div>
-    <React.Fragment><FirstQuery /><Comparison /><Workload /></React.Fragment>
+    <React.Fragment><FirstQuery /><MemoryPuzzle /><Comparison /><Workload /></React.Fragment>
     <p className="qm-model-note" data-model-note hidden>Illustrative timings for a discrete GPU. This is not a hardware benchmark. Jobs do not overlap.</p>
     <noscript><p>Enable JavaScript to explore the store and run a query.</p></noscript>
   </article>;

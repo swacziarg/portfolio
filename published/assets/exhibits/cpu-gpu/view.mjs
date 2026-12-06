@@ -1,12 +1,14 @@
 import { datasets } from './store.mjs';
 import { basic, west, lessons, jobs } from './campaign.mjs';
 import { fmt, costs, planQuery, runWorkload, routesFor, workloadFloor } from './model.mjs';
-import { take, make, duration, drawStore, drawCard, drawJob, queueRows } from './board.mjs';
+import { take, make, duration, drawStore, drawCard, drawJob, queueRows, drawSnapshot } from './board.mjs';
+
+import { mountMemoryLab } from './lab.mjs';
 
 export function mount(root){
   if(!root||root.dataset.mounted!==undefined)return;
   root.dataset.mounted='';
-  const pages={intro:take(root,'intro'),lesson:take(root,'comparison'),game:take(root,'workload')};
+  const pages={intro:take(root,'intro'),lab:take(root,'lab'),lesson:take(root,'comparison'),game:take(root,'workload')};
   const nav=[...root.querySelectorAll('[data-mode]')];
   const hint=take(root,'model-note');
   const lessonCards=take(root,'panes');
@@ -50,8 +52,9 @@ export function mount(root){
     take(root,'example-result').replaceChildren(...demo.source.filter(row=>ids.has(row.id)).map(row=>make('span','qz-tile','$'+row.total)));
     take(root,'example-answer').textContent=demo.total+' matches. Exactly $100 does not count.';
   };
-  take(root,'begin').disabled=false;
-  take(root,'begin').onclick=()=>{index=0;show('lesson');};
+  take(root,'play-memory').disabled=false;
+  take(root,'play-memory').onclick=()=>show('lab');
+  mountMemoryLab(pages.lab);
 
   function prepareLesson(){
     const item=lessons[index];
@@ -65,6 +68,7 @@ export function mount(root){
     take(root,'evidence').hidden=true;
     lessonCards.replaceChildren();
   }
+  const scrub=take(root,'scrub');
   reveal.onclick=()=>{
     const item=lessons[index];
     const plans=item.options.map(option=>{
@@ -76,6 +80,15 @@ export function mount(root){
     const agree=plans.every(plan=>plan.correct)&&JSON.stringify(plans[0].ids)===JSON.stringify(plans[1].ids);
     lessonCards.replaceChildren(...plans.map((plan,i)=>drawCard(plan,item.options[i].label,item.metric,max,plan.end===min)));
     take(root,'evidence').hidden=false;
+    scrub.max=String(Math.ceil(max));
+    scrub.value='0';
+    function renderCursor(){
+      const time=Number(scrub.value);
+      take(root,'clock').textContent=duration(time);
+      take(root,'snapshots').replaceChildren(...plans.map((plan,i)=>make('p','',item.options[i].label+': '+drawSnapshot(plan,time))));
+    }
+    scrub.oninput=renderCursor;
+    renderCursor();
     take(root,'takeaway').textContent=(agree?'Same answer: '+fmt(plans[0].total)+' matches. ':'The plans disagree; do not use these timings. ')+item.takeaway;
   };
   take(root,'back').onclick=()=>{if(index===0)show('intro');else{index--;show('lesson');}};

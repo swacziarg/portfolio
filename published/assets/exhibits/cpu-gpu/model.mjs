@@ -21,7 +21,7 @@ export function planQuery(spec, opts={}, cache=null){
   const {size,query}=spec;
   const cleared=Boolean(opts.evict&&cache);
   if(cleared)cache=null;
-  const {device='cpu',early=false,project=false,pin=false,half=false}=opts;
+  const {device='cpu',early=false,project=false,pin=false,half=false,columns=null}=opts;
   const source=datasets[size];
   const expected=matchingIds(source,query);
   const orderIndex=new Map(source.map(row=>[row.id,row]));
@@ -30,14 +30,14 @@ export function planQuery(spec, opts={}, cache=null){
   const isJoin=query.type==='join', isSort=query.type==='sort';
   const narrowed=early&&query.west?source.filter(row=>isJoin?matchPred(row):row.region==='West'):
     query.type==='lookup'?(orderIndex.has(query.id)?[orderIndex.get(query.id)]:[]):source;
-  const inputKey=size+':'+(isJoin?'join-'+(early?query.cutoff:'full'):query.type==='lookup'?'lookup-'+query.id:isSort?'sort':early&&query.west?'west':'all')+':'+(project?'thin':'full');
+  const inputKey=size+':'+(isJoin?'join-'+(early?query.cutoff:'full'):query.type==='lookup'?'lookup-'+query.id:isSort?'sort':early&&query.west?'west':'all')+':'+(columns?columns.join('-'):project?'thin':'full');
   // Joined input charges for each candidate order and its linked item/product data.
   const linksByOrder=new Map();
   if(isJoin)for(const pair of joined(narrowed))linksByOrder.set(pair.order.id,(linksByOrder.get(pair.order.id)??0)+1);
   const input=narrowed.map(row=>{
-    const cells=isJoin
+    const cells=columns?.length??(isJoin
       ? (project?(early?2:3):4)+(linksByOrder.get(row.id)??0)*(project?3:5)
-      : project?(query.west&&!early&&!isSort?3:2):4;
+      : project?(query.west&&!early&&!isSort?3:2):4);
     return {id:row.id,cells};
   });
   const inputCells=input.reduce((sum,row)=>sum+row.cells,0);
@@ -55,7 +55,7 @@ export function planQuery(spec, opts={}, cache=null){
   const add=(kind,ms,more={})=>{steps.push({kind,start:end,end:end+ms,...more});end+=ms;};
   if(query.type==='lookup')add('lookup',costs.indexProbe);
   if(evicted||cleared)add('evict',105);
-  if(!warm && (early&&query.west || project&&gpu)) add('prepare',70+(early&&query.west?source.length*3:0)+(project?narrowed.length:0),{before:source.length,after:narrowed.length,cells:inputCells});
+  if(!warm && (early&&query.west || (project||columns&&columns.length<4)&&gpu)) add('prepare',70+(early&&query.west?source.length*3:0)+(project||columns&&columns.length<4?narrowed.length:0),{before:source.length,after:narrowed.length,cells:inputCells});
   const evaluation=(batch)=>{
     const rows=batch.map(unit=>orderIndex.get(unit.id));
     const pairs=isJoin?joined(rows):null;
@@ -72,7 +72,7 @@ export function planQuery(spec, opts={}, cache=null){
     if(warm)add('reuse',130,{cells:inputCells});
     batches.forEach((batch,index)=>{
       const cells=batch.reduce((sum,row)=>sum+row.cells,0);
-      if(gpu&&!warm)add('copy',costs.copyStart+cells*costs.copyCell,{index:index+1,batches:batches.length,cells,rows:batch.length,baseline});
+      if(gpu&&!warm)add('copy',costs.copyStart+cells*costs.copyCell,{index:index+1,batches:batches.length,cells,rows:batch.length,baseline,rowIds:batch.map(row=>row.id)});
       if(gpu)add('launch',costs.launch);
       if(isSort){
         const ranked=evaluation(batch).sort(byPrice);
@@ -164,4 +164,28 @@ export function workloadFloor(jobs){
     return min;
   };
   return optimal(0,null);
+}
+
+export const packFields=[
+  {key:'id',label:'Order ID',locked:true},
+  {key:'customer',label:'Customer ID'},
+  {key:'region',label:'Region'},
+  {key:'total',label:'Total'},
+];
+
+export function memoryPuzzle({early=false,removed=[]}={}){
+  const columns=packFields.filter(field=>field.locked||!removed.includes(field.key)).map(field=>field.key);
+  const query={type:'filter',west:true,cutoff:100};
+  const spec={query,size:'warehouse'};
+  const cpu=planQuery(spec,{device:'cpu'});
+  const gpu=planQuery(spec,{device:'gpu',early,columns,half:true});
+  const missing=[];
+  if(!columns.includes('total'))missing.push('Total is needed to check the price.');
+  if(!early&&!columns.includes('region'))missing.push('Keep Region, or filter to West before copying.');
+  const batches=gpu.steps.filter(step=>step.kind==='copy').map(step=>({
+    cells:step.rowIds.flatMap(id=>columns.map((key,i)=>({key,id,first:i===0}))),
+    rows:step.rows,
+  }));
+  const valid=missing.length===0&&gpu.correct;
+  return {cpu,gpu,columns,batches,missing,valid,solved:valid&&batches.length===1};
 }

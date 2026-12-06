@@ -109,3 +109,9 @@ export function queueRows(root,jobs,settings,move,setRoute){
     return node;
   }));
 }
+
+export function drawSnapshot(plan,time){
+  const step=plan.steps.find(s=>s.end>time);
+  const checked=plan.steps.filter(s=>s.kind==='filter'&&s.end<=time).reduce((count,s)=>count+s.units.length,0);
+  return (step?names[step.kind]:'Finished')+' · '+checked+' checked';
+}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planQuery, stateAt, machine, routesFor, runWorkload, workloadFloor } from '../../public/exhibits/cpu-gpu/model.mjs';
+import { memoryPuzzle, planQuery, stateAt, machine, routesFor, runWorkload, workloadFloor } from '../../public/exhibits/cpu-gpu/model.mjs';
 import { datasets, customers, orders, items, products, matchingIds } from '../../public/exhibits/cpu-gpu/store.mjs';
 import { lessons as campaign, jobs } from '../../public/exhibits/cpu-gpu/campaign.mjs';
 
@@ -69,4 +69,17 @@ test('all selectable workload routes satisfy the independent answer and efficien
     assert.ok(plan.peak<=machine.cellCapacity);
     assert.equal(plan.steps.reduce((total,step)=>total+step.end-step.start,0),plan.end);
   }
+});
+
+test('the memory challenge reaches one copy only with the right fields and rows',()=>{
+  const initial=memoryPuzzle();
+  assert.equal(initial.batches.length,5);
+  assert.equal(initial.batches[0].cells.length,48);
+  assert.ok(initial.valid);assert.equal(initial.solved,false);
+  assert.equal(memoryPuzzle({removed:['region']}).valid,false);
+  assert.equal(memoryPuzzle({early:true,removed:['total']}).valid,false);
+  const solution=memoryPuzzle({early:true,removed:['region','customer']});
+  assert.ok(solution.solved);
+  assert.equal(solution.gpu.inputCells,40);
+  assert.deepEqual(solution.gpu.ids,initial.gpu.ids);
 });
