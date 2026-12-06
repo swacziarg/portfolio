@@ -60,3 +60,39 @@ they are not hardware benchmarks.
 10. Made results and next steps more prominent, with a plain-language explanation of what the timings mean.
 
 The combined build was run from opening to a scored factory shift after each round. The browser review checked the actual source and GPU cell counts, reachable comparison states, active worker branches, both introductory factory routes, the dispatched tickets, completed results, and horizontal overflow.
+
+## Query purpose, operation labels, and comparison fixes
+
+The West exercise now states the question and why the copy matters before asking
+for any action: the model GPU only checks data copied into its memory, and the
+goal is to fit the necessary data in one 48-cell trip. The steps connect each
+edit to the query. The real matching IDs and totals can be inspected after it
+runs. Ordered operation labels distinguish a scan/filter/count from an indexed
+lookup, joins, or ranking. A logical query is shown separately from physical
+CPU/GPU costs.
+
+Reproduced two playback issues on the previous build at 320px: resuming the
+small run reset the playhead, and wrapping live timestamps displaced some
+diagrams by 22px. The revised animation resumes at the held position, passes
+through the GPU result return, and keeps the moving diagrams anchored. The
+shared scrub and pause controls are above the diagrams.
+
+## Ten clean-session first-visit passes
+
+Each applied change was followed by a new browser session from the opening
+screen through the scored factory. Viewports rotated between 320, 390 and
+1440px, without carrying prior progress across the rounds. These are walkthroughs,
+not a usability study with recruited participants.
+
+| Pass | First-visit improvement |
+| --- | --- |
+| 1 | Say what the exhibit is for before visitors explore the store schema. |
+| 2 | Label what the sample actually shows and name the next GPU action. |
+| 3 | Mark that the original stays put and explicitly label the copy arrow. |
+| 4 | Distinguish preparing a copy from running the query on the GPU. |
+| 5 | Label order count as the input size shared by the two routes. |
+| 6 | Name the held moments and read out elapsed and total time on the scrubber. |
+| 7 | Explain what the lines and lit workers mean above the diagrams, once. |
+| 8 | Introduce the factory as one lookup followed by a five-job shift. |
+| 9 | Give visitors a direct way back to Run shift from the bottom of the job list. |
+| 10 | Show a situational next move beside the factory's longest job. |

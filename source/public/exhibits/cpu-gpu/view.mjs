@@ -1,7 +1,7 @@
 import { datasets } from './store.mjs';
 import { basic, west, lessons, jobs } from './campaign.mjs';
 import { fmt, costs, planQuery, runWorkload, routesFor, workloadFloor, smallQueryMoments, compareScanCosts } from './model.mjs';
-import { take, make, duration, drawStore, drawCard, drawJob, queueRows, makeDemonstration, comparisonTrack, comparisonInput } from './board.mjs';
+import { take, make, duration, drawStore, drawCard, drawJob, queueRows, makeDemonstration, comparisonTrack, comparisonInput, queryParts } from './board.mjs';
 
 import { mountMemoryLab } from './lab.mjs';
 
@@ -24,6 +24,7 @@ export function mount(root){
     take(root,'chapter').textContent={intro:'01 / 04 · Store',lab:'02 / 04 · GPU copy',lesson:'03 / 04 · Compare',game:'04 / 04 · Factory'}[name];
     for(const [key,node] of Object.entries(pages))node.hidden=key!==page;
     take(root,'store').hidden=page!=='intro';
+    take(root,'exhibit-purpose').hidden=page!=='intro';
     nav.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.mode===page)));
     hint.hidden=page==='intro'||page==='lab';
     take(root,'secondary-nav').hidden=!packSolved||page==='intro'||page==='lab';
@@ -57,7 +58,7 @@ export function mount(root){
     take(root,'example-output').hidden=false;
     take(root,'example-answer').textContent=demo.total+' orders match.';
     exampleShown=true;
-    example.textContent='Next: fit a GPU copy →';
+    example.textContent='Next: try a query on the GPU →';
   };
   mountMemoryLab(pages.lab,{
     solved:()=>{packSolved=true;},
@@ -71,16 +72,19 @@ export function mount(root){
     take(root,'title').textContent=item.question;
     question.textContent=(item.query.type==='join'?'Count distinct West orders over $100 containing climbing products.':
       'Count '+(item.query.west?'West ':'')+'orders over $'+item.query.cutoff+'.')+' '+(item.size==='small'?'6':item.size==='large'?'24':'60')+' input rows.';
-    reveal.textContent=item.action;
+    const parts=queryParts(item.query);
+    if(item.query.type==='join')parts.splice(1,2,'Join items and filter qualifying orders');
+    take(root,'query-parts').replaceChildren(...parts.map(part=>make('li','',part)));
+    reveal.textContent=index<2?'Run both':item.action;
     const scale=take(root,'scale');
     scale.hidden=index>1;
-    for(const button of scale.children)button.setAttribute('aria-pressed',String(button.dataset.size===item.size));
+    for(const button of scale.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.size===item.size));
     take(root,'back').textContent=index===0?'← GPU copy':'← '+lessons[index-1].title;
     take(root,'next').textContent=index===lessons.length-1?'Optimize workload →':lessons[index+1].title+' →';
     take(root,'evidence').hidden=true;
     lessonCards.replaceChildren();
   }
-  for(const [i,button] of [...take(root,'scale').children].entries()){
+  for(const [i,button] of [...take(root,'scale').querySelectorAll('button')].entries()){
     button.onclick=()=>{
       if(index===i)return;
       cancelAnimationFrame(playback);index=i;prepareLesson();reveal.click();
@@ -149,34 +153,46 @@ export function mount(root){
       const moments=smallQueryMoments(...plans);
       const selectors=[...beats.querySelectorAll('[data-beat]')];
       const player=take(root,'beat-play');
-      let selected=0;
-      function mark(i){
-        selected=i;
-        take(root,'beat-caption').textContent=moments[i].text;
-        for(const [j,button] of selectors.entries())button.setAttribute('aria-pressed',String(i===j));
-        takeaway.hidden=i!==2;
+      const ends=moments.map(moment=>moment.end);
+      const travel=[1100,1450,900], hold=[340,350,0];
+      const starts=[0,travel[0]+hold[0],travel[0]+hold[0]+travel[1]+hold[1]];
+      const finished=starts[2]+travel[2];
+      let position=0, playing=false, lastCaption='';
+      function mark(i,caption=moments[i].text){
+        if(caption!==lastCaption){take(root,'beat-caption').textContent=caption;lastCaption=caption;}
+        for(const [j,button] of selectors.entries()){
+          const pressed=String(i===j);
+          if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
+        }
       }
-      const draw=renderFrame;
+      function at(p){
+        position=Math.min(p,finished);
+        const i=position>=starts[2]?2:position>=starts[1]?1:0;
+        const ratio=Math.min(1,(position-starts[i])/travel[i]);
+        const time=(ends[i-1]??0)+(ends[i]-(ends[i-1]??0))*ratio;
+        const gpuStage=plans[1].steps.find(step=>step.end>time)?.kind;
+        const caption=ratio>=1?moments[i].text:gpuStage==='return'?'GPU workers finished. The result still has to come back.':
+          time>=plans[0].end?moments[1].text:gpuStage==='filter'?'Both machines are checking orders.':
+          gpuStage==='launch'?'CPU is checking orders. The GPU is starting its workers.':moments[0].text;
+        mark(ratio>=1?i:Math.max(0,i-1),caption);
+        renderFrame(time);
+      }
       function go(i){
-        cancelAnimationFrame(playback);mark(i);
-        draw(moments[i].end);player.textContent=i===2?'Replay':'Play steps';
+        cancelAnimationFrame(playback);playing=false;
+        at(starts[i]+travel[i]);
+        player.textContent=i===2?'Replay':'Play steps';
       }
-      function auto(from){
+      function auto(){
         cancelAnimationFrame(playback);
-        if(reduced.matches){go(from);return;}
-        let base=null;
-        const held=1500;
-        mark(from);draw(moments[from].start);
+        if(reduced.matches){go(position>=finished?0:position>=starts[2]?2:position>=starts[1]?2:1);return;}
+        if(position>=finished)at(0);
+        playing=true;
         player.textContent='Pause';
+        let previous=null;
         const tick=now=>{
-          base??=now;
-          const elapsed=now-base;
-          const i=Math.min(2,from+Math.floor(elapsed/held));
-          if(i!==selected)mark(i);
-          const moment=moments[i];
-          const ratio=Math.min(1,(elapsed%held)/1050);
-          draw(moment.start+(moment.end-moment.start)*ratio);
-          if(i===2){player.textContent='Replay';return;}
+          if(previous!=null)at(position+Math.min(70,now-previous));
+          previous=now;
+          if(position>=finished){playing=false;player.textContent='Replay';return;}
           playback=requestAnimationFrame(tick);
         };
         playback=requestAnimationFrame(tick);
@@ -191,19 +207,20 @@ export function mount(root){
         };
       }
       player.onclick=()=>{
-        if(player.textContent==='Pause'){cancelAnimationFrame(playback);player.textContent='Play steps';}
-        else auto(selected===2?0:selected);
+        if(playing){cancelAnimationFrame(playback);playing=false;player.textContent='Resume';}
+        else auto();
       };
-      if(reduced.matches)go(0);else auto(0);
+      if(reduced.matches)go(0);else {at(0);auto();}
       return;
     }
-    scrub.max=String(Math.ceil(max));
+    scrub.max=String(max);
     const pause=take(root,'pause-motion');
     let cursor=0;
     function seek(time){
       cursor=Math.min(max,time);
-      scrub.value=String(Math.floor(cursor));
+      scrub.value=String(cursor);
       take(root,'clock').textContent=duration(cursor);
+      scrub.setAttribute('aria-valuetext',duration(cursor)+' of '+duration(max));
       renderFrame(cursor);
     }
     function stopPlayer(){
@@ -408,6 +425,7 @@ export function mount(root){
     list.scrollIntoView({block:'nearest'});
   };
   drawQueue();
+  take(root,'back-to-run').onclick=()=>{const run=take(root,'run-queue');run.focus({preventScroll:true});run.scrollIntoView({block:'nearest'});};
   take(root,'reset-plan').onclick=()=>{queue=[...jobs];settings={};drawQueue();planChanged();};
   take(root,'run-queue').onclick=()=>{
     const choices=Object.fromEntries(queue.map(job=>[job.id,routesFor(job)[settings[job.id]??0]]));
@@ -426,9 +444,12 @@ export function mount(root){
       cell.replaceChildren(make('span','',shortTime(plan.end)+(plan.warm?' · GPU copy reused':'')),inspect);
     }
     const slowest=run.records.reduce((largest,record)=>record.plan.end>largest.plan.end?record:largest);
-    score.textContent='All five answers verified. '+(run.total===floor?'Fastest possible in this model.':run.total<baseline?'Faster than the all-CPU plan.':'Try routing a bigger job to the GPU.');
+    score.textContent='All five answers verified. '+(run.total===floor?'Fastest possible in this model.':run.total<baseline?'Faster than the all-CPU plan.':'The shift did not beat the CPU-only time.');
     if(run.total!==floor){
-      score.append(make('span','qp-factory-bottleneck','Longest job: '+slowest.job.name+' · '+shortTime(slowest.plan.end)+'.'));
+      const balanced=run.records.some(record=>record.plan.warm);
+      const hint=run.records.every(record=>record.plan.device==='cpu')?' Try the GPU for a job that checks many orders.':
+        balanced?' You reused a copy. Try improving the longest job next.':' Try keeping a GPU copy for another job that uses the same rows.';
+      score.append(make('span','qp-factory-bottleneck','Longest job: '+slowest.job.name+' · '+shortTime(slowest.plan.end)+'.'+hint));
     }
     scoreBoard.replaceChildren(...[['This shift',run.total],['CPU only',baseline],['Best possible',floor]].map(([label,value])=>{
       const card=make('div','');

@@ -75,6 +75,15 @@ export function drawCard(plan, label, metric, max, fastest){
   return card;
 }
 
+// Logical query steps are separate from the physical route and timing below.
+export function queryParts(query,{compact=false}={}){
+  if(query.type==='lookup')return [compact?'Index lookup':'Index lookup: order #'+query.id,'Return order'];
+  if(query.type==='sort')return ['Scan Orders',compact?'Sort by total':'Sort by total, high to low','Return ranked orders'];
+  const predicate='Filter: '+(query.west?'West and ':'')+'total > $'+query.cutoff;
+  if(query.type==='join')return ['Scan Orders',compact?'Join items':'Join order items and products',compact?'Filter climbing orders':predicate+' and climbing','Count unique orders'];
+  return ['Scan Orders',compact?'Filter':predicate,'Count matches'];
+}
+
 export function drawJob(root,job,plan){
   const title=make('h3','',job.name);
   const note=make('p','',plan.correct?'Verified result · '+(job.query.type==='sort'?plan.total+' ranked, first order #'+plan.ids[0]:plan.total+' matching'):'Result differs from the reference. This route cannot score.');
@@ -91,7 +100,8 @@ export function drawJob(root,job,plan){
 export function queueRows(root,jobs,settings,move,setRoute){
   root.replaceChildren(...jobs.map((job,index)=>{
     const node=make('li','qm-job');
-    const title=make('strong','',job.name);
+    const title=make('div','qp-job-title');
+    title.append(make('strong','',job.name),make('small','',queryParts(job.query,{compact:true}).join(' → ')));
     const controls=make('div','qp-routes');
     const cpu=make('button','','CPU'),gpu=make('button','','GPU');
     for(const [button,title] of [[cpu,'CPU'],[gpu,'GPU']]){
@@ -230,6 +240,9 @@ function makeOrderFlow(plan){
     return {x,y,start,bend,end,wire,out,travel,worker};
   });
   canvas.append(...rows.map(obj=>obj.out),...rows.map(obj=>obj.wire),...rows.map(obj=>obj.travel));
+  const returnWire=svg('path',{d:'M176 52H244',class:'qp-return-wire'});
+  const returnPacket=svg('circle',{r:3.3,cy:52,class:'qp-return-token'});
+  if(gpu)canvas.append(returnWire,returnPacket);
   const start=make('i','qp-flow-node qp-flow-input');
   const intake=make('i','qp-flow-node qp-flow-intake');
   intake.style.left=origin===20?'26%':origin/260*100+'%';
@@ -248,6 +261,8 @@ function makeOrderFlow(plan){
       directTip.toggleAttribute('data-active',kind==='copy');
       transferPacket.style.visibility=kind==='copy'?'visible':'hidden';
       transferPacket.setAttribute('cx',String(19+(67-19)*ratio));
+      returnPacket.style.visibility=kind==='return'?'visible':'hidden';
+      returnPacket.setAttribute('cx',String(176+68*ratio));
     }
     for(const [i,row] of rows.entries()){
       const unit=units[i], active=Boolean(unit);
@@ -270,10 +285,8 @@ function makeOrderFlow(plan){
 export function makeDemonstration(plan,label,hot,{rows=false,input=null}={}){
   const panel=make('section','qz-demo');
   const header=make('div','qz-demo-head');
-  const elapsed=make('strong','','0 ms');
   const badge=make('span','qp-stage-stamp','Ready');
   header.append(make('h3','',label));
-  if(!rows)header.append(elapsed);
   header.append(badge);
   const flow=makeOrderFlow(plan);
   const reading=make('div','qp-flow-reading');
@@ -301,7 +314,6 @@ export function makeDemonstration(plan,label,hot,{rows=false,input=null}={}){
     panel.dataset.phase=kind;
     input?.frame(step,ratio);
     assign(badge,kind==='done'?'Done':kind==='copy'?'Waiting':kind==='filter'?'Checking':kind==='launch'?'Starting':kind==='prepare'?'Preparing':kind==='return'?'Returning':'Working');
-    assign(elapsed,duration(time));
     flow.frame(kind,step,ratio);
     const active=kind==='filter'||kind==='sort'?step.units.length:0;
     assign(caption,kind==='copy'?'Copy '+step.index+' / '+step.batches:
@@ -319,7 +331,7 @@ export function makeDemonstration(plan,label,hot,{rows=false,input=null}={}){
     assign(output,(kind==='copy'?'Workers idle':checked+' / '+plan.checked+' checked'));
     assign(info,kind==='done'?plan.total+' matches · done':
       kind==='copy'?'GPU workers cannot start until the copy arrives.':
-      kind==='filter'?'One order per lit worker.':
+      kind==='filter'?'':
       names[kind]??kind);
   }
   frame(0);

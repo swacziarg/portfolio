@@ -5,6 +5,8 @@ import { take, make } from './board.mjs';
 export function mountMemoryLab(root,actions){
   const cells=[...take(root,'gpu-cells').children];
   const note=take(root,'pack-note'), verdict=take(root,'pack-result');
+  const matches=take(root,'pack-matches'), matchList=take(root,'pack-match-list');
+  const orderById=new Map(orders.map(order=>[order.id,order]));
   const advance=take(root,'pack-step'),undo=take(root,'undo-pack');
   const original=take(root,'original'), key=take(root,'field-key');
   const inspect=take(root,'inspect-trips'), picker=take(root,'copy-indicators');
@@ -68,24 +70,27 @@ export function mountMemoryLab(root,actions){
     }
     drawBatch();
     note.textContent=[
-      'The GPU can hold 48 cells at a time. Start by leaving East orders behind.',
-      'West still takes '+plan.batches.length+' trips. To check prices, copy only Order ID and Total.',
-      'All 20 West orders fit in one trip. Now check the prices.',
-      'Same question. One trip instead of five.',
+      'East orders can’t match. Leave them on the CPU.',
+      'Use Total to check the price and Order ID to say which order matched. The other fields can stay on the CPU.',
+      'The 20 West orders fit. The GPU will now check each price against $100.',
+      'Same answer. One trip instead of five.',
     ][stage];
-    advance.textContent=['Keep only West orders','Copy only Order ID and Total','Run query',''][stage];
+    advance.textContent=['Keep only West orders','Copy only Order ID and Total','Run query on GPU',''][stage];
     advance.hidden=won;
     undo.hidden=stage===0;
     undo.textContent=won?'Start over':'Undo';
     root.toggleAttribute('data-pack-solvable',plan.solved);
     verdict.textContent=won?plan.gpu.total+' West orders are over $100.':'';
+    take(root,'pack-output').hidden=!won;
+    matches.open=false;
+    matchList.replaceChildren(...(won?plan.gpu.ids.map(id=>make('li','','#'+id+' · $'+orderById.get(id).total)):[]));
     take(root,'after-pack').hidden=!won;
   }
   advance.onclick=()=>{
     if(stage===2&&!plan.solved)return;
     if(stage>=3)return;
     stage++;render();
-    if(stage===3){actions.solved();take(root,'open-compare').focus();}
+    if(stage===3){actions.solved();verdict.focus();}
   };
   undo.onclick=()=>{
     stage=stage===3?0:Math.max(0,stage-1);
