@@ -26,13 +26,14 @@ function place(file) {
     return atRoot.has(name)?name:'published/assets/images/'+name;
   }
   if (file.startsWith('assets/')) return 'published/assets/legacy/'+file.slice('assets/'.length);
-  if (file.startsWith('trace/') || file === 'portfolio.css') return 'published/assets/'+file;
+  if (file.startsWith('trace/') || ['portfolio.css','about-gallery.css'].includes(file)) return 'published/assets/'+file;
   return file;
 }
 
 function relocateHtml(html,file) {
   html=html.replaceAll(mount+'media/',assets+'images/')
-           .replaceAll(mount+'portfolio.css',assets+'portfolio.css');
+           .replaceAll(mount+'portfolio.css',assets+'portfolio.css')
+           .replaceAll(mount+'about-gallery.css',assets+'about-gallery.css');
   for(const shared of atRoot) html=html.replaceAll(assets+'images/'+shared,mount+shared);
   if(file==='lab/index.html') html=html.replaceAll(mount+'assets/',assets+'legacy/');
   if(file==='trace/index.html') {

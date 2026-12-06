@@ -61,6 +61,8 @@ const armPageTurn = `(()=>{if(matchMedia('(prefers-reduced-motion: reduce)').mat
 const playPageTurn = readFileSync('scripts/page-turn.js','utf8');
 const iconRevision = createHash('sha256').update(readFileSync('public/watercolor-icon-32.png')).update(readFileSync('public/watercolor-touch-icon.png')).digest('hex').slice(0,12);
 const paperRevision = createHash('sha256').update(playPaperRip).update(playPageTurn).update(armPageTurn).update(cssRevision).update(deskInkRevision).update(playDeskMaze).update(iconRevision).update(shareRevision).update(readFileSync('src/site/desk-effects.tsx')).digest('hex').slice(0,12);
+const galleryScript = readFileSync('scripts/about-gallery.js','utf8');
+const galleryRevision = createHash('sha256').update(readFileSync('public/about-gallery.css')).digest('hex').slice(0,12);
 function Document({page}:{page:Page}){
  const notFound=page.path==='/404.html';
  const abs=url(page.path);
@@ -72,6 +74,7 @@ function Document({page}:{page:Page}){
   <link rel="icon" type="image/png" sizes="32x32" href={path('/watercolor-icon-32.png')+'?v='+iconRevision}/>
   <link rel="apple-touch-icon" sizes="180x180" href={path('/watercolor-touch-icon.png')+'?v='+iconRevision}/>
   <link rel="stylesheet" href={path('/portfolio.css')+'?v='+cssRevision}/>
+  {page.path==='/about/'&&<link rel="stylesheet" href={path('/about-gallery.css')+'?v='+galleryRevision}/>}
   <script dangerouslySetInnerHTML={{__html:armPageTurn}}/>
   {page.path==='/'&&<><style>{'@media(prefers-reduced-motion:no-preference){.desk-intro:not(.tear-ready)::before{content:"";position:fixed;inset:0;z-index:9;pointer-events:none;background:#e7d4b3}}'}</style><script dangerouslySetInnerHTML={{__html:armPaperRip}}/></>}
   <meta property="og:title" content={page.title}/><meta property="og:description" content={page.description}/>
@@ -82,7 +85,7 @@ function Document({page}:{page:Page}){
   <meta name="twitter:card" content="summary_large_image"/><meta name="twitter:image" content={imageUrl}/><meta name="twitter:image:alt" content="Cobalt watercolor mark on warm paper"/>
   <meta name="twitter:title" content={page.title}/><meta name="twitter:description" content={page.description}/>
   {!notFound&&<script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(graph(page)).replace(/</g,'\\u003c')}}/>}
- </head><body><Frame path={path} route={page.path}>{page.view}</Frame>{page.path==='/'&&<><script dangerouslySetInnerHTML={{__html:playPaperRip}}/><script dangerouslySetInnerHTML={{__html:playDeskMaze}}/></>}<canvas className="turn-paper" data-base={base} data-revision={paperRevision} aria-hidden="true"/><script dangerouslySetInnerHTML={{__html:playPageTurn}}/></body></html>;
+ </head><body><Frame path={path} route={page.path}>{page.view}</Frame>{page.path==='/about/'&&<script dangerouslySetInnerHTML={{__html:galleryScript}}/>}{page.path==='/'&&<><script dangerouslySetInnerHTML={{__html:playPaperRip}}/><script dangerouslySetInnerHTML={{__html:playDeskMaze}}/></>}<canvas className="turn-paper" data-base={base} data-revision={paperRevision} aria-hidden="true"/><script dangerouslySetInnerHTML={{__html:playPageTurn}}/></body></html>;
 }
 function write(name:string,data:string) {
  const destination=join('dist',name);

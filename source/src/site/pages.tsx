@@ -77,13 +77,27 @@ function About({path}:{path:Paths}) {
      </ul>
     </div>
     <p className="about-away">I’m French-American. I’ve lived in France, worked in India, and studied in Barcelona.</p>
+    <nav className="about-links" aria-label="Professional links">
+     <a href={path('/resume/')}>Résumé</a><a href={person.github}>GitHub</a><a href={person.linkedin}>LinkedIn</a>
+    </nav>
    </div>
    <div className="about-photos">
-    {aboutPhotos.map(photo=><figure className={`about-print about-print-${photo.id}`} key={photo.id}>
-     <img src={path(`/media/about-${"file" in photo ? photo.file : photo.id}.webp`)} width={photo.width} height={photo.height} alt={photo.alt} loading="lazy" decoding="async"/>
-     <figcaption>{photo.label}</figcaption>
-    </figure>)}
+    {aboutPhotos.map(photo=>{
+     const src=path(`/media/about-${"file" in photo ? photo.file : photo.id}.webp`);
+     return <figure className={`about-print about-print-${photo.id}`} key={photo.id}>
+      <a className="about-photo-link" href={src} aria-label={`Enlarge photo: ${photo.label}`}>
+       <img src={src} width={photo.width} height={photo.height} alt={photo.alt} loading="lazy" decoding="async"/>
+      </a>
+      <figcaption>{photo.label}</figcaption>
+     </figure>;
+    })}
    </div>
+   <dialog className="about-lightbox" aria-labelledby="about-lightbox-caption">
+    <div className="about-lightbox-content">
+     <form method="dialog"><button className="about-lightbox-close" type="submit" autoFocus>Close</button></form>
+     <figure><img alt="Enlarged photograph"/><figcaption id="about-lightbox-caption"></figcaption></figure>
+    </div>
+   </dialog>
  </article>;
 }
 function JobList({heading:Heading="h3"}:{heading?:"h2"|"h3"}) {

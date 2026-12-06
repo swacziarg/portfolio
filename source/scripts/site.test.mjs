@@ -115,7 +115,13 @@ test('Desk remains the menu and About shows only the personal note and photos',(
  assert.match(note,/<p class="about-away">I’m French-American\. I’ve lived in France, worked in India, and studied in Barcelona\.<\/p>/);
  assert.deepEqual([...note.matchAll(/<figcaption>(.*?)<\/figcaption>/g)].map(m=>m[1]),['Budapest','Climbing in Fontainebleau','Mountaineering in the Sierra']);
  assert.equal([...note.matchAll(/<img [^>]+alt="[^"]+"/g)].length,3);
- assert.doesNotMatch(note,/<a |<h2|—|MenuFit|Shoptimus|Projects/);
+ assert.doesNotMatch(note,/<h2|—|MenuFit|Shoptimus|Projects/);
+ const profileNav=note.match(/<nav class="about-links"[^>]+>([^]*?)<\/nav>/)[1];
+ assert.match(profileNav,/href="[^"]*resume\/">Résumé/);
+ assert.match(profileNav,/href="https:\/\/github\.com\/swacziarg">GitHub/);
+ assert.match(profileNav,/href="https:\/\/www\.linkedin\.com\/in\/simon-wacziarg">LinkedIn/);
+ assert.equal([...note.matchAll(/class="about-photo-link"/g)].length,3);
+ assert.match(note,/<dialog class="about-lightbox"/);
  assert.match(about,/<a class="wordmark desk-return" href="[^"]*">/);
 });
 
