@@ -292,10 +292,10 @@ permalink: /index.html
  const status=scene?.querySelector('.desk-flip-status');
  const g=canvas?.getContext('2d');
  if(!button||!g||!image||!nav||!status||typeof Path2D==='undefined')return;
- const W=800,H=533, WAIT=5000, IMPACT=147, STEP=1/120;
+ const W=800,H=533, WAIT=5000, IMPACT=12, STEP=1/144;
  const scale=canvas.width/W;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- let clicks=0, pieces, shards, impactPoint, cascade, plume, burstLength, assemblyLength, active=false, frame, timer, shake, run=0, burstSerial=0, art;
+ let clicks=0, pieces, shards, impactPoint, cascade, contactsPaint, plume, burstLength, assemblyLength, active=false, frame, timer, shake, run=0, burstSerial=0, art;
  const clip=(n)=>Math.max(0,Math.min(1,n));
  const ease=(n)=>{n=clip(n);return n*n*(3-2*n);};
  const mix=(a,b,t)=>a+(b-a)*t;
@@ -355,6 +355,36 @@ permalink: /index.html
   {key:'folder',box:[515,178,213,202],path:'M516 250Q514 226 530 226L531 197 662 178Q667 178 669 206L706 207Q714 209 718 225 726 225 728 239L726 361Q725 379 712 379L527 380Q517 379 517 367Z',end:[633,368,.53,.80,.80]},
  ];
  const palettes=['#965a2c','#1b3876','#c75231','#ecaf2d'];
+ // Trace a shard's painted silhouette, not its rectangular image bounds.
+ function shardShape(rgba,w,h){
+  let area=0,xSum=0,ySum=0,r2=0;
+  const border=[];
+  for(let y=0;y<h;y++){
+   let left=w,right=-1;
+   for(let x=0;x<w;x++){
+    if(rgba[(y*w+x)*4+3]<160)continue;
+    const a=x+.5,b=y+.5;
+    area++;xSum+=a;ySum+=b;r2+=a*a+b*b;
+    left=Math.min(left,x);right=x;
+   }
+   if(right>=0&&(y%2===0||border.length===0||y===h-1))border.push([left,y],[right+1,y+1]);
+  }
+  if(area<85)return null;
+  const cx=xSum/area,cy=ySum/area;
+  border.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  function chain(points){
+   const line=[];
+   for(const q of points){
+    while(line.length>1&&cross(line.at(-2),line.at(-1),q)<=1.15)line.pop();
+    line.push(q);
+   }
+   return line.slice(0,-1);
+  }
+  let hull=[...chain(border),...chain([...border].reverse())].map(([x,y])=>[x-cx,y-cy]);
+  if(hull.length<3)hull=[[-cx,-cy],[w-cx,-cy],[w-cx,h-cy],[-cx,h-cy]];
+  return {area,cx,cy,hull,spread:Math.max(45,r2/area-cx*cx-cy*cy)};
+ }
  function makeSprites(){
   art=Object.assign(document.createElement('canvas'),{width:W,height:H});
   const source=art.getContext('2d');
@@ -419,26 +449,25 @@ permalink: /index.html
     poly.forEach(([x,y],i)=>i?outline.lineTo(x-left,y-top):outline.moveTo(x-left,y-top));outline.closePath();
     pen.clip(outline);pen.drawImage(p.layer,-left,-top);
     const bytes=pen.getImageData(0,0,w,h).data;
-    let area=0;
-    for(let k=3;k<bytes.length;k+=4)if(bytes[k]>160)area++;
-    if(area<85)continue;
+    const shape=shardShape(bytes,w,h);
+    if(!shape)continue;
+    const {area}=shape;
     const ox=cx-p.w/2,oy=cy-p.h/2;
     const homeX=p.home[0]+ox,homeY=p.home[1]+oy;
-    const endBase=childPose(p.end,ox,oy);
     shards.push({
-     parent:p,w,h,layer,ox,oy,group,baseEnd:endBase,home:[homeX,homeY,0,1,1],
+     parent:p,w,h,layer,ox,oy,group,shape,home:[homeX,homeY,0,1,1],
      launch:60+(rand()*.36+rand()*.64)*86,
      area,color:palettes[group],spin:(rand()>.5?1:-1)*(1.3+rand()*2.25),
     });
    }
   }
  }
- function planMotion(origin){
+ async function planMotion(origin,token){
   impactPoint=origin;
   let seed=207633;
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   scene.dataset.deskImpact=origin.map(Math.round).join(',');
-  simulateScatter(origin);
+  if(!await simulateScatter(origin,token))return false;
   for(const [i,p] of shards.entries()){
    const [hx,hy]=p.home;
    const [ex,ey]=p.end;
@@ -486,6 +515,7 @@ permalink: /index.html
   }
   assemblyLength=now;
   scene.dataset.deskShards=String(shards.length);
+  return true;
  }
  function childPose(pose,x,y){
   const [cx,cy,angle,sx,sy]=pose;
@@ -500,129 +530,212 @@ permalink: /index.html
   g.drawImage(p.layer,-p.w/2,-p.h/2);g.restore();
  }
  function still(){clear();for(const p of shards)piece(p,p.end);}
- function tip(p,i,t){
-  const q=clip(t/IMPACT);
-  const lean=Math.sin(Math.PI*q)*.12,drop=Math.pow(q,2.65);
-  const jolt=ease((t-IMPACT)/65);
-  const [x,y]=p.home;
-  if(i===0){
-   const torque=(impactPoint[0]-W/2)/W;
-   return [x-drop*torque*29,y-10*lean-27*drop+jolt*7,-lean+drop*(torque*.44-.095),1-.045*drop,Math.cos(Math.PI*(.57*drop-.34*lean))];
+ function tip(p){return p.home;}
+ function outline(o){
+  const ca=Math.cos(o.angle),sa=Math.sin(o.angle);
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  const points=o.p.shape.hull.map(([x,y])=>{
+   x*=o.sx;y*=o.floorScale;
+   const u=o.x+x*ca-y*sa,v=o.y+x*sa+y*ca;
+   x0=Math.min(x0,u);y0=Math.min(y0,v);x1=Math.max(x1,u);y1=Math.max(y1,v);
+   return [u,v];
+  });
+  if(o.floorScale<0)points.reverse();
+  return {points,x0,y0,x1,y1};
+ }
+ function manifold(a,b){
+  const va=a.points,vb=b.points;
+  let depth=Infinity,nx=0,ny=0;
+  for(const v of [va,vb])for(let i=0;i<v.length;i++){
+   const u=v[i],w=v[(i+1)%v.length];
+   const dx=w[0]-u[0],dy=w[1]-u[1],len=Math.hypot(dx,dy);
+   if(len<.01)continue;
+   const ax=dy/len,ay=-dx/len;
+   let alo=Infinity,ahi=-Infinity,blo=Infinity,bhi=-Infinity;
+   for(const [x,y] of va){const p=x*ax+y*ay;alo=Math.min(alo,p);ahi=Math.max(ahi,p);}
+   for(const [x,y] of vb){const p=x*ax+y*ay;blo=Math.min(blo,p);bhi=Math.max(bhi,p);}
+   const overlap=Math.min(ahi-blo,bhi-alo);
+   if(overlap<=0)return null;
+   if(overlap<depth){
+    const flip=ahi-blo<=bhi-alo?1:-1;
+    depth=overlap;nx=ax*flip;ny=ay*flip;
+   }
   }
-  const lift=Math.pow(q,1.6)*(9+i*5);
-  return [x+(i-2)*(13*drop-6*lean),y-lift-jolt*(3+i),-lean*.55+(i-2)*drop*.15,1,1];
+  if(!Number.isFinite(depth))return null;
+  // Clip the actual two outlines to locate the point of contact on the shard.
+  let cut=va;
+  for(let i=0;i<vb.length&&cut.length;i++){
+   const u=vb[i],v=vb[(i+1)%vb.length],dx=v[0]-u[0],dy=v[1]-u[1];
+   const distance=p=>dx*(p[1]-u[1])-dy*(p[0]-u[0]);
+   const next=[];
+   for(let j=0;j<cut.length;j++){
+    const p=cut[j],q=cut[(j+1)%cut.length],d=distance(p),e=distance(q);
+    if(d>=0)next.push(p);
+    if((d>=0)!==(e>=0)){const t=d/(d-e);next.push([mix(p[0],q[0],t),mix(p[1],q[1],t)]);}
+   }
+   cut=next;
+  }
+  if(!cut.length)return null;
+  let x=0,y=0;
+  for(const p of cut){x+=p[0];y+=p[1];}
+  return {nx,ny,depth,x:x/cut.length,y:y/cut.length};
+ }
+ function touch(a,b,m,friction,rebound){
+  const {nx,ny,x,y}=m,ax=x-a.x,ay=y-a.y,bx=x-b.x,by=y-b.y;
+  const vx=()=>b.vx-b.spin*by-a.vx+a.spin*ay;
+  const vy=()=>b.vy+b.spin*bx-a.vy-a.spin*ax;
+  const speed=vx()*nx+vy()*ny;
+  if(speed>=-.15)return 0;
+  const mass=a.im+b.im;
+  const torque=(rx,ry,u,v)=>rx*v-ry*u;
+  const apply=(u,v,pulse)=>{
+   const spinA=torque(ax,ay,u,v),spinB=torque(bx,by,u,v);
+   a.vx-=u*pulse*a.im;a.vy-=v*pulse*a.im;a.spin-=spinA*pulse*a.ii;
+   b.vx+=u*pulse*b.im;b.vy+=v*pulse*b.im;b.spin+=spinB*pulse*b.ii;
+  };
+  const ra=torque(ax,ay,nx,ny),rb=torque(bx,by,nx,ny);
+  const j=-(1+(speed<-37?rebound:0))*speed/(mass+ra*ra*a.ii+rb*rb*b.ii);
+  apply(nx,ny,j);
+  const tx=-ny,ty=nx,ka=torque(ax,ay,tx,ty),kb=torque(bx,by,tx,ty);
+  const slide=-(vx()*tx+vy()*ty)/(mass+ka*ka*a.ii+kb*kb*b.ii);
+  apply(tx,ty,limit(slide,-j*friction,j*friction));
+  return -speed;
  }
 
- // Integrate a damped rigid-body approximation on the sheet. No landing slots.
- // The added height axis gives each piece an arc while the plane handles sliding.
- function simulateScatter([ix,iy]){
-  const density=[2.1,2.65,.58,.91], air=[.54,.43,1.55,1.07];
-  const ground=[270,230,395,334], restitution=[.31,.39,.12,.21];
-  // Position controls the force field, but is not the seed: repeated taps vary.
+ // Rigid shapes roll and turn on the tabletop plane, with a separate lift axis.
+ async function simulateScatter([ix,iy],token){
+  const now=performance.now();
+  const density=[2.1,2.65,.58,.91], air=[.60,.43,1.38,1.08];
+  const ground=[289,207,440,323], restitution=[.29,.38,.10,.19];
+  const edgeFriction=[.46,.26,.37,.38];
+  const thickness=[14,10,3,5];
   const entropy=typeof globalThis.crypto?.getRandomValues==='function'
    ? globalThis.crypto.getRandomValues(new Uint32Array(1))[0]
    : Math.floor(Math.random()*4294967296);
   let seed=(entropy^Math.imul(++burstSerial,0x9e3779b9)^Math.round(ix)*3049^Math.round(iy)*1033)>>>0;
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-  const strength=.84+rand()*.34;
-  const wakeX=(rand()-.5)*108,wakeY=(rand()-.5)*64;
+  const strength=.84+rand()*.34,wakeX=(rand()-.5)*108,wakeY=(rand()-.5)*64;
   let contacts=0,hops=0,settled=0;
+  contactsPaint=[];
   const bodies=shards.map(p=>{
-   const group=p.group;
-   const mass=Math.max(.32,p.area/1500)*density[group];
+   const group=p.group,mass=Math.max(.32,p.area/1500)*density[group];
    const reach=Math.hypot(p.home[0]-ix,(p.home[1]-iy)*.87);
-   const release=IMPACT+Math.min(65,reach*.116)+rand()*14;
-   const pose=childPose(tip(p.parent,group,release),p.ox,p.oy);
-   const [x,y,angle,sx,sy]=pose;
-   const dx=x-ix,dy=y-iy,d=Math.hypot(dx,dy);
-   const fan=[.86,.58,1.52,1.19][group];
+   const release=IMPACT+Math.min(36,reach*.070)+rand()*8;
+   const anchor=childPose(tip(p.parent,group,release),p.ox,p.oy);
+   const comX=p.shape.cx-p.w/2,comY=p.shape.cy-p.h/2;
+   const [x,y,angle,sx,sy]=childPose(anchor,comX,comY);
+   const length=Math.max(1,Math.hypot(x-ix,y-iy));
+   const dx=x-ix,dy=y-iy,d=Math.hypot(dx,dy),fan=[1.22,1.12,2.32,1.92][group];
    const a=(d<8?(rand()-.5)*Math.PI:Math.atan2(dy,dx))+(rand()-.5)*fan;
-   const impulse=(390+455/(1+(d/185)**1.42))*(.70+rand()*.66)*strength/Math.sqrt(.7+mass);
-   const r=limit(Math.sqrt(p.area/Math.PI)*.80,14,44);
-   return {p,group,release,r,im:1/mass,x,y,z:0,angle,sx,sy,
-    vx:Math.cos(a)*impulse+wakeX/Math.sqrt(.7+mass),vy:Math.sin(a)*impulse*.78+12+wakeY/Math.sqrt(.7+mass),
-    vz:(155+135/(1+(d/133)**1.5))*(.69+rand()*.58)/Math.sqrt(.49+mass*.40),
-    spin:(rand()-.5)*(group<2?13:22)/Math.sqrt(.7+mass*.42),
-    floorScale:sy<0?-.87:.91,started:false};
+   const impulse=limit((715+1010/(1+(d/174)**1.42))*(.71+rand()*.70)*strength/Math.sqrt(.6+mass),260,1580);
+   return {p,group,release,comX,comY,x,y,z:0,stack:0,angle,sx,sy,
+    im:1/mass,ii:1/(mass*p.shape.spread),
+    vx:Math.cos(a)*impulse+wakeX/Math.sqrt(.7+mass),
+    vy:Math.sin(a)*impulse*.74+24+wakeY/Math.sqrt(.7+mass),
+    vz:(193+220/(1+(d/140)**1.52))*(.66+rand()*.71)/Math.sqrt(.49+mass*.44),
+    spin:limit((rand()-.5)*(group<2?20:32)/Math.sqrt(.7+mass*.42)+(x-ix)/length*3,-15,15),
+    flutter:(rand()-.5)*Math.PI*2, lateral:[12,11,235,142][group]*(.65+rand()*.75),
+    floorScale:group===0?-.87:.91,started:false};
   });
   plume=[...bodies].sort((a,b)=>a.release-b.release).slice(0,7).flatMap((o,i)=>
    Array.from({length:3+(i%2)},(_,j)=>{
     const direction=Math.atan2(o.vy,o.vx)+(rand()-.5)*.70;
-    const speed=(310+rand()*335)*(1-.047*i);
+    const speed=(490+rand()*500)*(1-.041*i);
     return {vx:Math.cos(direction)*speed,vy:Math.sin(direction)*speed,
-     start:Math.max(0,(o.release-IMPACT)*.74+j*8),length:170+rand()*220,
+     start:Math.max(0,(o.release-IMPACT)*.65+j*6),length:200+rand()*227,
      thin:.85+rand()*2.8,color:['#80502f','#bb8146','#f0b955','#fbe4a4'][i%4]};
    }));
-  const reflect=(v,bounce)=>-v*bounce;
-  function edges(o){
-   const c=Math.abs(Math.cos(o.angle)),s=Math.abs(Math.sin(o.angle));
-   const halfX=(o.p.w*Math.abs(o.sx)*c+o.p.h*Math.abs(o.sy)*s)*.5;
-   const halfY=(o.p.w*Math.abs(o.sx)*s+o.p.h*Math.abs(o.sy)*c)*.5;
-   const left=6+halfX*.975,right=W-left;
-   const top=132+o.z*.83+halfY*.92,bottom=H-9-halfY*.96;
-   if(o.x<left){o.x=left;if(o.vx<0){o.vx=reflect(o.vx,.53);o.spin*=.80;}}
-   if(o.x>right){o.x=right;if(o.vx>0){o.vx=reflect(o.vx,.56);o.spin*=.80;}}
-   if(o.y<top){o.y=top;if(o.vy<0){o.vy=reflect(o.vy,.65);o.spin*=.84;}}
-   if(o.y>bottom){o.y=bottom;if(o.vy>0){o.vy=reflect(o.vy,.47);o.spin*=.81;}}
+  const wall={x:0,y:0,vx:0,vy:0,spin:0,im:0,ii:0};
+  function contactPaint(o,ms,power,x=o.x,y=o.y-o.z*.83){
+   if(contactsPaint.length<110)contactsPaint.push({x,y,ms,power:limit(power,65,375),color:palettes[o.group],spin:o.angle});
+  }
+  function contain(o,ms){
+   let edge=outline(o);
+   const top=130+o.z*.83, bottom=H-8;
+   for(const [nx,ny,amount] of [[-1,0,7-edge.x0],[1,0,edge.x1-W+7],[0,-1,top-edge.y0],[0,1,edge.y1-bottom]]){
+    if(amount<=0)continue;
+    let point=edge.points[0];
+    for(const p of edge.points)if(p[0]*nx+p[1]*ny>point[0]*nx+point[1]*ny)point=p;
+    const power=touch(o,wall,{nx,ny,x:point[0],y:point[1]},edgeFriction[o.group],.26);
+    if(power>165)contactPaint(o,ms,power*.7,point[0],point[1]-o.z*.83);
+    o.x-=nx*amount;o.y-=ny*amount;
+   }
+   if(o.vx<0&&edge.x0<45)o.vx+=Math.min(40,45-edge.x0)*STEP*26;
+   if(o.vx>0&&edge.x1>W-45)o.vx-=Math.min(40,edge.x1-W+45)*STEP*26;
+   if(o.vy<0&&edge.y0<top+36)o.vy+=Math.min(36,top+36-edge.y0)*STEP*28;
+   return edge.x0>=7&&edge.x1<=W-7&&edge.y0>=top&&edge.y1<=bottom?edge:outline(o);
   }
   cascade=[];
-  for(let tick=0;tick<=270;tick++){
+  let slice=performance.now(),longest=0;
+  for(let tick=0;tick<=318;tick++){
+   if(performance.now()-slice>7){
+    longest=Math.max(longest,performance.now()-slice);
+    await new Promise(resolve=>setTimeout(resolve,0));
+    if(token!==run)return false;
+    slice=performance.now();
+   }
    const ms=tick*STEP*1000;
    for(const o of bodies){
     if(ms<o.release)continue;
     o.started=true;
-    const i=o.group, floor=o.z===0&&o.vz===0;
+    const i=o.group,floor=o.z===0&&o.vz===0;
     const drag=Math.exp(-air[i]*STEP);
     o.vx*=drag;o.vy*=drag;
     if(floor){
-     const velocity=Math.hypot(o.vx,o.vy);
-     const friction=Math.max(0,velocity-STEP*ground[i])/Math.max(1,velocity);
+     const speed=Math.hypot(o.vx,o.vy);
+     const friction=Math.max(0,speed-STEP*ground[i])/Math.max(1,speed);
      o.vx*=friction;o.vy*=friction;
-    } else{
-     o.vz-=STEP*1040;
-     o.z+=o.vz*STEP;
+    }else{
+     // Thin sheets react to the gust and flutter; dense shards mostly keep momentum.
+     const life=(ms-o.release)/1000;
+     const sway=Math.sin(life*9+o.flutter)+.36*Math.cos(life*14+o.angle);
+     o.vx+=o.lateral*sway*STEP;
+     o.vy+=o.lateral*.62*Math.cos(life*7+o.flutter)*STEP;
+     o.vz-=STEP*1040;o.z+=o.vz*STEP;
      if(o.z<=0){
       o.z=0;
-      if(o.vz<-49){o.vz=reflect(o.vz,restitution[i]);o.vx*=.82;o.vy*=.82;o.spin*=.75;hops++;}
-      else o.vz=0;
+      if(o.vz<-49){
+       if(o.vz<-101)contactPaint(o,ms,-o.vz);
+       o.vz=-o.vz*restitution[i];
+       o.vx*=.80;o.vy*=.80;o.spin*=.68;hops++;
+      }else o.vz=0;
      }
     }
-    o.spin*=Math.exp(-(floor?5.1:1.85)*STEP);
+    o.spin*=Math.exp(-(floor?4.6:1.1)*STEP);
     o.x+=o.vx*STEP;o.y+=o.vy*STEP;o.angle+=o.spin*STEP;
     o.sx=mix(o.sx,.94,STEP*8);o.sy=mix(o.sy,o.floorScale,STEP*(floor?13:7));
-    edges(o);
+    o.bounds=contain(o,ms);
    }
-   // Resolve in-plane contact impulses only when the pieces are on the same level.
+   const outlines=bodies.map(o=>o.started?o.bounds:null);
    for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++){
-    const a=bodies[i],b=bodies[j];
-    if(!a.started||!b.started||Math.abs(a.z-b.z)>17)continue;
-    const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),gap=(a.r+b.r)*1.06;
-    if(len<.1||len>=gap)continue;
-    const nx=dx/len,ny=dy/len,inv=a.im+b.im;
-    const overlap=(gap-len)*.33/inv;
-    a.x-=nx*overlap*a.im;a.y-=ny*overlap*a.im;
-    b.x+=nx*overlap*b.im;b.y+=ny*overlap*b.im;
-    const speed=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
-    if(speed>=-1)continue;
-    const impulse=-1.18*speed/inv;
-    a.vx-=impulse*nx*a.im;a.vy-=impulse*ny*a.im;
-    b.vx+=impulse*nx*b.im;b.vy+=impulse*ny*b.im;
-    const tangent=(b.vy-a.vy)*nx-(b.vx-a.vx)*ny;
-    a.spin-=limit(tangent, -130,130)*.006;
-    b.spin+=limit(tangent, -130,130)*.006;
-    if(speed<-36)contacts++;
+    const a=bodies[i],b=bodies[j],p=outlines[i],q=outlines[j];
+    if(!p||!q||p.x1<q.x0||q.x1<p.x0||p.y1<q.y0||q.y1<p.y0)continue;
+    if(Math.abs(a.z-b.z)>(thickness[a.group]+thickness[b.group])*.72+6)continue;
+    const m=manifold(p,q);
+    if(!m)continue;
+    const paper=a.group>=2&&b.group>=2, speed=Math.hypot(a.vx-b.vx,a.vy-b.vy);
+    // Thin scraps can end up layered instead of being forced into a flat packing.
+    if(paper&&a.z<1&&b.z<1&&speed<95&&m.depth<15){
+     if(a.y<b.y)b.stack=Math.max(b.stack,2.4);else a.stack=Math.max(a.stack,2.4);
+     continue;
+    }
+    const hit=touch(a,b,m,Math.sqrt(edgeFriction[a.group]*edgeFriction[b.group]),paper ? .11 : .25);
+    if(hit>36)contacts++;
+    if(hit>133&&a.z<26&&b.z<26)contactPaint(a,ms,hit,m.x,m.y-Math.min(a.z,b.z)*.83);
+    const correcting=Math.max(0,m.depth-(paper?3.2:.55))*(paper ? .19 : .36)/(a.im+b.im);
+    a.x-=m.nx*correcting*a.im;a.y-=m.ny*correcting*a.im;
+    b.x+=m.nx*correcting*b.im;b.y+=m.ny*correcting*b.im;
    }
-   for(const o of bodies)if(o.started)edges(o);
    cascade.push(bodies.map(o=>{
     if(!o.started)return [...childPose(tip(o.p.parent,o.group,ms),o.p.ox,o.p.oy),0];
-    const airborne=o.z>1&&o.group>=2?.075*Math.sin(ms*.029+o.angle):0;
+    const flutter=o.z>1&&o.group>=2 ? .075*Math.sin(ms*.029+o.angle) : 0;
     const swell=1+o.z*.0019;
-    return [o.x,o.y-o.z*.83,o.angle,o.sx*swell,(o.sy+airborne)*swell,o.z];
+    return [...childPose([o.x,o.y-o.z*.83-o.stack,o.angle,o.sx*swell,(o.sy+flutter)*swell],-o.comX,-o.comY),o.z+o.stack];
    }));
-   if(ms>1020){
-    if(bodies.every(o=>o.z<1&&Math.hypot(o.vx,o.vy)<7&&Math.abs(o.spin)<.17))settled++;
+   if(ms>1040){
+    if(bodies.every(o=>o.z<1&&Math.hypot(o.vx,o.vy)<6&&Math.abs(o.spin)<.14))settled++;
     else settled=0;
-    if(settled>=12)break;
+    if(settled>=10)break;
    }
   }
   burstLength=(cascade.length-1)*STEP*1000;
@@ -630,41 +743,54 @@ permalink: /index.html
   shards.forEach((p,i)=>{p.end=end[i].slice(0,5);});
   scene.dataset.deskRebounds=String(hops);
   scene.dataset.deskContacts=String(contacts);
+  scene.dataset.deskSolveMs=String(Math.round(performance.now()-now));
+  scene.dataset.deskSolveSlice=String(Math.ceil(Math.max(longest,performance.now()-slice)));
+  return true;
  }
  function impactWash(t){
   const elapsed=t-IMPACT;
-  if(elapsed<0||elapsed>490)return;
+  if(elapsed<0||elapsed>540)return;
   const [x,y]=impactPoint;
   g.save();g.translate(x,y);
-  const age=clip(elapsed/117);
-  if(age<1){
-   const r=9+34*(1-Math.pow(1-age,2));
-   g.globalAlpha=Math.sin(Math.PI*age)*.53;
-   const heat=g.createRadialGradient(0,0,1,0,0,r);
-   heat.addColorStop(0,'#fff3c9');heat.addColorStop(.52,'#ecc16d');heat.addColorStop(1,'#ecc16d00');
-   g.fillStyle=heat;g.fillRect(-r,-r,r*2,r*2);
+  const flash=clip(elapsed/103);
+  if(flash<1){
+   const r=15+76*(1-Math.pow(1-flash,2.7));
+   g.globalAlpha=.83*(1-flash*.84);
+   const light=g.createRadialGradient(0,0,1,0,0,r);
+   light.addColorStop(0,'#fffdf0');light.addColorStop(.25,'#fff2ba');
+   light.addColorStop(.62,'#e3a64bab');light.addColorStop(1,'#d88e3200');
+   g.fillStyle=light;g.fillRect(-r,-r,r*2,r*2);
   }
-  // Dust follows the nearby fragments' velocities instead of evenly spaced rays.
+  const wave=clip(elapsed/202);
+  if(wave<1){
+   g.globalAlpha=.45*Math.pow(1-wave,1.25);g.strokeStyle='#c69752';
+   g.lineWidth=1+3*(1-wave);g.lineCap='round';
+   const r=14+182*(1-Math.pow(1-wave,1.4));
+   for(const [a,b,s] of [[.13,.68,.87],[.87,1.8,.89],[2.03,2.77,.99],[3.32,3.97,.96],[4.19,4.92,1],[5.18,6.06,.98]]){
+    g.beginPath();g.ellipse(0,-4,r*s,r*.67*s,0,a,b);g.stroke();
+   }
+  }
+  // A dense central burst thins into torn watercolor wisps away from the tap.
   for(const p of plume){
    const life=elapsed-p.start;
    if(life<=0||life>=p.length)continue;
-   const seconds=life/1e3, growth=(1-Math.exp(-seconds*5.8))/5.8;
-   const tail=(1-Math.exp(-Math.max(0,seconds-.037)*5.8))/5.8;
-   const x=p.vx*growth,y=p.vy*growth+seconds*seconds*178;
-   const u=p.vx*tail,v=p.vy*tail+Math.max(0,seconds-.037)**2*178;
-   const n=Math.hypot(p.vx,p.vy)||1, widen=p.thin*(1-life/p.length*.7);
+   const seconds=life/1e3,growth=(1-Math.exp(-seconds*4.9))/4.9;
+   const tail=(1-Math.exp(-Math.max(0,seconds-.051)*4.9))/4.9;
+   const x=p.vx*growth,y=p.vy*growth+seconds*seconds*220;
+   const u=p.vx*tail,v=p.vy*tail+Math.max(0,seconds-.051)**2*220;
+   const n=Math.hypot(p.vx,p.vy)||1,widen=p.thin*(1.48-life/p.length*.85);
    const sx=-p.vy/n*widen,sy=p.vx/n*widen;
-   g.globalAlpha=(1-life/p.length)**1.65*.82;g.fillStyle=p.color;
+   g.globalAlpha=(1-life/p.length)**1.55*.94;g.fillStyle=p.color;
    g.beginPath();g.moveTo(x,y);g.lineTo(mix(x,u,.54)+sx,mix(y,v,.54)+sy);
    g.lineTo(u,v);g.lineTo(mix(x,u,.68)-sx,mix(y,v,.68)-sy);g.closePath();g.fill();
   }
   g.restore();
  }
- function flip(t){
+ function flip(ms){
   clear();
-  const ms=t*burstLength;
   if(ms<IMPACT){for(const [i,p] of pieces.entries())piece(p,tip(p,i,ms));return;}
-  const frame=t*(cascade.length-1),i=Math.min(cascade.length-2,Math.floor(frame)),f=frame-i;
+  const frame=Math.min(cascade.length-1,ms/(STEP*1000));
+  const i=Math.min(cascade.length-2,Math.floor(frame)),f=frame-i;
   const sort=[];
   for(const [j,p] of shards.entries()){
    const a=cascade[i][j],b=cascade[i+1][j],pose=a.map((value,k)=>mix(value,b[k],f));
@@ -675,6 +801,18 @@ permalink: /index.html
    if(z<4)continue;
    g.save();g.globalAlpha=.10*clip(z/35);g.fillStyle='#4b3117';
    g.beginPath();g.ellipse(pose[0],pose[1]+z*.83,Math.min(31,p.w*.27),Math.min(11,p.h*.14),pose[2],0,Math.PI*2);g.fill();
+   g.restore();
+  }
+  for(const hit of contactsPaint){
+   const age=(ms-hit.ms)/240;
+   if(age<0||age>=1)continue;
+   g.save();g.fillStyle=hit.color;
+   const travel=Math.min(25,hit.power*.075)*age;
+   for(let j=0;j<5;j++){
+    const angle=hit.spin+j*1.71;
+    g.globalAlpha=(1-age)**2*(.36-j*.041);
+    g.beginPath();g.ellipse(hit.x+Math.cos(angle)*travel,hit.y+Math.sin(angle)*travel*.56,2.6-j*.32,.8,angle,0,Math.PI*2);g.fill();
+   }
    g.restore();
   }
   sort.sort((a,b)=>a.pose[5]-b.pose[5]);
@@ -777,13 +915,32 @@ permalink: /index.html
   try{
    if(!pieces){await image.decode();if(token!==run)return;makeSprites();}
    else if(token!==run)return;
-   planMotion(origin);
-  }catch{finish();return;}
-  shake?.cancel();
-  // Start with the exact illustration so the first frame cannot jump.
-  clear();g.drawImage(art,0,0);canvas.hidden=false;nav.inert=true;
-  if(reduced.matches)fallApart(token);
-  else {set('flipping');animate(burstLength,flip,()=>fallApart(token),token);}
+   shake?.cancel();
+   clear();g.drawImage(art,0,0);canvas.hidden=false;nav.inert=true;
+   if(reduced.matches){
+    if(await planMotion(origin,token))fallApart(token);
+    return;
+   }
+   // Paint the ignition on the same tap while the solver fills the first frames.
+   impactPoint=origin;plume=[];
+   set('flipping');
+   impactWash(IMPACT+21);
+   let ready=false,start=null;
+   const solving=planMotion(origin,token).then(ok=>{ready=ok;},()=>{if(token===run)finish();});
+   function roll(now){
+    if(token!==run)return;
+    const latest=(cascade.length-1)*STEP*1000;
+    if(latest>=IMPACT+21&&cascade.length>1){
+     if(start===null)start=now;
+     const time=IMPACT+21+now-start;
+     flip(Math.min(time,latest));
+     if(ready&&time>=burstLength){fallApart(token);return;}
+    }
+    frame=requestAnimationFrame(roll);
+   }
+   frame=requestAnimationFrame(roll);
+   await solving;
+  }catch{if(token===run)finish();}
  }
  button.hidden=false;
  button.addEventListener('click',event=>{
