@@ -1,39 +1,61 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makePlan, stateAt, machine } from '../../public/exhibits/cpu-gpu/model.mjs';
-import { datasets, relationships, schema } from '../../public/exhibits/cpu-gpu/store.mjs';
+import { planQuery, stateAt, machine, routesFor, runWorkload, workloadFloor } from '../../public/exhibits/cpu-gpu/model.mjs';
+import { datasets, customers, orders, items, products, matchingIds } from '../../public/exhibits/cpu-gpu/store.mjs';
+import { campaign, jobs } from '../../public/exhibits/cpu-gpu/campaign.mjs';
 
-test('the linked store schema points child foreign keys to parent IDs', () => {
-  for (const edge of relationships) {
-    assert.ok(schema[edge.from] && schema[edge.to]);
-    assert.match(edge.target,/\.id$/);
+test('store relationships actually resolve their foreign keys',()=>{
+  assert.ok(orders.every(row=>customers.some(c=>c.id===row.customer_id)));
+  assert.ok(items.every(row=>orders.some(o=>o.id===row.order_id)&&products.some(p=>p.id===row.product_id)));
+});
+test('all routes preserve the result; no frame exceeds capacity',()=>{
+  for(const level of campaign.slice(0,7))for(const device of ['observe','cpu','gpu'])for(const early of [false,true])for(const project of [false,true]){
+    const plan=planQuery(level,{device,early,project});
+    assert.deepEqual(plan.ids,matchingIds(datasets[level.size],level.query));
+    assert.equal(stateAt(plan,plan.end).count,plan.total);
+    assert.ok(plan.steps.filter(s=>s.kind==='copy').every(s=>s.cells+s.baseline<=machine.cellCapacity));
   }
-  assert.equal(relationships.find(edge=>edge.id==='product-item').key,'order_items.product_id');
+  assert.equal(planQuery(campaign[0],{device:'observe'}).total,2);
 });
-test('observation, CPU and GPU all check the same inputs and produce the same answer', () => {
-  for(const [name,data] of Object.entries(datasets)) for(const device of ['observe','cpu','gpu']) {
-    const plan=makePlan(data,device);
-    const end=stateAt(plan,plan.end);
-    assert.deepEqual(end.done,data.units);
-    assert.equal(end.count,name==='small'?2:12);
-    for(const stage of plan.frames){
-      if(stage.kind==='copy')assert.ok(stage.units.length<=machine.gpuSlots);
-      if(stage.kind==='filter')assert.ok(stage.units.length<=(device==='gpu'?machine.gpuWorkers:machine.cpuWorkers));
-    }
-  }
+test('small and large favor different processors; batching changes copy and launch counts',()=>{
+  const ms=(i,device)=>planQuery(campaign[i],{device}).end;
+  assert.ok(ms(1,'cpu')<ms(1,'gpu'));
+  assert.ok(ms(2,'gpu')<ms(2,'cpu'));
+  assert.equal(planQuery(campaign[3],{device:'gpu',half:true}).copyCount,5);
+  assert.equal(planQuery(campaign[3],{device:'gpu'}).copyCount,3);
 });
-test('copies occupy slots without removing source data and reuse skips only the input copy', () => {
-  const data=datasets.small;
-  const cold=makePlan(data,'gpu'),warm=makePlan(data,'gpu',true);
-  const half=stateAt(cold,cold.frames[0].end/2);
-  assert.equal(half.uploaded,3);
-  assert.equal(data.units.length,6);
-  assert.ok(!warm.frames.some(frame=>frame.kind==='copy'));
-  assert.ok(warm.frames.some(frame=>frame.kind==='launch'));
-  assert.ok(warm.frames.some(frame=>frame.kind==='return'));
-  assert.ok(warm.end<cold.end);
+test('projection shrinks payload and filtering early shrinks intermediate join rows',()=>{
+  const wide=planQuery(campaign[4],{device:'gpu'}),thin=planQuery(campaign[4],{device:'gpu',project:true});
+  const late=planQuery(campaign[5],{device:'gpu'}),early=planQuery(campaign[5],{device:'gpu',early:true});
+  assert.ok(thin.inputCells<wide.inputCells);
+  assert.ok(early.intermediate<late.intermediate);
+  assert.deepEqual(early.ids,late.ids);
+  assert.equal(new Set(late.ids).size,late.total);
 });
-test('small and large cold queries favor different devices in the model', () => {
-  assert.ok(makePlan(datasets.small,'cpu').end<makePlan(datasets.small,'gpu').end);
-  assert.ok(makePlan(datasets.large,'gpu').end<makePlan(datasets.large,'cpu').end);
+test('changing a cutoff reuses the West copy but evaluates a new correct answer',()=>{
+  const options={device:'gpu',early:true,project:true,pin:true};
+  const plan=planQuery(campaign[6],options);
+  const next={...campaign[6],query:{...campaign[6].query,cutoff:125}};
+  const warm=planQuery(next,options,plan.nextCache);
+  assert.ok(warm.warm);
+  assert.equal(warm.copyCount,0);
+  assert.ok(warm.total<plan.total);
+});
+test('the mixed queue supports effective reuse and an attainable reference',()=>{
+  const routes={sales100:routesFor(jobs[1]).at(-1),sales125:routesFor(jobs[4]).at(-1)};
+  const baseline=runWorkload(jobs,{});
+  const hybrid=runWorkload(jobs,routes);
+  assert.ok(hybrid.records.at(-1).plan.warm);
+  assert.ok(hybrid.total<baseline.total);
+  const floor=workloadFloor(jobs);
+  assert.ok(floor>0&&floor<=hybrid.total);
+});
+
+test('ranking returns all order IDs in descending price order and charges for readback and merge',()=>{
+  const rank=jobs.find(job=>job.query.type==='sort');
+  const plan=planQuery(rank,{device:'gpu'});
+  assert.deepEqual(plan.ids,matchingIds(datasets.warehouse,rank.query));
+  assert.equal(plan.ids[0],7);
+  assert.ok(plan.steps.some(step=>step.kind==='return'&&step.end-step.start>150));
+  assert.ok(plan.steps.some(step=>step.kind==='merge'));
 });

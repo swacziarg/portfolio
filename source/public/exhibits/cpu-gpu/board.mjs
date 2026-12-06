@@ -1,136 +1,141 @@
-import { fmt, machine } from './model.mjs';
-import { relationships, schema, query } from './store.mjs';
+import { fmt, machine, routesFor } from './model.mjs';
+import { relationships, schema } from './store.mjs';
 
-export const take = (root, key) => root.querySelector('[data-' + key + ']');
+export const take=(root,key)=>root.querySelector('[data-'+key+']');
+const say=(node,value)=>{if(node.textContent!==value)node.textContent=value;};
+const el=(tag,cls,value)=>{
+  const node=document.createElement(tag);
+  if(cls)node.className=cls;
+  if(value!=null)node.textContent=value;
+  return node;
+};
 
-export function makeStoreView(root) {
-  const cards = [...root.querySelectorAll('[data-entity]')];
-  const edges = [...root.querySelectorAll('[data-edge]')];
-  const info = take(root,'entity-info');
-  return (id, mode) => {
-    const links = relationships.filter(edge => edge.from===id || edge.to===id);
-    for (const card of cards) {
-      const own = card.dataset.entity===id;
+export function makeStoreView(root){
+  const cards=[...root.querySelectorAll('[data-entity]')],edges=[...root.querySelectorAll('[data-edge]')],info=take(root,'entity-info');
+  return (id,mode)=>{
+    const links=relationships.filter(edge=>edge.from===id||edge.to===id);
+    const used=mode==='join'?['orders','items','products']:['orders'];
+    for(const card of cards){
+      const key=card.dataset.entity,own=mode==='explore'?key===id:used.includes(key);
       card.setAttribute('aria-pressed',String(own));
-      card.toggleAttribute('data-connected', mode==='explore' && !own && links.some(link=>[link.from,link.to].includes(card.dataset.entity)));
-      card.toggleAttribute('data-unused', mode==='query' && !own);
+      card.toggleAttribute('data-connected',mode==='explore'&&!own&&links.some(link=>[link.from,link.to].includes(key)));
+      card.toggleAttribute('data-unused',mode!=='explore'&&!own);
     }
-    for (const edge of edges) edge.toggleAttribute('data-connected',mode==='explore' && links.some(link=>link.id===edge.dataset.edge));
-    if (mode==='query') info.textContent = 'Only Orders is needed. The filter reads its total.';
-    else if (id) info.textContent = schema[id].attributes + '. ' + schema[id].note;
-    else info.textContent = 'Tap a group to see how it connects.';
+    for(const edge of edges)edge.toggleAttribute('data-connected',mode==='explore'?links.some(link=>link.id===edge.dataset.edge):mode==='join'&&edge.dataset.edge!=='customer-order');
+    say(info,mode==='join'?'Orders link to products through order items.':mode==='query'?'This query uses only Orders.':id?schema[id].note:'1 = one row · N = many rows. Tap a group to trace its links.');
   };
 }
 
-function tile(unit) {
-  const el = document.createElement('span');
-  el.className = 'qm-tile';
-  el.textContent = unit.label;
-  return el;
-}
+const tile=value=>el('span','qm-tile',value);
 
-export function makeBeltView(root) {
-  const source = take(root,'source');
-  const accepted = take(root,'accepted');
-  const rejected = take(root,'rejected');
-  const count = take(root,'count');
-  const gate = take(root,'op');
-  let originals = new Map(), drawn = 0, frameStart = -1;
-  const flying = new Set();
-
-  function cleanup() {
-    for (const flyer of flying) flyer.remove();
-    flying.clear();
-  }
-
-  function reset(data, hardware) {
-    cleanup();
-    frameStart=-1; drawn=0;
-    source.toggleAttribute('data-pages',data.size>data.units.length);
-    accepted.toggleAttribute('data-pages',data.size>data.units.length);
-    originals = new Map(data.units.map(unit=>[unit.id,tile(unit)]));
-    source.replaceChildren(...originals.values());
-    accepted.replaceChildren();
-    count.textContent='0';
-    rejected.hidden=true;
-    take(root,'source-label').textContent=hardware?'Orders in system memory':'Orders';
-    take(root,'source-note').textContent=data.size>data.units.length ? '24 pages · 10,000 orders each' : 'The original rows stay here.';
+export function makeBeltView(root){
+  const source=take(root,'source'),accepted=take(root,'accepted'),reject=take(root,'rejected'),count=take(root,'count'),gate=take(root,'op');
+  let originals=new Map(),drawn=0,last=-1;
+  const flying=new Set();
+  function cleanup(){for(const node of flying)node.remove();flying.clear();}
+  function reset(rows,hardware){
+    cleanup();drawn=0;last=-1;
+    const grouped=rows.length>24;
+    originals=new Map(rows.map(row=>[row.id,tile('$'+row.total)]));
+    source.toggleAttribute('data-packed',grouped);
+    source.replaceChildren(...(grouped?Array.from({length:Math.ceil(rows.length/10)},(_,i)=>tile(Math.min(10,rows.length-i*10)+' rows')):originals.values()));
+    accepted.replaceChildren();count.textContent='0';reject.hidden=true;
+    take(root,'source-label').textContent=hardware?'System memory':'Orders';
+    take(root,'source-note').textContent=rows.length+' original orders stay here.';
     delete gate.dataset.processing;
   }
-
-  function fly(unit, duration) {
-    const rect = originals.get(unit.id)?.getBoundingClientRect();
-    if (!rect || !Element.prototype.animate) return;
-    const via=gate.getBoundingClientRect(), to=accepted.getBoundingClientRect();
-    const loc=(box)=>'translate('+(box.left+box.width/2-rect.left-rect.width/2)+'px,'+(box.top+box.height/2-rect.top-rect.height/2)+'px)';
-    const end=unit.matching ? loc(to) : loc(via)+' translateY(1.45rem)';
-    const clone=tile(unit);
-    clone.setAttribute('aria-hidden','true');
-    clone.classList.add('qm-fly');
-    Object.assign(clone.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px'});
-    document.body.append(clone);
-    flying.add(clone);
-    const anim=clone.animate([{transform:'translate(0,0)'},{transform:loc(via),offset:.56},{transform:end,opacity:.1}],{duration,easing:'ease-in-out'});
-    anim.finished.catch(()=>{}).finally(()=>{ clone.remove(); flying.delete(clone); });
+  function fly(row,ms){
+    const rect=originals.get(row.id)?.getBoundingClientRect();
+    if(!rect||!Element.prototype.animate)return;
+    const via=gate.getBoundingClientRect(),to=accepted.getBoundingClientRect();
+    const pos=box=>'translate('+(box.left+box.width/2-rect.left-rect.width/2)+'px,'+(box.top+box.height/2-rect.top-rect.height/2)+'px)';
+    const sprite=tile(row.label);
+    sprite.setAttribute('aria-hidden','true');sprite.classList.add('qm-fly');
+    Object.assign(sprite.style,{left:rect.left+'px',top:rect.top+'px',width:rect.width+'px'});
+    document.body.append(sprite);flying.add(sprite);
+    sprite.animate([{transform:'translate(0,0)'},{transform:pos(via),offset:.56},{transform:row.matching?pos(to):pos(via)+' translateY(1.45rem)',opacity:.1}],{duration:ms,easing:'ease-in-out'}).finished.catch(()=>{}).finally(()=>{sprite.remove();flying.delete(sprite);});
   }
-
-  function draw(state, observe, motion) {
-    const filtering=state.frame?.kind==='filter';
+  function draw(state, oneByOne, motion){
+    const filtering=['filter','sort'].includes(state.step?.kind);
     gate.toggleAttribute('data-processing',!!filtering);
-    if (filtering && observe && motion && frameStart!==state.frame.start) {
-      frameStart=state.frame.start;
-      fly(state.frame.units[0],state.frame.end-state.frame.start);
+    if(filtering&&oneByOne&&motion&&last!==state.step.start){last=state.step.start;fly(state.step.units[0],state.step.end-state.step.start);}
+    if(state.done.length===drawn)return;
+    for(const row of state.done.slice(drawn)){
+      originals.get(row.id)?.setAttribute('data-read','');
+      if(row.matching&&accepted.children.length<12)accepted.append(tile(row.label));
     }
-    if (state.done.length===drawn) return;
-    for (const unit of state.done.slice(drawn)) {
-      originals.get(unit.id)?.setAttribute('data-read','');
-      if (unit.matching) {
-        const output=tile(unit);
-        if (unit.rows>1) output.textContent='+'+fmt(unit.matching);
-        accepted.append(output);
-      }
-    }
-    drawn=state.done.length;
-    count.textContent=fmt(state.count);
-    const excluded=state.done.reduce((sum,unit)=>sum+unit.rows-unit.matching,0);
-    rejected.hidden=excluded===0;
-    rejected.textContent=fmt(excluded)+' filtered out';
+    drawn=state.done.length;count.textContent=fmt(state.count);
+    const stopped=state.done.length-state.count;
+    reject.hidden=stopped===0;
+    reject.textContent=fmt(stopped)+' ruled out here';
   }
-  return { reset, draw, cleanup };
+  function rank(ids){
+    accepted.replaceChildren(...ids.slice(0,12).map(id=>tile(originals.get(id)?.textContent??'')));
+    reject.hidden=true;
+  }
+  return {reset,draw,cleanup,rank};
 }
 
-export function makeHardwareView(root) {
-  const lane = Object.fromEntries([...root.querySelectorAll('[data-lane]')].map(el=>[el.dataset.lane,el]));
-  const readouts=Object.fromEntries(Object.entries(lane).map(([id,el])=>[id,take(el,'lane-state')]));
-  const workers=Object.fromEntries(Object.entries(lane).map(([id,el])=>[id,[...take(el,'workers').children]]));
-  const slots=[...take(root,'memory').children];
-  const occupancy=take(root,'occupancy');
-  const evict=take(root,'evict');
-  const copy=take(root,'copy');
-  const bar=take(root,'copy-bar');
-  return (id,state,resident,units,ended=false) => {
-    for(const key of ['cpu','gpu']) {
-      const own=id===key;
-      lane[key].toggleAttribute('data-active',own && Boolean(state?.frame));
-      const active=own && state?.frame?.kind==='filter'?state.frame.units.length:0;
-      workers[key].forEach((slot,i)=>slot.toggleAttribute('data-working',i<active));
-      let label='Ready';
-      if(own && ended) label='Finished';
-      else if(own && state?.frame?.kind==='launch') label='Launching GPU work';
-      else if(own && state?.frame?.kind==='return') label='Returning the answer';
-      else if(own && state?.frame?.kind==='copy') label='Waiting for the copy';
-      else if(active) label='Filtering '+active+' at once';
-      if(readouts[key].textContent!==label) readouts[key].textContent=label;
+const stepLabel={prepare:'Prepare rows',evict:'Free space',reuse:'Use saved copy',copy:'Copy to GPU',launch:'Launch GPU',filter:'Check rows',sort:'Rank rows',merge:'Merge ranked batches',return:'Return result'};
+
+export function makeHardwareView(root){
+  const lanes=Object.fromEntries([...root.querySelectorAll('[data-lane]')].map(lane=>[lane.dataset.lane,lane]));
+  const rack=Object.fromEntries(Object.entries(lanes).map(([id,node])=>[id,[...take(node,'workers').children]]));
+  const slots=[...take(root,'memory').children],copy=take(root,'copy'),bar=take(root,'copy-bar');
+  const steps=take(root,'steps');
+  let lastPlan=null;
+  return (device,state,cache,plan,finished=false)=>{
+    const step=state?.step;
+    if(plan!==lastPlan){
+      lastPlan=plan;
+      const sequence=[...new Set(plan?.steps.map(s=>s.kind)??[])];
+      steps.replaceChildren(...sequence.map(kind=>{const node=el('li','',stepLabel[kind]);node.dataset.stepLabel=kind;return node;}));
     }
-    const copying=id==='gpu' && state?.frame?.kind==='copy';
-    lane.gpu.toggleAttribute('data-copying',copying);
-    bar.style.setProperty('--progress', copying ? state.progress : resident || state?.uploaded ? 1 : 0);
-    const filled=state?.uploaded ?? (resident?units:0);
-    slots.forEach((slot,i)=>slot.toggleAttribute('data-used',i<filled));
-    const caption=filled+' / '+machine.gpuSlots+' slots';
-    if(occupancy.textContent!==caption) occupancy.textContent=caption;
-    evict.hidden=!resident || Boolean(state?.frame);
-    const status=copying?'Copying from system memory…':resident?'Copy ready. No new transfer.':'System memory → GPU memory';
-    if(copy.textContent!==status) copy.textContent=status;
+    for(const node of steps.children){
+      node.toggleAttribute('data-now',node.dataset.stepLabel===step?.kind);
+      if(node.dataset.stepLabel===step?.kind)node.setAttribute('aria-current','step');else node.removeAttribute('aria-current');
+    }
+    for(const key of ['cpu','gpu']){
+      const own=device===key, work=own&&['filter','sort'].includes(step?.kind)?Math.min(rack[key].length,step.units.length):0;
+      lanes[key].toggleAttribute('data-active',own);
+      const assigned=take(lanes[key],'assigned');
+      assigned.hidden=!own;
+      if(own)say(assigned,plan?.steps.some(step=>step.kind==='sort')?'Sort placed here':'Query placed here');
+      rack[key].forEach((slot,i)=>slot.toggleAttribute('data-working',i<work));
+      let label='Ready';
+      if(own&&finished)label='Finished';
+      else if(own&&step)label=step.kind==='copy'?'Waiting for batch '+step.index+' of '+step.batches:
+        step.kind==='launch'?'Launching GPU work':step.kind==='return'?'Returning the result':step.kind==='merge'?'CPU is merging sorted batches':
+        step.kind==='reuse'?'Using rows already here':step.kind==='evict'?'Clearing an old copy':
+        step.kind==='prepare'?'CPU is preparing input':work?(step.label??'Filter')+' · '+work+' at once':'Ready';
+      say(take(lanes[key],'lane-state'),label);
+    }
+    const copying=device==='gpu'&&step?.kind==='copy';
+    lanes.gpu.toggleAttribute('data-copying',!!copying);
+    bar.style.setProperty('--progress',copying?state.progress:0);
+    const cells=finished?(cache?.cells??0):state?.memory??(cache?.cells??0);
+    slots.forEach((slot,i)=>slot.style.setProperty('--fill',Math.max(0,Math.min(1,(cells-i*4)/4))));
+    say(take(root,'occupancy'),cells+' / '+machine.cellCapacity+' cells');
+    say(copy,copying?'Copying '+step.rows+' rows · batch '+step.index+' of '+step.batches:cache?cache.label+' kept here':'System memory → GPU memory');
+    take(root,'evict').hidden=!cache||Boolean(step);
   };
+}
+
+export function queueRows(root,jobs,settings,move){
+  root.replaceChildren(...jobs.map((job,index)=>{
+    const node=el('li','qm-job');
+    const title=el('strong','',job.name);
+    const select=el('select','');
+    select.setAttribute('aria-label','Route for '+job.name);
+    const options=routesFor(job);
+    for(const [i,route] of options.entries()){const option=el('option','',route.label);option.value=String(i);select.append(option);}
+    select.value=String(settings[job.id]??0);
+    select.onchange=()=>{settings[job.id]=Number(select.value);};
+    const up=el('button','','↑');up.type='button';up.setAttribute('aria-label','Move '+job.name+' earlier');up.disabled=index===0;
+    up.onclick=()=>move(index);
+    const state=el('small','qm-job-state','Queued');state.dataset.jobState=job.id;
+    node.dataset.job=job.id;
+    node.append(title,select,up,state);
+    return node;
+  }));
 }

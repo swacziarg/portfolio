@@ -1,35 +1,145 @@
-export const machine = Object.freeze({ cpuWorkers:3, gpuWorkers:9, gpuSlots:24 });
-const duration = { cpuWave:410, gpuWave:165, launch:365, copyStart:220, copyUnit:22, readback:150 };
-export const fmt = n => n.toLocaleString('en-US');
+import { datasets, joined, matchingIds } from './store.mjs';
 
-export function makePlan(dataset, device, resident = false) {
-  const units = dataset.units;
-  const frames = [];
-  let end = 0;
-  const add = (kind, ms, batch = []) => { frames.push({kind, start:end, end:end+ms, units:batch}); end += ms; };
-  if (device === 'observe') for (const unit of units) add('filter',420,[unit]);
-  if (device === 'cpu') {
-    for (let i=0;i<units.length;i+=machine.cpuWorkers) add('filter',duration.cpuWave,units.slice(i,i+machine.cpuWorkers));
+export const machine={ cpuWorkers:3, gpuWorkers:9, slots:24, cellCapacity:96 };
+export const fmt=n=>n.toLocaleString('en-US');
+export const seconds=n=>(n/1000).toFixed(2)+' s';
+const waves=(list,size)=>Array.from({length:Math.ceil(list.length/size)},(_,i)=>list.slice(i*size,(i+1)*size));
+
+function pack(list,capacity){
+  const batches=[];
+  let batch=[],used=0;
+  for(const unit of list){
+    if(used+unit.cells>capacity&&batch.length){batches.push(batch);batch=[];used=0;}
+    batch.push(unit);used+=unit.cells;
   }
-  if (device === 'gpu') {
-    // Reuse only when the complete input fits. Larger datasets use independent copy/filter batches.
-    const retained = resident && units.length <= machine.gpuSlots;
-    for (let i=0;i<units.length;i+=machine.gpuSlots) {
-      const batch = units.slice(i,i+machine.gpuSlots);
-      if (!retained) add('copy',duration.copyStart+duration.copyUnit*batch.length,batch);
-      add('launch',duration.launch);
-      for (let j=0;j<batch.length;j+=machine.gpuWorkers) add('filter',duration.gpuWave,batch.slice(j,j+machine.gpuWorkers));
-    }
-    add('return',duration.readback);
-  }
-  return { device, frames, end, total:units.reduce((sum,unit)=>sum+unit.matching,0), retained: device==='gpu' && resident };
+  if(batch.length)batches.push(batch);
+  return batches;
 }
 
-export function stateAt(plan, time) {
-  const done = plan.frames.filter(frame=>frame.kind==='filter'&&frame.end<=time).flatMap(frame=>frame.units);
-  const frame = plan.frames.find(frame=>time<frame.end);
-  const progress = frame ? Math.max(0,(time-frame.start)/(frame.end-frame.start)) : 1;
-  const latestCopy = [...plan.frames].reverse().find(step=>step.kind==='copy'&&step.start<=time);
-  const uploaded = latestCopy ? latestCopy.end<=time ? latestCopy.units.length : Math.floor(latestCopy.units.length*progress) : null;
-  return { done, frame, progress, uploaded, count:done.reduce((sum,unit)=>sum+unit.matching,0) };
+export function planQuery(spec, opts={}, cache=null){
+  const {size,query}=spec;
+  const cleared=Boolean(opts.evict&&cache);
+  if(cleared)cache=null;
+  const {device='cpu',early=false,project=false,pin=false,half=false}=opts;
+  const source=datasets[size];
+  const ids=matchingIds(source,query);
+  const pickIds=new Set(ids);
+  const seen=new Set();
+  const matchPred=row=>(!query.west||row.region==='West')&&row.total>query.cutoff;
+  const isJoin=query.type==='join', isSort=query.type==='sort';
+  const narrowed=early&&query.west?source.filter(row=>isJoin?matchPred(row):row.region==='West'):
+    query.type==='lookup'?source.filter(row=>row.id===query.id):source;
+  const inputKey=size+':'+(isJoin?'join-'+(early?query.cutoff:'full'):query.type==='lookup'?'lookup-'+query.id:isSort?'sort':early&&query.west?'west':'all')+':'+(project?'thin':'full');
+  // Joined input charges for each candidate order and its linked item/product data.
+  const linksByOrder=new Map();
+  if(isJoin)for(const pair of joined(narrowed))linksByOrder.set(pair.order.id,(linksByOrder.get(pair.order.id)??0)+1);
+  const input=narrowed.map(row=>{
+    const cells=isJoin
+      ? (project?(early?2:3):4)+(linksByOrder.get(row.id)??0)*(project?3:5)
+      : project?(isSort||query.west&&!early?2:1):4;
+    return {id:row.id,cells};
+  });
+  const inputCells=input.reduce((sum,row)=>sum+row.cells,0);
+  const warm=device==='gpu'&&cache?.key===inputKey;
+  const gpu=device==='gpu';
+  const transient=half?48:machine.cellCapacity;
+  const pinned=cache?.cells??0;
+  const canRetain=Boolean(gpu&&pin&&inputCells<=transient);
+  const evicted=Boolean(gpu&&!warm&&cache&&(transient-pinned<input[0]?.cells || canRetain&&inputCells+pinned>transient));
+  const baseline=gpu&&!warm&&!evicted?pinned:0;
+  const batches=gpu&&!warm?pack(input,transient-baseline):[input];
+  const nextCache=canRetain?{key:inputKey,cells:inputCells,label:early&&query.west?'West orders':isJoin?'Join inputs':'Orders'}:evicted?null:cache;
+  const steps=[];
+  let end=0;
+  const add=(kind,ms,more={})=>{steps.push({kind,start:end,end:end+ms,...more});end+=ms;};
+  if(!warm && (early&&query.west || project&&gpu)) add('prepare',70+(early&&query.west?source.length*3:0)+(project?narrowed.length:0),{before:source.length,after:narrowed.length,cells:inputCells});
+  const evaluation=(batch)=>{
+    const rows=batch.map(unit=>source.find(row=>row.id===unit.id));
+    const pairs=isJoin?joined(rows):null;
+    return rows.map(row=>{
+      const matched=pickIds.has(row.id)&&!seen.has(row.id);
+      if(matched)seen.add(row.id);
+      return {id:row.id,rows:1,label:'$'+row.total,matching:Number(matched),work:pairs?pairs.filter(p=>p.order.id===row.id).length:1};
+    });
+  };
+  if(device==='observe'){
+    for(const row of evaluation(input))add('filter',420,{units:[row],label:'Check total'});
+  }else{
+    if(warm)add('reuse',130,{cells:inputCells});
+    if(evicted||cleared)add('evict',105);
+    batches.forEach((batch,index)=>{
+      const cells=batch.reduce((sum,row)=>sum+row.cells,0);
+      if(gpu&&!warm)add('copy',220+cells*5.5,{index:index+1,batches:batches.length,cells,rows:batch.length,baseline});
+      if(gpu)add('launch',365);
+      if(isSort){
+        const ranked=evaluation(batch).sort((a,b)=>ids.indexOf(a.id)-ids.indexOf(b.id));
+        add('sort',130+batch.length*Math.log2(Math.max(2,batch.length))*(gpu?4:6),{units:ranked,label:'Rank by total'});
+        return;
+      }
+      for(const wave of waves(evaluation(batch),gpu?machine.gpuWorkers:machine.cpuWorkers)){
+        const work=wave.reduce((sum,w)=>sum+w.work,0);
+        add('filter',(gpu?165:410)*(isJoin?work/wave.length:1),{units:wave,label:isJoin?'Join items and match':'Filter rows'});
+      }
+    });
+    if(gpu)add('return',150+(isSort?source.length*9:0));
+    if(isSort&&batches.length>1)add('merge',90+source.length*4);
+  }
+  return { device,steps,end,total:ids.length,ids,inputCells,source,intermediate:isJoin?joined(narrowed).length:null,
+    checked:narrowed.length,batches:batches.length,copyCount:steps.filter(s=>s.kind==='copy').length,
+    warm,nextCache,canRetain,evicted };
+}
+
+export function stateAt(plan,time){
+  const frames=plan.steps;
+  const done=frames.filter(s=>(s.kind==='filter'||s.kind==='sort')&&s.end<=time).flatMap(s=>s.units);
+  const step=frames.find(s=>time<s.end);
+  const progress=step?Math.max(0,(time-step.start)/(step.end-step.start)):1;
+  const copy=[...frames].reverse().find(s=>s.kind==='copy'&&s.start<=time);
+  const memory=copy ? copy.baseline+(time>=copy.end?copy.cells:Math.floor(copy.cells*progress)) : null;
+  return {done,step,progress,memory,count:done.reduce((sum,unit)=>sum+unit.matching,0)};
+}
+
+export function runWorkload(jobs,settings){
+  let cache=null,total=0;
+  const records=jobs.map(job=>{
+    const plan=planQuery(job,settings[job.id],cache);
+    cache=plan.nextCache;
+    total+=plan.end;
+    return {job,plan};
+  });
+  return {records,total,cache};
+}
+
+export function routesFor(job){
+  const routes=[{ label:'CPU · direct',device:'cpu' },{ label:'GPU · full rows',device:'gpu' }];
+  if(job.query.type==='lookup')return routes;
+  routes.push({label:'GPU · needed fields',device:'gpu',project:true});
+  if(!job.query.west)routes.push({label:'GPU · evict, then stream',device:'gpu',project:true,evict:true});
+  if(job.query.west){
+    routes.push({label:'GPU · narrow first',device:'gpu',early:true,project:true});
+    if(job.query.type==='filter')routes.push({label:'GPU · narrow + keep',device:'gpu',early:true,project:true,pin:true});
+  }
+  return routes;
+}
+
+export function workloadFloor(jobs){
+  const all=(1<<jobs.length)-1, memo=new Map(), plans=new Map();
+  const optimal=(mask,cache)=>{
+    if(mask===all)return 0;
+    const key=mask+':'+(cache?.key??'-');
+    if(memo.has(key))return memo.get(key);
+    let min=Infinity;
+    for(let i=0;i<jobs.length;i++){
+      if(mask&(1<<i))continue;
+      for(const [r,opt] of routesFor(jobs[i]).entries()){
+        const pkey=i+':'+r+':'+(cache?.key??'-');
+        if(!plans.has(pkey))plans.set(pkey,planQuery(jobs[i],opt,cache));
+        const plan=plans.get(pkey);
+        min=Math.min(min,plan.end+optimal(mask|(1<<i),plan.nextCache));
+      }
+    }
+    memo.set(key,min);
+    return min;
+  };
+  return optimal(0,null);
 }

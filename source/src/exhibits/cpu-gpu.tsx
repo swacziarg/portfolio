@@ -1,10 +1,10 @@
 import React from "react";
 
 const entities = [
-  ["customers", "Customers", "People who buy"],
-  ["orders", "Orders", "Purchases and totals"],
-  ["products", "Products", "Things for sale"],
-  ["items", "Order items", "What’s in an order"],
+  ["customers", "Customers", "id · name · email"],
+  ["orders", "Orders", "id · customer_id · total · region"],
+  ["products", "Products", "id · name · category"],
+  ["items", "Order items", "order_id · product_id · quantity"],
 ] as const;
 
 const icons = {
@@ -21,18 +21,18 @@ function Store() {
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d={icons[id]} /></svg>
         <span><strong>{name}</strong><small>{caption}</small></span>
       </button>)}
-      <span className="qm-edge qm-top" data-edge="customer-order" aria-hidden="true">→</span>
-      <span className="qm-edge qm-down" data-edge="order-item" aria-hidden="true">↓</span>
-      <span className="qm-edge qm-bottom" data-edge="product-item" aria-hidden="true">→</span>
+      <span className="qm-edge qm-top" data-edge="customer-order" aria-label="One customer to many orders">1 <b>→</b> N</span>
+      <span className="qm-edge qm-down" data-edge="order-item" aria-label="One order to many order items">1 <b>↓</b> N</span>
+      <span className="qm-edge qm-bottom" data-edge="product-item" aria-label="One product to many order items">1 <b>→</b> N</span>
     </div>
-    <p data-entity-info className="qm-context" aria-live="polite">Tap a group to see how it connects.</p>
+    <p data-entity-info className="qm-context" aria-live="polite">1 = one row · N = many rows. Tap a group to trace its links.</p>
   </section>;
 }
 
 function Query() {
   return <section className="qm-query" aria-label="Query and answer">
     <button type="button" className="qm-question" data-question disabled>
-      <span>How many orders cost more than $100?</span>
+      <span data-prompt>How many orders cost more than $100?</span>
       <span data-question-verb>Run query <span aria-hidden="true">→</span></span>
     </button>
     <div className="qm-belt" data-belt hidden>
@@ -43,51 +43,70 @@ function Query() {
       </div>
       <div className="qm-gate">
         <span className="qm-arrow qm-in" aria-hidden="true">→</span>
-        <button type="button" className="qm-op" data-op aria-label="Filter: over $100" disabled><small>FILTER</small><strong>Over $100</strong></button>
+        <button type="button" className="qm-op" data-op aria-label="Filter: over $100" disabled><small data-op-kind>FILTER</small><strong data-operation>Over $100</strong></button>
         <span className="qm-arrow qm-out" aria-hidden="true">→</span>
         <small className="qm-rejected" data-rejected hidden></small>
       </div>
       <div className="qm-answer">
-        <h2>Matching orders</h2><strong className="qm-count" data-count>0</strong>
+        <h2 data-answer-title>Matching orders</h2><strong className="qm-count" data-count>0</strong>
         <div className="qm-accepted" data-accepted aria-hidden="true"></div>
       </div>
     </div>
     <p className="qm-announcement" role="status" data-result></p>
-    <div className="qm-tools" data-tools hidden>
-      <button type="button" className="qm-primary" data-unlock>Pick a processor →</button>
-      <details><summary>See SQL</summary><pre><code>{"SELECT COUNT(*)\nFROM orders\nWHERE total > 100;"}</code></pre></details>
-    </div>
   </section>;
 }
 
 function Hardware() {
   return <section className="qm-hardware" data-hardware hidden aria-labelledby="hardware-title">
     <div className="qm-hardware-head">
-      <div><h2 id="hardware-title" tabIndex={-1}>Where should the filter run?</h2><p>Tap a processor or drag the filter onto it.</p></div>
-      <button type="button" data-size>Try more orders</button>
+      <div><h2 id="hardware-title" tabIndex={-1}>Where should the filter run?</h2><p data-instruction>Drag the highlighted filter to CPU or GPU, or tap a lane.</p></div>
+    </div>
+    <div className="qm-options" data-options hidden>
+      <button type="button" data-option="half" aria-pressed="false" hidden>Half-size batches</button>
+      <button type="button" data-option="early" aria-pressed="false" hidden>Filter rows first</button>
+      <button type="button" data-option="project" aria-pressed="false" hidden>Copy only needed fields</button>
+      <button type="button" data-option="pin" aria-pressed="false" hidden>Keep West rows on GPU</button>
+      <button type="button" data-cutoff hidden>Change cutoff to $125</button>
     </div>
     <div className="qm-lanes">
       {(["cpu", "gpu"] as const).map((unit) => <section className={"qm-lane qm-" + unit} key={unit} data-lane={unit} aria-label={unit.toUpperCase() + " lane"}>
-        <button type="button" data-run={unit}><strong>{unit.toUpperCase()}</strong><small>Run filter <span aria-hidden="true">→</span></small></button>
+        <button type="button" data-run={unit}><strong>{unit.toUpperCase()}</strong><small>Run here <span aria-hidden="true">→</span></small></button>
+        <div className="qm-assigned" data-assigned hidden>Filter placed here</div>
         {unit === "gpu" && <div className="qm-copy"><span data-copy>System memory → GPU memory</span><div aria-hidden="true"><i data-copy-bar /></div></div>}
         {unit === "cpu" && <div className="qm-local">Reads system memory</div>}
         <div className="qm-workers" data-workers aria-hidden="true">{Array.from({length: unit === "cpu" ? 3 : 9}, (_, i) => <i key={i} />)}</div>
         <p data-lane-state>Ready</p>
+        {unit === "gpu" && <section className="qm-memory" aria-label="GPU memory">
+          <div><h3>GPU memory</h3><span data-occupancy>0 / 96 cells</span><button type="button" data-evict hidden>Evict</button></div>
+          <div data-memory className="qm-slots" aria-hidden="true">{Array.from({length: 24}, (_, i) => <i key={i} />)}</div>
+        </section>}
       </section>)}
     </div>
-    <section className="qm-memory" aria-label="GPU memory">
-      <div><h3>GPU memory</h3><span data-occupancy>0 / 24 slots</span><button type="button" data-evict hidden>Clear copy</button></div>
-      <div data-memory className="qm-slots" aria-hidden="true">{Array.from({length: 24}, (_, i) => <i key={i} />)}</div>
-    </section>
+    <ol className="qm-steps" aria-label="Execution steps" data-steps></ol>
     <p data-score className="qm-score" role="status"></p>
-    <details className="qm-note"><summary>About this machine</summary><p>This is a simulated discrete GPU with its own memory. Workers, memory slots and times are illustrative, not hardware specifications. The model charges for input copies when needed, launching GPU work, parallel filtering, and returning the answer.</p></details>
+  </section>;
+}
+
+function Workload() {
+  return <section className="qm-workload" aria-label="Mixed workload" data-workload hidden>
+    <h2>Plan the queue</h2>
+    <p>Pick a route for each job. Move a job earlier if another can reuse its input.</p>
+    <ol data-jobs className="qm-jobs"></ol>
+    <button type="button" className="qm-primary" data-run-queue>Run workload →</button>
+    <p className="qm-score" role="status" data-queue-score></p>
+    <ol data-attempts className="qm-attempts" aria-label="Recent workload attempts"></ol>
+    <button type="button" className="qm-link" data-reset>Start campaign over</button>
   </section>;
 }
 
 export function CpuGpu() {
   return <article className="query-lab" data-query-lab>
-    <header className="qm-head"><p>An interactive database exhibit</p><h1>The Query Machine</h1></header>
-    <React.Fragment><Store /><Query /><Hardware /></React.Fragment>
+    <header className="qm-head"><p>An interactive database exhibit <span data-round hidden /></p><h1>The Query Machine</h1></header>
+    <React.Fragment><Store /><Query /><Hardware /><Workload /></React.Fragment>
+    <div className="qm-next" data-next-panel hidden>
+      <p data-next-hint role="status"></p><button type="button" className="qm-primary" data-next hidden>Next →</button>
+    </div>
+    <p className="qm-model-note" data-model-note hidden>Discrete GPU model. Times and capacities are illustrative, not hardware benchmarks.</p>
     <noscript><p>Enable JavaScript to explore the store and run a query.</p></noscript>
   </article>;
 }
