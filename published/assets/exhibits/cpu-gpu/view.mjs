@@ -1,104 +1,78 @@
-import { buildRace, sample, scenarios } from './model.mjs';
+import { buildRace, sample } from './model.mjs';
 import { createBoard, take, say } from './board.mjs';
 
-const outcomes = {
-  one: 'CPU wins. It checks the price before the GPU finishes moving the receipt.',
-  many: 'GPU wins. It moves the receipts first, then checks all twelve at once.',
-  memory: 'CPU wins. The small GPU tray takes four trips to load.',
-  expanded: 'GPU wins. With twice the room it makes two trips instead of four.',
-};
-const nextStep = { one: 'many', many: 'memory' };
-const nextLabel = { one: 'Try twelve receipts →', many: 'Try a bigger table →' };
+function explain(id, race) {
+  if (race.onGpu && id === 'one') return 'No copy, but the CPU still finishes first here. The GPU has to launch work for just one row.';
+  if (race.onGpu) return 'The GPU skips the copy because the rows are already there.';
+  if (id === 'one') return 'CPU finishes first here. Copying one row costs more time than filtering it.';
+  if (id === 'many') return 'GPU finishes first here. It checks all twelve together, making up for the copy.';
+  if (race.room === 6) return 'CPU finishes first here. The GPU can only fit six rows, so it copies four batches.';
+  return 'GPU finishes first here. With space for twelve rows, it copies two batches instead of four.';
+}
 
 export function mount(root) {
   if (!root || root.dataset.mounted !== undefined) return;
   root.dataset.mounted = '';
-  const controls = Array.from(root.querySelectorAll('[data-work]'));
+  const choices = [...root.querySelectorAll('[data-work]')];
   const run = take(root, 'run');
-  const next = take(root, 'next');
-  const compare = take(root, 'compare');
-  const prompt = take(root, 'prompt');
+  const resident = take(root, 'resident');
+  const room = take(root, 'room');
+  const output = take(root, 'output');
+  const matches = take(root, 'matches');
   const result = take(root, 'result');
   const cpu = createBoard(root.querySelector('[data-board=cpu]'), false);
   const gpu = createBoard(root.querySelector('[data-board=gpu]'), true);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const on = (el, fn) => el.addEventListener('click', fn);
-  let id = 'one', expanded = false, frame = 0;
+  let id = 'many', frame = 0;
+  const nextPlan = () => buildRace(id, { expanded: room.checked, resident: resident.checked });
 
-  const idleText = { one: '', many: '', memory: '' };
   function render(race, time) {
-    for (const [device, draw] of [['cpu', cpu], ['gpu', gpu]]) {
-      const track = race[device];
-      const other = race[device === 'cpu' ? 'gpu' : 'cpu'];
-      const state = time == null ? null : sample(track, time);
-      draw(race, state, state?.kind === 'done' ? (track.end < other.end ? 'winner' : 'done') : '');
-    }
+    cpu(race, time == null ? null : sample(race.cpu, time));
+    gpu(race, time == null ? null : sample(race.gpu, time));
+    output.toggleAttribute('data-complete', time != null && time >= race.end);
+    say(matches, race.matches + (race.matches === 1 ? ' matching row' : ' matching rows'));
   }
 
-  function choose(key) {
+  function reset() {
     cancelAnimationFrame(frame);
-    id = key;
-    root.dataset.experiment = key;
-    expanded = false;
-    for (const button of controls) button.setAttribute('aria-pressed', String(button.dataset.work === key));
-    say(prompt, scenarios[id].prompt);
-    say(result, idleText[id]);
-    run.innerHTML = 'Run race <span aria-hidden="true">→</span>';
-    next.hidden = compare.hidden = true;
-    render(buildRace(id), null);
+    for (const el of choices) el.setAttribute('aria-pressed', String(el.dataset.work === id));
+    take(root, 'resident-row').hidden = id === 'memory';
+    take(root, 'room-row').hidden = id !== 'memory';
+    say(run, 'Run query');
+    say(result, id === 'memory' ? 'Try doubling GPU memory. The query and rows stay the same.' :
+      'Try running with and without a copy already on the GPU.');
+    render(nextPlan(), null);
   }
 
   function start() {
     cancelAnimationFrame(frame);
-    next.hidden = compare.hidden = true;
-    const race = buildRace(id, expanded);
-    say(result, 'Race running. Watch both sides.');
-    run.innerHTML = 'Restart race <span aria-hidden="true">↻</span>';
+    const race = nextPlan();
+    say(run, 'Restart');
+    say(result, 'Watch the highlighted steps.');
     const finish = () => {
       render(race, race.end);
-      say(result, outcomes[expanded ? 'expanded' : id]);
-      run.innerHTML = 'Run again <span aria-hidden="true">↻</span>';
-      if (nextStep[id]) {
-        say(next, nextLabel[id]);
-        next.hidden = false;
-      } else {
-        say(compare, expanded ? 'Try with less room' : 'Give the GPU more room');
-        compare.hidden = false;
-      }
+      say(run, 'Run again');
+      say(result, explain(id, race));
     };
     if (reduced.matches) { finish(); return; }
     render(race, 0);
-    const startTime = performance.now();
+    const started = performance.now();
     const tick = now => {
-      if (!root.isConnected) { finish(); return; }
-      const time = Math.max(0, now - startTime) / 1.4;
-      if (reduced.matches || time >= race.end) finish();
-      else {
-        render(race, time);
-        frame = requestAnimationFrame(tick);
-      }
+      const time = Math.max(0, now - started) / 1.2;
+      if (!root.isConnected || reduced.matches || time >= race.end) { finish(); return; }
+      render(race, time);
+      frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
   }
 
-  for (const button of controls) {
-    button.disabled = false;
-    on(button, () => choose(button.dataset.work));
-  }
-  run.disabled = false;
-  on(run, start);
-  on(next, () => {
-    choose(nextStep[id]);
-    run.focus({ preventScroll: true });
-    start();
-  });
-  on(compare, () => {
-    expanded = !expanded;
-    say(prompt, expanded ? 'Same receipts. The GPU tray now fits twelve.' : scenarios[id].prompt);
-    run.focus({ preventScroll: true });
-    start();
-  });
-  choose('one');
+  take(root, 'workloads').disabled = false;
+  resident.disabled = room.disabled = run.disabled = false;
+  for (const el of choices) el.addEventListener('click', () => { id = el.dataset.work; reset(); });
+  resident.addEventListener('change', reset);
+  room.addEventListener('change', reset);
+  run.addEventListener('click', start);
+  reset();
 }
 
 if (typeof document !== 'undefined') mount(document.querySelector('[data-query-lab]'));

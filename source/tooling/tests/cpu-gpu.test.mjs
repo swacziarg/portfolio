@@ -1,49 +1,38 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRace, scenarios, sample, lanes } from '../../public/exhibits/cpu-gpu/model.mjs';
+import { buildRace, sizes, sample, lanes } from '../../public/exhibits/cpu-gpu/model.mjs';
 
-test('CPU and GPU independently check every order without exceeding available lanes or memory', () => {
-  for (const key of Object.keys(scenarios)) for (const expanded of [false, true]) {
-    const race = buildRace(key, expanded);
-    for (const id of ['cpu','gpu']) {
-      const track = race[id];
-      for (const stage of track.stages) {
-        if (stage.kind === 'check') assert.ok(stage.count <= lanes[id]);
-        if (id === 'gpu') assert.ok(stage.count <= race.room);
-        assert.ok(stage.end > stage.start);
-      }
-      assert.equal(track.stages.filter(s => s.kind === 'check').reduce((n,x)=>n+x.count,0), race.orders);
-      assert.equal(sample(track, 0).done, 0);
-      assert.equal(sample(track, track.end).done, race.orders);
-      assert.equal(sample(track, track.end).kind, 'done');
-      assert.equal(sample(track, track.end + 60).working, 0);
+test('both paths filter every row, respecting GPU memory and parallel batch limits', () => {
+  for (const id of Object.keys(sizes)) for (const expanded of [true,false]) for (const resident of [true,false]) {
+    const plan = buildRace(id, { expanded, resident });
+    for (const device of ['cpu','gpu']) {
+      const { stages, end } = plan[device];
+      assert.equal(stages.filter(s => s.kind === 'check').reduce((total, s) => total + s.count, 0), plan.orders);
+      assert.ok(stages.every(s => s.count <= (device === 'gpu' ? plan.room : lanes.cpu)));
+      assert.equal(sample(plan[device], end).done, plan.orders);
     }
   }
 });
-test('a small query rewards starting sooner; the bigger query rewards checking in parallel', () => {
-  const one = buildRace('one'), many = buildRace('many');
-  assert.equal(sample(one.cpu, 0).kind, 'check');
-  assert.equal(sample(one.gpu, 0).kind, 'copy');
-  assert.ok(one.cpu.end < one.gpu.end);
-  assert.ok(many.gpu.end < many.cpu.end);
-  assert.ok(many.gpu.stages.some(s => s.kind === 'check' && s.count === 12));
+test('a resident GPU copy skips transfer without changing the result', () => {
+  const cold = buildRace('many'), warm = buildRace('many', { resident: true });
+  assert.equal(cold.matches, 5);
+  assert.equal(cold.matches, warm.matches);
+  assert.deepEqual(cold.cpu, warm.cpu);
+  assert.equal(sample(cold.gpu, 0).kind, 'copy');
+  assert.equal(sample(warm.gpu, 0).kind, 'check');
+  assert.ok(warm.gpu.end < cold.gpu.end);
 });
-test('more GPU memory changes batch count and winner without changing CPU or job size', () => {
-  const small = buildRace('memory'), large = buildRace('memory', true);
-  assert.deepEqual(small.cpu, large.cpu);
-  assert.equal(small.orders, large.orders);
+test('a working set that does not fit needs batches; extra memory changes their count', () => {
+  const small = buildRace('memory', { resident: true }), large = buildRace('memory', { expanded: true });
+  assert.equal(small.onGpu, false);
+  assert.equal(small.gpu.stages.filter(s => s.kind === 'copy').length, 4);
+  assert.equal(large.gpu.stages.filter(s => s.kind === 'copy').length, 2);
+  assert.equal(small.matches, large.matches);
   assert.ok(small.cpu.end < small.gpu.end && large.gpu.end < large.cpu.end);
-  for (const [race, trips] of [[small,4],[large,2]]) {
-    assert.equal(race.gpu.stages.filter(s => s.kind === 'copy').length, trips);
-    assert.equal(sample(race.gpu, 1).loaded, 0);
-    assert.equal(sample(race.gpu, race.gpu.stages[0].end).loaded, race.room);
-  }
 });
-
-test('both sides get the same receipt amounts; exactly $100 is not a match', () => {
-  assert.deepEqual(buildRace('one').prices, [128]);
-  assert.equal(buildRace('many').prices.filter(amount => amount > 100).length, 5);
-  const tight = buildRace('memory');
-  assert.equal(tight.prices.length, 24);
-  assert.deepEqual(tight.prices, buildRace('memory', true).prices);
+test('in this model transfer dominates a one-row check, while the CPU needs more waves for 12', () => {
+  const tiny = buildRace('one'), medium = buildRace('many');
+  assert.ok(tiny.cpu.end < tiny.gpu.end);
+  assert.ok(tiny.cpu.end < buildRace('one', { resident: true }).gpu.end);
+  assert.ok(medium.gpu.end < medium.cpu.end);
 });
