@@ -33,7 +33,7 @@ async function load(name) {
  return body;
 }
 const upstream = Object.fromEntries(await Promise.all(files.map(async name => [name,await load(name)])));
-const [paper,pigment] = await Promise.all(['paper','pigment'].map(name=>readFile('trace/'+name+'.webp')));
+const [paper,pigment] = await Promise.all(['paper','pigment'].map(name=>readFile('../published/assets/trace/'+name+'.webp')));
 const artUrl = (name,bytes) => name+'.webp?v='+sha(bytes).slice(0,12);
 const style = (await readFile('trace/theme.css','utf8'))
  .replaceAll('__TRACE_PAPER__',artUrl('paper',paper))

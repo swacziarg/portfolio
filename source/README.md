@@ -1,14 +1,9 @@
 # Portfolio source
 
-| Folder | Contents |
-| --- | --- |
-| [`src/portfolio/`](src/portfolio/) | Pages, layout, and portfolio copy |
-| [`src/desk/`](src/desk/) | Desk artwork interactions, page turns, and the flip |
-| [`src/about/`](src/about/) | About photo gallery behavior |
-| [`src/lab/`](src/lab/) | The legacy puzzle lab at `/lab/` |
-| [`content/projects/`](content/projects/) | Project writeups |
-| [`public/`](public/) | Artwork, styles, fonts, and résumé |
-| [`trace/`](trace/) | Portfolio theme and pinned Trace release |
-| [`scripts/`](scripts/) | Build, tests, and publishing |
+- [Portfolio pages and copy](src/portfolio/)
+- [Desk interactions](src/desk/) and [About gallery](src/about/)
+- [Project writeups](content/projects/)
+- [Styles](public/) and [Trace theme](trace/)
+- [Build and verification](scripts/)
 
-See the [root README](../README.md) for development and publishing commands.
+Images, fonts, the résumé, and the frozen legacy lab are stored once, outside this directory. See the [root README](../README.md) for the layout and commands.

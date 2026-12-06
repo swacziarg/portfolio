@@ -1,5 +1,5 @@
 import React from 'react';
-import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -18,17 +18,17 @@ const siteId = (url('/') ?? path('/')) + '#website';
 const personId = (url('/') ?? path('/')) + '#simon-wacziarg';
 const articleFallbackImage = url('/media/social.png') ?? path('/media/social.png');
 const imageUrl = url('/media/watercolor-share.png') ?? path('/media/watercolor-share.png');
-const shareRevision = createHash('sha256').update(readFileSync('public/media/watercolor-share.png')).digest('hex').slice(0,12);
+const shareRevision = createHash('sha256').update(readFileSync('dist/media/watercolor-share.png')).digest('hex').slice(0,12);
 const localImage = (name:string) => url('/media/'+name+'.webp') ?? path('/media/'+name+'.webp');
 const cssRevision = createHash('sha256').update(readFileSync('public/portfolio.css')).digest('hex').slice(0,12);
-const pdfPath='public/simon-wacziarg-resume.pdf';
+const pdfPath='dist/simon-wacziarg-resume.pdf';
 const pdfRevision=existsSync(pdfPath)?createHash('sha256').update(readFileSync(pdfPath)).digest('hex').slice(0,12):'';
 const nodes = Object.fromEntries(projects.map(({slug})=>[slug,
  readFileSync('content/projects/'+slug+'.md','utf8').trim().split(/\n\s*\n/).map((block,i)=>block.startsWith('## ')?<h2 key={i}>{block.slice(3)}</h2>:<p key={i}>{block.replaceAll('\n',' ')}</p>)
 ]));
 const deskInkFiles=['desk-resume-paper.webp','desk-teal-wash.webp','desk-vermilion-bloom.webp'];
 const deskInkHash=createHash('sha256');
-for(const name of deskInkFiles)deskInkHash.update(readFileSync('public/media/'+name));
+for(const name of deskInkFiles)deskInkHash.update(readFileSync('dist/media/'+name));
 const deskInkRevision=deskInkHash.digest('hex').slice(0,12);
 const all = pages(path,nodes,pdfRevision,deskInkRevision);
 const publicPages=all.filter(p=>p.path!=='/404.html');
@@ -59,7 +59,7 @@ const playPaperRip = readFileSync('src/desk/paper-rip.js', 'utf8');
 const playDeskMaze = readFileSync('src/desk/desk-maze.js', 'utf8');
 const armPageTurn = `(()=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const nav=performance.getEntriesByType('navigation')[0];if(nav?.type==='reload')return;let p;try{p=JSON.parse(sessionStorage.getItem('portfolio-turn-destination'))}catch{}if(nav?.type==='back_forward'||(p?.href===location.href&&Date.now()-p.time<15000)){document.documentElement.classList.add('turn-paper-wait');setTimeout(()=>document.documentElement.classList.remove('turn-paper-wait'),1800)}})()`;
 const playPageTurn = readFileSync('src/desk/page-turn.js','utf8');
-const iconRevision = createHash('sha256').update(readFileSync('public/watercolor-icon-32.png')).update(readFileSync('public/watercolor-touch-icon.png')).digest('hex').slice(0,12);
+const iconRevision = createHash('sha256').update(readFileSync('dist/watercolor-icon-32.png')).update(readFileSync('dist/watercolor-touch-icon.png')).digest('hex').slice(0,12);
 const paperRevision = createHash('sha256').update(playPaperRip).update(playPageTurn).update(armPageTurn).update(cssRevision).update(deskInkRevision).update(playDeskMaze).update(iconRevision).update(shareRevision).update(readFileSync('src/desk/effects.tsx')).digest('hex').slice(0,12);
 const rattleScript = readFileSync('src/desk/rattle.js','utf8');
 const rattleRevision = createHash('sha256').update(readFileSync('public/desk-rattle.css')).digest('hex').slice(0,12);
@@ -95,12 +95,6 @@ function write(name:string,data:string) {
  mkdirSync(dirname(destination),{recursive:true});
  writeFileSync(destination,data);
 }
-mkdirSync('dist/lab',{recursive:true});
-renameSync('dist/index.html','dist/lab/index.html');
-const lab=readFileSync('dist/lab/index.html','utf8')
- .replace('<head>','<head>\n    <meta name="robots" content="noindex, follow">')
- .replace('<body>','<body><div class="archive-return"><a href="'+path('/')+'">Back to Simon’s engineering portfolio</a></div>');
-write('lab/index.html',lab);
 for (const page of all) {
  const fn=page.path.endsWith('.html')?page.path.slice(1):page.path.slice(1)+'index.html';
  write(fn,'<!doctype html>'+renderToStaticMarkup(React.createElement(Document,{page})));

@@ -8,10 +8,10 @@
  const status=scene?.querySelector('.desk-flip-status');
  const g=canvas?.getContext('2d');
  if(!button||!g||!image||!nav||!status||typeof Path2D==='undefined')return;
- const W=800,H=533, WAIT=5000, FLIP=790, ASSEMBLE=1720;
+ const W=800,H=533, WAIT=5000, FLIP=910, ASSEMBLE=2300;
  const scale=canvas.width/W;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- let clicks=0, pieces, flecks, active=false, frame, timer, shake, run=0, art;
+ let clicks=0, pieces, shards, active=false, frame, timer, shake, run=0, art;
  const clip=(n)=>Math.max(0,Math.min(1,n));
  const ease=(n)=>{n=clip(n);return n*n*(3-2*n);};
  const mix=(a,b,t)=>a+(b-a)*t;
@@ -46,26 +46,71 @@
   });
   let seed=4167;
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-  flecks=[];
-  pieces.forEach((p,index)=>{
-   const pixels=p.layer.getContext('2d').getImageData(0,0,p.w,p.h).data;
-   for(let y=2;y<p.h;y+=6)for(let x=2;x<p.w;x+=6){
-    const px=Math.min(p.w-1,x+(rand()*4|0)),py=Math.min(p.h-1,y+(rand()*4|0));
-    const k=(py*p.w+px)*4;
-    if(pixels[k+3]<212)continue;
-    const dx=px-p.w/2,dy=py-p.h/2;
-    const [cx,cy,angle,sx,sy]=p.end;
-    const tx=p.home[0]+dx, ty=p.home[1]+dy;
-    flecks.push({
-     x:cx+dx*sx*Math.cos(angle)-dy*sy*Math.sin(angle),
-     y:cy+dx*sx*Math.sin(angle)+dy*sy*Math.cos(angle),
-     tx,ty, dx:(rand()-.5)*84,dy:-18-rand()*68,
-     delay:.03+tx/W*.24+rand()*.14,
-     radius:1.35+rand()*2.05,tilt:rand()*Math.PI,
-     fill:rand()<.15?palettes[index]:'rgb('+pixels[k]+','+pixels[k+1]+','+pixels[k+2]+')',
+  shards=[];
+  for(const [group,p] of pieces.entries()){
+   const cols=group===0?8:group===1?2:3;
+   const rows=group===0?2:3;
+   const nodes=Array.from({length:cols*rows},(_,i)=>[
+    (i%cols+.18+rand()*.64)*p.w/cols,
+    (Math.floor(i/cols)+.2+rand()*.6)*p.h/rows,
+   ]);
+   for(const [id,point] of nodes.entries()){
+    let poly=[[0,0],[p.w,0],[p.w,p.h],[0,p.h]];
+    // Cut a Voronoi cell. Neighboring fragments share the exact same cut.
+    for(const [j,n] of nodes.entries()){
+     if(j===id)continue;
+     const dx=n[0]-point[0],dy=n[1]-point[1];
+     const bias=(n[0]*n[0]+n[1]*n[1]-point[0]*point[0]-point[1]*point[1])/2;
+     const distance=v=>v[0]*dx+v[1]*dy-bias;
+     const next=[];
+     for(let k=0;k<poly.length;k++){
+      const a=poly[k],b=poly[(k+1)%poly.length],da=distance(a),db=distance(b);
+      if(da<=0)next.push(a);
+      if((da<=0)!==(db<=0)){
+       const t=da/(da-db);next.push([mix(a[0],b[0],t),mix(a[1],b[1],t)]);
+      }
+     }
+     poly=next;
+    }
+    if(poly.length<3)continue;
+    const left=Math.max(0,Math.floor(Math.min(...poly.map(v=>v[0]))));
+    const top=Math.max(0,Math.floor(Math.min(...poly.map(v=>v[1]))));
+    const right=Math.min(p.w,Math.ceil(Math.max(...poly.map(v=>v[0]))));
+    const bottom=Math.min(p.h,Math.ceil(Math.max(...poly.map(v=>v[1]))));
+    const w=right-left,h=bottom-top;
+    if(w<2||h<2)continue;
+    const cx=left+w/2,cy=top+h/2;
+    const layer=Object.assign(document.createElement('canvas'),{width:w,height:h});
+    const pen=layer.getContext('2d',{willReadFrequently:true});
+    const outline=new Path2D();
+    poly.forEach(([x,y],i)=>i?outline.lineTo(x-left,y-top):outline.moveTo(x-left,y-top));outline.closePath();
+    pen.clip(outline);pen.drawImage(p.layer,-left,-top);
+    const bytes=pen.getImageData(0,0,w,h).data;
+    let area=0;
+    for(let k=3;k<bytes.length;k+=4)if(bytes[k]>160)area++;
+    if(area<85)continue;
+    const ox=cx-p.w/2,oy=cy-p.h/2;
+    const homeX=p.home[0]+ox,homeY=p.home[1]+oy;
+    const endBase=childPose(p.end,ox,oy);
+    const direction=oy/p.h;
+    // Table splinters scatter mostly lengthwise; paper and glass tumble more.
+    const scatteredX=Math.max(w*.26,Math.min(W-w*.26,endBase[0]+ox*(group===0?.085:.24)+(rand()-.5)*(group===0?32:58)));
+    const scatteredY=Math.max(160,Math.min(H-h*.38,endBase[1]+direction*30+(rand()-.45)*(group===0?66:96)));
+    const end=[scatteredX,scatteredY,endBase[2]+(rand()-.5)*(group===0?.9:2.0),endBase[3]*.88,endBase[4]*.88];
+    const order=group===0?homeX/W*.30: .31+(group-1)*.054+cy/p.h*.10;
+    shards.push({
+     parent:p,w,h,layer,ox,oy,end,home:[homeX,homeY,0,1,1],
+     start:.32+rand()*.16,arcX:(rand()-.5)*102,arcY:-26-rand()*100,
+     delay:order+rand()*.055,color:palettes[group],angle:(rand()>.5?1:-1)*Math.PI*2,
     });
    }
-  });
+  }
+  scene.dataset.deskShards=String(shards.length);
+ }
+ function childPose(pose,x,y){
+  const [cx,cy,angle,sx,sy]=pose;
+  const dx=x*sx,dy=y*sy;
+  return [cx+dx*Math.cos(angle)-dy*Math.sin(angle),cy+dx*Math.sin(angle)+dy*Math.cos(angle),angle,sx,sy];
  }
  function clear(){g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,canvas.width,canvas.height);g.scale(scale,canvas.height/H);}
  function piece(p,pose,alpha=1){
@@ -74,46 +119,64 @@
   g.translate(pose[0],pose[1]);g.rotate(pose[2]);g.scale(pose[3],pose[4]);
   g.drawImage(p.layer,-p.w/2,-p.h/2);g.restore();
  }
- function still(){clear();for(const p of pieces)piece(p,p.end);}
+ function still(){clear();for(const p of shards)piece(p,p.end);}
+ function tumble(p,i,t){
+  const z=ease(t);
+  const [x,y,angle,sx,sy]=p.end;
+  if(i===0){
+   const bump=Math.sin(Math.PI*z),face=Math.cos(Math.PI*z);
+   return [mix(p.home[0],x,z),mix(p.home[1],y,z)-bump*76,-.31*bump+angle*z,1-.12*bump-.06*z,Math.abs(face)<.013 ? .013 : face*mix(1,.94,z)];
+  }
+  const t1=clip((t-(i-1)*.04)/(.79-(i-1)*.04));
+  const lift=Math.sin(Math.PI*t1)*(45+i*12);
+  const q=ease(t1);
+  return [mix(p.home[0],x,q),mix(p.home[1],y,q)-lift,mix(0,angle,q)+Math.sin(Math.PI*t1)*(.28*i-.52),mix(1,sx,q),mix(1,sy,q)];
+ }
  function flip(t){
-  clear();const z=ease(t);
-  for(const [i,p] of pieces.entries()){
-   const [x,y,angle,sx,sy]=p.end;
-   if(i===0){
-    const bump=Math.sin(Math.PI*z);
-    const face=Math.cos(Math.PI*z);
-    piece(p,[mix(p.home[0],x,z),mix(p.home[1],y,z)-bump*76,-.31*bump+angle*z,1-.12*bump-.06*z,Math.abs(face)<.013 ? .013 : face*mix(1,.94,z)]);
-   }else{
-    const t1=clip((t-(i-1)*.04)/(.79-(i-1)*.04));
-    const lift=Math.sin(Math.PI*t1)*(45+i*12);
-    const q=ease(t1), bounce=t1===1?Math.sin(Math.PI*clip((t-.79)/.21))*9:0;
-    piece(p,[mix(p.home[0],x,q),mix(p.home[1],y,q)-lift-bounce,mix(0,angle,q)+Math.sin(Math.PI*t1)*(.28*i-.52),mix(1,sx,q),mix(1,sy,q)]);
-   }
+  clear();
+  const poses=new Map(pieces.map((p,i)=>[p,tumble(p,i,t)]));
+  if(t<.32){for(const p of pieces)piece(p,poses.get(p));return;}
+  for(const p of shards){
+   const attached=childPose(poses.get(p.parent),p.ox,p.oy);
+   const q=ease((t-p.start)/(1-p.start));
+   const flight=Math.sin(Math.PI*q);
+   const pose=p.end.map((v,i)=>mix(attached[i],v,q));
+   pose[0]+=p.arcX*.32*flight;
+   pose[1]+=p.arcY*.52*flight;
+   piece(p,pose);
   }
  }
  function rebuild(t){
   clear();
-  const leave=1-ease(t/.33);
-  for(const p of pieces)piece(p,p.end,leave);
-  // A wave travels across the original artwork as the flecks settle into it.
-  g.save();
-  const edge=mix(-100,W+150,ease((t-.26)/.69));
-  g.beginPath();g.moveTo(0,0);g.lineTo(edge+44,0);g.lineTo(edge-32,H);g.lineTo(0,H);g.closePath();g.clip();
-  for(const p of pieces)piece(p,p.home,ease((t-.33)/.49));
-  g.restore();
-  for(const f of flecks){
-   const q=clip((t-f.delay)/.54),d=ease(q),sail=Math.sin(Math.PI*d);
-   const gain=ease((t-.015)/.23)* (1-ease((q-.79)/.21));
-   if(gain<.02)continue;
-   g.globalAlpha=gain;
-   g.fillStyle=f.fill;
-   g.beginPath();
-   g.ellipse(mix(f.x,f.tx,d)+sail*f.dx,mix(f.y,f.ty,d)+sail*f.dy,f.radius*(1+1.7*sail),f.radius*.60,f.tilt+sail*1.3,0,2*Math.PI);
-   g.fill();
+  const moving=[];
+  // Pieces hook in along the wood first; the three objects close up on top.
+  for(const p of shards){
+   const phase=clip((t-p.delay)/.47);
+   const q=ease(phase), swing=Math.sin(q*Math.PI);
+   if(phase===0){piece(p,p.end);continue;}
+   if(phase===1){piece(p,p.home);continue;}
+   const leg=p.home.map((v,i)=>mix(p.end[i],v,q));
+   leg[0]+=swing*p.arcX;
+   leg[1]+=swing*p.arcY;
+   leg[2]+=swing*p.angle*.37;
+   moving.push({p,leg,phase});
   }
-  g.globalAlpha=1;
-  const snap=ease((t-.88)/.12);
-  if(snap>0){g.globalAlpha=snap;g.drawImage(art,0,0);g.globalAlpha=1;}
+  for(const {p,leg,phase} of moving){
+   // A short pigment trail follows the moving fragment, not a second reveal layer.
+   g.save();g.fillStyle=p.color;
+   for(let i=0;i<3;i++){
+    const back=(i+1)*.035;
+    const q=ease(clip(phase-back)),arc=Math.sin(q*Math.PI);
+    const x=mix(p.end[0],p.home[0],q)+p.arcX*arc;
+    const y=mix(p.end[1],p.home[1],q)+p.arcY*arc;
+    g.globalAlpha=(1-i*.25)*Math.sin(Math.PI*phase)*.55;
+    g.beginPath();g.ellipse(x,y,2.1-i*.35,1.3,leg[2],0,2*Math.PI);g.fill();
+   }
+   g.restore();
+   piece(p,leg);
+  }
+  // The final frame is the unaltered artwork, matching the underlying desk.
+  if(t===1){clear();g.drawImage(art,0,0);}
  }
  function set(mode){scene.dataset.deskState=mode;}
  function finish(){
