@@ -691,7 +691,8 @@ permalink: /index.html
  async function simulateScatter([ix,iy],token,from,charge){
   const now=performance.now();
   const density=[2.1,2.65,.58,.91], air=[.60,.43,1.38,1.08];
-  const ground=[430,395,595,520], restitution=[.33,.37,.11,.20];
+  const rollLoss=[48,39,23,29], rollSpin=[1.7,1.45,.95,1.2];
+  const restitution=[.36,.40,.15,.24];
   const edgeFriction=[.46,.26,.37,.38];
   const thickness=[14,10,3,5];
   const entropy=typeof globalThis.crypto?.getRandomValues==='function'
@@ -700,7 +701,7 @@ permalink: /index.html
   let seed=(entropy^Math.imul(++burstSerial,0x9e3779b9)^Math.round(ix)*3049^Math.round(iy)*1033)>>>0;
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   const strength=(.84+rand()*.34)*(1+1.72*charge),wakeX=(rand()-.5)*108,wakeY=(rand()-.5)*64;
-  let contacts=0,hops=0,settled=0,nextLandOrder=0;
+  let contacts=0,hops=0,nextLandOrder=0;
   contactsPaint=[];
   const bodies=shards.map((p,i)=>{
    const group=p.group,mass=Math.max(.32,p.area/1500)*density[group];
@@ -715,7 +716,7 @@ permalink: /index.html
    const dx=x-ix,dy=y-iy,d=Math.hypot(dx,dy),fan=[1.22,1.12,2.32,1.92][group];
    const a=(d<8?rand()*Math.PI*2:Math.atan2(dy,dx))+(rand()-.5)*fan*(from ? .42 : 1);
    const impulse=limit((970+1540/(1+(d/200)**1.34))*(.57+rand()*.97)*strength/Math.sqrt(.68+mass),390,2450+1550*charge);
-   return {p,group,release,comX,comY,x,y,z:0,stack:0,stackGoal:0,contactAge:0,grip:0,landOrder:0,angle,sx,sy,
+   return {p,group,release,comX,comY,x,y,z:0,stack:0,stackGoal:0,landOrder:0,angle,sx,sy,
     im:1/mass,ii:1/(mass*p.shape.spread),
     vx:Math.cos(a)*impulse+wakeX/Math.sqrt(.7+mass),
     vy:Math.sin(a)*impulse*.94+28+wakeY/Math.sqrt(.7+mass),
@@ -752,9 +753,8 @@ permalink: /index.html
     if(power>165)contactPaint(o,ms,power*.7,point[0],point[1]-o.z*.83);
     o.x-=nx*amount;o.y-=ny*amount;
     if(landing&&incoming>112&&power>55)hops++;
-    // Bounce and rotation come from the impulse at the corner, not
-    // a second rebound or a horizontal brake applied on every frame.
-    if(landing&&o.vy>0)o.vy*=.28;
+    // Only the normal contact constrains the piece at the floor.
+    // Its tangential speed and spin carry into the next step.
    }
    if(o.vx<-70&&edge.x0<left+36)o.vx+=Math.min(36,left+36-edge.x0)*STEP*20;
    if(o.vx>70&&edge.x1>right-36)o.vx-=Math.min(36,edge.x1-right+36)*STEP*20;
@@ -785,10 +785,9 @@ permalink: /index.html
     // Gravity pulls each shard toward the screen floor, not the artwork's frame.
     // The depth channel is separate and gives the initial burst its lift.
     if(floor&&o.loaded&&o.vy>=0&&o.vy<112)o.vy*=Math.exp(-STEP*32);
-    else o.vy+=STEP*([1900,2050,1460,1600][i]);
-    if(o.loaded){
-     const speed=Math.abs(o.vx);
-     o.vx*=Math.max(0,speed-STEP*ground[i]*(.22+.78*o.grip))/Math.max(1,speed);
+    else o.vy+=STEP*1820;
+    if(floor&&o.loaded){
+     o.vx=Math.sign(o.vx)*Math.max(0,Math.abs(o.vx)-STEP*rollLoss[i]);
     }
     if(!floor){
      // Thin sheets react to the gust and flutter; dense shards mostly keep momentum.
@@ -799,14 +798,14 @@ permalink: /index.html
      o.vz-=STEP*1040;o.z+=o.vz*STEP;
      if(o.z<=0){
       o.z=0;
-      if(o.vz<-49){
+      if(o.vz<-27){
        if(o.vz<-101)contactPaint(o,ms,-o.vz);
        o.vz=-o.vz*restitution[i];
-       o.vx*=.80;o.vy*=.80;o.spin*=.68;hops++;
+       hops++;
       }else o.vz=0;
      }
     }
-    o.spin*=Math.exp(-(floor?1.9+2.7*o.grip:1.1)*STEP);
+    o.spin*=Math.exp(-(floor&&o.loaded?rollSpin[i]:.8)*STEP);
     o.x+=o.vx*STEP;o.y+=o.vy*STEP;o.angle+=o.spin*STEP;
     o.sx=mix(o.sx,.94,STEP*8);o.sy=mix(o.sy,o.floorScale,STEP*(floor?13:7));
     o.bounds=contain(o,ms);
@@ -859,16 +858,8 @@ permalink: /index.html
     if(o.loaded){
      if(!o.landOrder)o.landOrder=++nextLandOrder;
      if(o.supported||supports.some(([above,below])=>above===o&&below.loaded))o.loadY=o.y;
-     o.contactAge+=STEP;
-     // Slippery paper slides a little longer than a dense chunk of wood.
-     o.grip=ease(o.contactAge/[.24,.29,.46,.38][o.group]);
      if(o.vy>=0&&o.vy<112)o.vy=o.vy<1?0:o.vy*Math.exp(-STEP*32);
-     const drag=Math.exp(-STEP*(2.5+11.5*o.grip));
-     o.vx*=drag;o.spin*=drag;
-    }else{
-     o.loadY=undefined;o.contactAge=Math.max(0,o.contactAge-STEP*2);
-     o.grip=ease(o.contactAge/[.24,.29,.46,.38][o.group]);
-    }
+    }else o.loadY=undefined;
     o.stack=mix(o.stack,o.stackGoal,STEP*13);
    }
    cascade.push(bodies.map((o,i)=>{
@@ -879,17 +870,22 @@ permalink: /index.html
     const layer=o.z>3?o.z+1:o.landOrder/(shards.length+1);
     return [...childPose([o.x,o.y-o.z*.83-o.stack,o.angle,o.sx*swell,(o.sy+flutter)*swell],-o.comX,-o.comY),layer];
    }));
-   // Do not cut the blast to a fixed duration. End only when every
-   // shard has stayed grounded and its resolved pose is no longer moving.
-   if(ms>1040){
-    const last=cascade.at(-1),prev=cascade.at(-2);
+   // Check sustained motion, not an elapsed-time cutoff. Judge quiet
+   // contacts over 150ms, so isolated subpixel contact jitter won't
+   // make an already stationary pile wait for several more seconds.
+   if(ms>1040&&tick%6===0&&bodies.every(o=>
+    o.started&&o.z===0&&o.vz===0&&Math.hypot(o.vx,o.vy)<22&&Math.abs(o.spin)<.62)){
+    const tail=cascade.slice(-18);
     const resting=bodies.every((o,i)=>{
-     const [x,y,r]=last[i],[px,py,pr]=prev[i];
-     return o.started&&o.z===0&&o.vz===0&&Math.hypot(o.vx,o.vy)<10&&Math.abs(o.spin)<.35
-      &&Math.hypot(x-px,y-py)<.32&&Math.abs(r-pr)<.003;
+     let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity,lo=Infinity,hi=-Infinity;
+     for(const pose of tail){
+      const [x,y,r]=pose[i];
+      left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+      lo=Math.min(lo,r);hi=Math.max(hi,r);
+     }
+     return Math.hypot(right-left,bottom-top)<1.35&&hi-lo<.035;
     });
-    settled=resting?settled+1:0;
-    if(settled>=18)break;
+    if(resting)break;
    }
   }
   channel.port1.close();channel.port2.close();

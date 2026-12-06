@@ -300,14 +300,16 @@ test('Desk charge ring shakes only at full power; flying shards have no separate
 test('Shards settle from sustained motion thresholds, not a fixed stop',()=>{
  const home=read('/');
  assert.doesNotMatch(home,/tick<=318/);
- assert.match(home,/o\.z===0&&o\.vz===0&&Math\.hypot\(o\.vx,o\.vy\)<10/);
- assert.match(home,/Math\.hypot\(x-px,y-py\)<\.32/);
- assert.match(home,/if\(settled>=18\)break/);
+ assert.match(home,/o\.z===0&&o\.vz===0&&Math\.hypot\(o\.vx,o\.vy\)<22/);
+ assert.match(home,/Math\.hypot\(right-left,bottom-top\)<1\.35/);
+ assert.match(home,/const tail=cascade\.slice\(-18\)/);
 });
-test('Shard friction ramps in at contact and grounded layering stays stable',()=>{
+test('Shard momentum carries through landing without a second brake',()=>{
  const home=read('/');
  assert.match(home,/const sy=Math\.sign\(o\.sy\|\|o\.floorScale\)/);
- assert.match(home,/o\.contactAge\+=STEP/);
+ assert.match(home,/o\.vy\+=STEP\*1820/);
+ assert.match(home,/Math\.abs\(o\.vx\)-STEP\*rollLoss\[i\]/);
+ assert.doesNotMatch(home,/11\.5\*o\.grip|o\.vx\*=\.80;o\.vy/);
  assert.match(home,/const layer=o\.z>3\?o\.z\+1:o\.landOrder/);
  assert.doesNotMatch(home,/o\.vy=Math\.min\(o\.vy,-incoming/);
 });
