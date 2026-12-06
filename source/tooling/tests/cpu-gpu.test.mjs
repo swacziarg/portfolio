@@ -39,3 +39,11 @@ test('more GPU memory changes batch count and winner without changing CPU or job
     assert.equal(sample(race.gpu, race.gpu.stages[0].end).loaded, race.room);
   }
 });
+
+test('both sides get the same receipt amounts; exactly $100 is not a match', () => {
+  assert.deepEqual(buildRace('one').prices, [128]);
+  assert.equal(buildRace('many').prices.filter(amount => amount > 100).length, 5);
+  const tight = buildRace('memory');
+  assert.equal(tight.prices.length, 24);
+  assert.deepEqual(tight.prices, buildRace('memory', true).prices);
+});

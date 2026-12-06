@@ -2,13 +2,13 @@ import { buildRace, sample, scenarios } from './model.mjs';
 import { createBoard, take, say } from './board.mjs';
 
 const outcomes = {
-  one: 'CPU wins. Checking one order is quick. Copying it to the GPU takes longer than doing the work.',
-  many: 'GPU wins. It has to copy the orders first, but then it checks all twelve together.',
-  memory: 'CPU wins. The GPU has to stop and copy four separate batches.',
+  one: 'CPU wins. It checks the price before the GPU finishes moving the receipt.',
+  many: 'GPU wins. It moves the receipts first, then checks all twelve at once.',
+  memory: 'CPU wins. The small GPU tray takes four trips to load.',
   expanded: 'GPU wins. With twice the room it makes two trips instead of four.',
 };
 const nextStep = { one: 'many', many: 'memory' };
-const nextLabel = { one: 'Try 12 orders →', many: 'Try a bigger table →' };
+const nextLabel = { one: 'Try twelve receipts →', many: 'Try a bigger table →' };
 
 export function mount(root) {
   if (!root || root.dataset.mounted !== undefined) return;
@@ -25,7 +25,7 @@ export function mount(root) {
   const on = (el, fn) => el.addEventListener('click', fn);
   let id = 'one', expanded = false, frame = 0;
 
-  const idleText = { one: 'The first race uses one order.', many: 'Both sides check the same twelve orders.', memory: 'Both sides check the same twenty-four orders.' };
+  const idleText = { one: '', many: '', memory: '' };
   function render(race, time) {
     for (const [device, draw] of [['cpu', cpu], ['gpu', gpu]]) {
       const track = race[device];
@@ -38,6 +38,7 @@ export function mount(root) {
   function choose(key) {
     cancelAnimationFrame(frame);
     id = key;
+    root.dataset.experiment = key;
     expanded = false;
     for (const button of controls) button.setAttribute('aria-pressed', String(button.dataset.work === key));
     say(prompt, scenarios[id].prompt);
@@ -93,7 +94,7 @@ export function mount(root) {
   });
   on(compare, () => {
     expanded = !expanded;
-    say(prompt, expanded ? 'Same 24 orders, but the GPU now has room for twelve.' : scenarios[id].prompt);
+    say(prompt, expanded ? 'Same receipts. The GPU tray now fits twelve.' : scenarios[id].prompt);
     run.focus({ preventScroll: true });
     start();
   });
