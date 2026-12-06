@@ -1,7 +1,41 @@
 # Simon Wacziarg
 
-[Portfolio](https://swacziarg.github.io/portfolio/)
+[Live portfolio](https://swacziarg.github.io/portfolio/) · [Source code](source/)
 
-This repository contains the published HTML, CSS, and assets. The Vite and TypeScript source is in [portfolio-source.zip](portfolio-source.zip).
+A static personal site built with React, TypeScript, and Vite. The portfolio is rendered to HTML at build time; the browser does not need React to read it.
 
-GitHub Pages publishes from main and the repository root. The page files use Jekyll permalinks. To rebuild the source locally, set SITE_URL to the public URL above and SITE_INDEX=true.
+## Local development
+
+Use Node.js 22.13 or later. From the repository root:
+
+```sh
+cd source
+npm ci
+npm run dev
+```
+
+Vite prints the preview URL. Local builds are non-indexable by default.
+
+## Where to make changes
+
+- [Pages and layout](source/src/site/pages.tsx)
+- [Résumé and project links](source/src/site/data.ts)
+- [Project writeups](source/content/projects/)
+- [Styles](source/public/portfolio.css)
+- [Art, photos, and downloadable résumé](source/public/)
+- [Paper transitions and desk animations](source/scripts/)
+
+## Publishing
+
+GitHub Pages publishes `main` from the repository root. The files outside `source/` are its generated output. Edit the source first, then run these commands from `source/`:
+
+```sh
+export SITE_URL=https://swacziarg.github.io/portfolio/
+export SITE_INDEX=true
+npm run lint && npm run typecheck && npm run build && npm test
+node scripts/stage-pages.mjs
+```
+
+The last command writes to a fresh `.pages/` staging directory. Review the diff, then copy the generated files into the repository root. For later builds, use a new directory name or remove the old staging directory first. Commit the reviewed source and generated changes together; leave `_config.yml` in place.
+
+Trace lives in its [own repository](https://github.com/swacziarg/trace-grid-memory). The legacy `/lab/` URL still works but is not part of the main site navigation.
