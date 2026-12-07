@@ -70,11 +70,18 @@ function Comparison() {
       <button type="button" data-floor-case="wide" aria-pressed="false">Wide rows</button>
       <button type="button" data-floor-case="trim" aria-pressed="false">Trim columns</button>
       <button type="button" data-floor-case="join" aria-pressed="false">Large joins</button>
+      <button type="button" className="qp-algebra-choice" data-floor-case="rollup" aria-pressed="false">Sales rollup</button>
+      <button type="button" className="qp-algebra-choice" data-floor-case="buyers" aria-pressed="false">Unique buyers</button>
+      <button type="button" className="qp-algebra-choice" data-floor-case="overlap" aria-pressed="false">Buyer overlap</button>
     </div>
     <div className="qp-compare-scenario">
       <h3 data-floor-task>Find one order by ID</h3>
       <p data-floor-setup>Each lookup asks for a fresh row.</p>
     </div>
+    <section className="qp-algebra-plan" data-algebra-plan aria-label="Relational algebra plan" hidden>
+      <p>Query plan <span className="qp-algebra-key">Rows in → out <b>CPU</b><b>GPU</b></span></p>
+      <ol data-algebra-ops />
+    </section>
     <div className="qp-compare-play">
       <div className="qp-compare-time" role="group" aria-label="Elapsed simulated ticks"><span>Same clock</span><strong><span data-floor-tick>0</span> / 12</strong></div>
       <div className="qp-compare-play-controls">
@@ -85,10 +92,11 @@ function Comparison() {
     <div data-compare-floor />
     <div hidden><span data-floor-cpu-count>0</span><span data-floor-gpu-count>0</span></div>
     <p className="qp-compare-result" data-floor-result aria-live="polite"></p>
+    <p className="qp-algebra-output" data-algebra-output hidden />
     <div className="qp-compare-actions">
       <details className="qp-compare-assumptions">
         <summary>Model rules</summary>
-        <p>These are teaching ticks, not benchmarks. Each side repeats the same job, one at a time. Incomplete jobs do not count. This does not assume equal hardware price.</p>
+        <p>These are teaching ticks, not benchmarks. Each side repeats the same job, one at a time. Incomplete jobs do not count. This does not assume equal hardware price. In the operator plans, row counts are evaluated on the store data; tick costs are illustrative.</p>
         <p data-floor-costs />
       </details>
     </div>

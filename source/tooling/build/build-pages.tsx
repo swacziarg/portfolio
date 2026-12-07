@@ -21,7 +21,7 @@ const imageUrl = url('/media/watercolor-share.png') ?? path('/media/watercolor-s
 const shareRevision = createHash('sha256').update(readFileSync('dist/media/watercolor-share.png')).digest('hex').slice(0,12);
 const localImage = (name:string) => url('/media/'+name+'.webp') ?? path('/media/'+name+'.webp');
 const cssRevision = createHash('sha256').update(readFileSync('public/portfolio.css')).digest('hex').slice(0,12);
-const exhibitFiles=['style.css','view.mjs','board.mjs','model.mjs','store.mjs','campaign.mjs','lab.mjs','floor.mjs','compare.mjs','factory.mjs'] as const;
+const exhibitFiles=['style.css','view.mjs','board.mjs','model.mjs','store.mjs','campaign.mjs','lab.mjs','floor.mjs','compare.mjs','factory.mjs','relational.mjs'] as const;
 const exhibitRevision=createHash('sha256').update(exhibitFiles.map(file=>readFileSync('public/exhibits/cpu-gpu/'+file,'utf8')).join('\0')).digest('hex').slice(0,12);
 const pdfPath='dist/simon-wacziarg-resume.pdf';
 const pdfRevision=existsSync(pdfPath)?createHash('sha256').update(readFileSync(pdfPath)).digest('hex').slice(0,12):'';

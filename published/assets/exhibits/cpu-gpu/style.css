@@ -317,3 +317,34 @@
  .qp-compare-time{min-width:0}
  .query-lab .qp-compare-play-controls button{min-height:44px;font-size:.76rem}
 }
+
+/* Operator plans share the floor's CPU blue and GPU green. */
+.qp-algebra-choice{grid-column:span 2}
+.query-lab .qp-algebra-plan {margin:.38rem 0 .55rem}
+.query-lab .qp-algebra-plan p {
+ display:flex;align-items:baseline;justify-content:space-between;gap:.25rem;
+ color:#403a29;font-weight:740;font-size:.79rem;margin:0 0 .22rem
+}
+.qp-algebra-plan p span { color:#5c5644;font-size:.7rem;font-weight:550 }
+.qp-algebra-plan ol {
+ display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;list-style:none;padding:0;margin:0
+}
+.qp-algebra-plan li {
+ display:flex;flex-direction:column;padding:.21rem .26rem;gap:.1rem;border:1px solid #c5b89a;
+ border-top:3px solid #b4aa92;background:#f1ead7;min-width:0;font-size:.69rem;line-height:1.14
+}
+.qp-algebra-plan li strong { color:#363d2d;font-size:.77rem }
+.qp-algebra-plan li small { font-variant-numeric:tabular-nums;color:#544832;font-size:.69rem;font-weight:700;margin-top:auto }
+.qp-algebra-plan li[data-cpu] { border-top-color:#316479;background:#e1e8e5 }
+.qp-algebra-plan li[data-gpu] { border-bottom:3px solid #32614c;background:#e2ebd7;padding-bottom:calc(.21rem - 2px) }
+.qp-algebra-plan li[data-cpu][data-gpu] { background:#e4eadc }
+.query-lab .qp-algebra-output { margin:.32rem 0;color:#344b39;font-size:.79rem;font-weight:690 }
+@media(max-width:570px){ .qp-algebra-choice{grid-column:span 1} }
+@media(max-width:410px){
+ .qp-algebra-plan li{padding-inline:.16rem;font-size:.63rem;overflow-wrap:anywhere}
+ .qp-algebra-plan li strong,.qp-algebra-plan li small{font-size:.67rem}
+}
+.qp-algebra-key{display:inline-flex;align-items:center;gap:.28rem}
+.qp-algebra-key b{border:1px solid #baae92;padding:.06em .22em;line-height:1}
+.qp-algebra-key b:first-child{border-top:2px solid #316479}
+.qp-algebra-key b:last-child{border-bottom:2px solid #32614c}

@@ -1,4 +1,5 @@
 import { makeFactoryFloor } from './floor.mjs';
+import { evaluateRelationalQuery, relationalQueryIds } from './relational.mjs';
 
 // Both sides process the same stream of independent jobs, one job at a time.
 // Ticks model the cost balance in this example, not real hardware.
@@ -53,6 +54,15 @@ const compareSteps={
     gpu:[compareCopy(24),[2,'work',9,'Build join'],[4,'ssd',0,'Spill to storage'],[1,'work',9,'Finish join'],[1,'return',0,'Return the matches']],
     cause:'The GPU has more lanes, but this join waits on SSD. Fit the temporary data in memory and that penalty can go away.' },
 };
+for(const id of relationalQueryIds){
+  const algebra=evaluateRelationalQuery(id);
+  const lane=device=>algebra.steps.map((step,operator)=>{
+    const limit=device==='cpu'?3:9;
+    const work=typeof step.from==='number'?step.from:limit;
+    return [step[device],'work',Math.min(limit,work),step.name,{operator}];
+  });
+  compareSteps[id]={...algebra,algebra:true,cpu:lane('cpu'),gpu:[...lane('gpu'),[1,'return',0,'Return result rows']]};
+}
 const stepsDuration=steps=>steps.reduce((sum,step)=>sum+step[0],0);
 function compareLane(steps,time,budget=factoryCompareBudget){
   const jobTime=stepsDuration(steps);
@@ -70,7 +80,7 @@ export function simulateFactoryCompare(id,tick,budget=factoryCompareBudget){
   if(!selected)throw RangeError('Unknown compare case');
   const time=Math.min(budget,Math.max(0,tick));
   const gpu=compareLane(selected.gpu,time,budget);
-  if(id==='scan')gpu.resident=true;
+  if(id==='scan'||selected.algebra)gpu.resident=true;
   return {cpu:compareLane(selected.cpu,time,budget),gpu};
 }
 
@@ -79,6 +89,34 @@ export function mountFactoryCompare(root){
   const floor=makeFactoryFloor();
   element('compare-floor').append(floor.node);
   const buttons=[...root.querySelectorAll('[data-floor-case]')];
+  const plan=element('algebra-plan'), result=element('algebra-output');
+  let operatorNodes=[];
+  function renderAlgebra(model){
+    plan.hidden=!model.algebra;
+    result.hidden=true;
+    operatorNodes=[];
+    if(!model.algebra)return;
+    operatorNodes=model.steps.map(step=>{
+      const node=document.createElement('li');
+      const title=document.createElement('strong');
+      const meaning=document.createElement('span');
+      const numbers=document.createElement('small');
+      title.textContent=step.symbol+' '+step.name;
+      meaning.textContent=step.detail;
+      numbers.textContent=step.from+' → '+step.to+' rows';
+      node.append(title,meaning,numbers);
+      return node;
+    });
+    element('algebra-ops').replaceChildren(...operatorNodes);
+    result.textContent=(model.labels.length?model.labels.length+' output '+(model.labels.length===1?'row':'rows')+': '+model.labels.join(' · '):'No matching rows.');
+  }
+  function markAlgebra(state){
+    for(const [i,node] of operatorNodes.entries()){
+      const cpu=i===state.cpu.operator,gpu=i===state.gpu.operator;
+      if(node.hasAttribute('data-cpu')!==cpu)node.toggleAttribute('data-cpu',cpu);
+      if(node.hasAttribute('data-gpu')!==gpu)node.toggleAttribute('data-gpu',gpu);
+    }
+  }
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const toggle=element('floor-toggle'), skip=element('floor-skip');
   let selected='lookup',active=false,running=false,frame=0,time=0,last=null;
@@ -86,6 +124,7 @@ export function mountFactoryCompare(root){
   function draw(){
     const state=simulateFactoryCompare(selected,time);
     floor.paint(state);
+    markAlgebra(state);
     element('floor-cpu-count').textContent=String(state.cpu.complete);
     element('floor-gpu-count').textContent=String(state.gpu.complete);
     element('floor-tick').textContent=String(Math.floor(time));
@@ -99,6 +138,7 @@ export function mountFactoryCompare(root){
     const result=simulateFactoryCompare(selected,time);
     root.dataset.floorWinner=result.cpu.complete===result.gpu.complete?'tie':result.cpu.complete>result.gpu.complete?'cpu':'gpu';
     element('floor-result').textContent=compareSteps[selected].cause;
+    result.hidden=!compareSteps[selected].algebra;
     toggle.textContent='Replay';
     skip.disabled=true;
   }
@@ -117,6 +157,7 @@ export function mountFactoryCompare(root){
     last=null;running=true;toggle.textContent='Pause';skip.disabled=false;
     root.removeAttribute('data-floor-winner');
     element('floor-result').textContent='';
+    result.hidden=true;
     frame=requestAnimationFrame(run);
   }
   function explain(steps){
@@ -131,6 +172,7 @@ export function mountFactoryCompare(root){
   function choose(id){
     stop();selected=id;time=0;root.dataset.activeFloorCase=id;
     const model=compareSteps[id];
+    renderAlgebra(model);
     for(const button of buttons)button.setAttribute('aria-pressed',String(button.dataset.floorCase===id));
     element('floor-task').textContent=model.title;
     element('floor-setup').textContent=model.setup;

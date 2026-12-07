@@ -54,3 +54,7 @@ The diagram now makes the host-memory topology explicit. A direct conveyor branc
 Compare adds a cold bulk scan, a wide-row scan requiring three copies, and the same query with unused columns removed. The wide input takes 24, 24, and 6 of a possible 24 cells across its three trips; trimming fits the needed 18 cells in one. A cell here is one modeled field value, not a real byte count or hardware bus limit. In Factory, the same readout uses the actual modeled batch, available GPU capacity, and trip number after any reserved cells.
 
 Compare runs at about 8.9 seconds per 12-tick shift (around 1.5 seconds per copy), with pause and skip preserved. Factory copies also get more screen time without changing scored durations.
+
+## Query plans with relational algebra
+
+Three new Compare workloads execute against the 60-order sample store: selection, order-item equijoin and grouping/sum in Sales rollup; selection, bag projection, duplicate elimination and a name join in Unique buyers; and explicit intersection of two buyer sets followed by a name join in Buyer overlap. CPU and GPU highlights follow each operation on their own modeled clocks. Operator counts and result rows come from the evaluator; the timing assumptions only illustrate the flows. The new examples model preloaded inputs, leaving the existing cold-copy and capacity cases intact.

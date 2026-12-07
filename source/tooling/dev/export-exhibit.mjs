@@ -8,7 +8,7 @@ if(!main)throw new Error('Build the CPU vs. GPU exhibit before exporting it.');
 const paper=await asset('trace/paper.webp','image/webp');
 const font=await asset('fonts/inter-tight-latin.woff2','font/woff2');
 const style=(await read('exhibits/cpu-gpu/style.css')).replace('../../trace/paper.webp',paper);
-const sources=await Promise.all(['store','campaign','model','board','lab','floor','compare','factory','view'].map(async name=>(await read('exhibits/cpu-gpu/'+name+'.mjs')).replace(/^import .*\n|^export /gm,'')));
+const sources=await Promise.all(['store','campaign','model','board','lab','floor','relational','compare','factory','view'].map(async name=>(await read('exhibits/cpu-gpu/'+name+'.mjs')).replace(/^import .*\n|^export /gm,'')));
 const script=(sources.join('\n')).replaceAll('</script','<\\/script');
 await writeFile('dist/cpu-gpu-preview.html',`<!doctype html><html lang="en"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
