@@ -85,20 +85,21 @@ export function makeFactoryFloor(){
     stack.style.display='none';
     g.append(port,circle(599,center,6,'qm-floor-junction'),stack,...chips);
 
-    let bus=null,ssd=null,mark=null;
+    let bus=null,cargo=null,ssd=null,mark=null;
     if(device==='gpu'){
       const road=path(ramPath(center,dock),'qm-floor-road');
       road.setAttribute('data-copy-road','');
       const dash=path(ramPath(center,dock),'qm-floor-road-dash');
       g.insertBefore(road,port);g.insertBefore(dash,port);
       bus=floorShape('g',{class:'qm-floor-bus','data-copy-bus':''});
+      cargo=rect(-23,-8,0,10,'qm-floor-cargo-fill',1);
       bus.append(
         rect(-27,-13,49,24,'qm-floor-bus-body',4),
         rect(12,-9,16,20,'qm-floor-bus-body',5),
         rect(14,-7,10,7,'qm-floor-bus-glass',1),
-        rect(-22,-8,8,8,'qm-floor-bus-glass',1),
-        rect(-11,-8,8,8,'qm-floor-bus-glass',1),
-        rect(0,-8,8,8,'qm-floor-bus-glass',1),
+        rect(-23,-8,32,10,'qm-floor-cargo-bed',1),
+        cargo,
+        path('M-15 -7V1 M-7 -7V1 M1 -7V1','qm-floor-cargo-lines'),
         circle(-16,10,5,'qm-floor-wheel'),circle(17,10,5,'qm-floor-wheel'),
         circle(27,4,1.5,'qm-floor-headlight'),
       );
@@ -121,6 +122,8 @@ export function makeFactoryFloor(){
     const dockTag=device==='gpu'?pin('GPU memory',258,device==='cpu'?43:164,'qm-floor-dock'):null;
     const diskTag=device==='gpu'?pin('SSD',738,252,'qm-floor-disk-label'):null;
     if(diskTag)diskTag.hidden=true;
+    const cargoTag=device==='gpu'?pin('',380,286,'qm-floor-load'):null;
+    if(cargoTag)cargoTag.hidden=true;
     pin('Out',680,device==='cpu'?55:184,'qm-floor-out-tag');
 
     const stat=make('div','qm-floor-stat');
@@ -130,7 +133,10 @@ export function makeFactoryFloor(){
     stat.dataset.floorStat=device;
     stat.append(title,status,done);
     stats.append(stat);
-    graphics[device]={g,rails,chips,stack,bus,ssd,mark,tag,dockTag,diskTag,band};
+    const accessibleLoad=make('span','qm-floor-accessible-load');
+    accessibleLoad.hidden=true;
+    stat.append(accessibleLoad);
+    graphics[device]={g,rails,chips,stack,bus,cargo,cargoTag,accessibleLoad,ssd,mark,tag,dockTag,diskTag,band};
     info[device]={status,done,prevStatus:null,prevCount:null,prevPhase:null,prevActive:null};
   }
 
@@ -156,6 +162,8 @@ export function makeFactoryFloor(){
         state.prevPhase=kind;
         view.g.dataset.floorPhase=kind;
         hide(view.bus,kind!=='copy');
+        if(kind!=='copy'&&view.cargoTag)view.cargoTag.hidden=true;
+        view.accessibleLoad.hidden=kind!=='copy';
         hide(view.stack,kind!=='return'&&kind!=='resident');
         hide(view.ssd,kind!=='ssd');
         if(view.diskTag)view.diskTag.hidden=kind!=='ssd';
@@ -177,6 +185,18 @@ export function makeFactoryFloor(){
       if(kind==='copy'&&view.bus){
         const [x,y]=ramPoint(floorEase(t),center,dock);
         view.bus.setAttribute('transform',`translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(1.28 1)`);
+        const load=Number(frame.load),capacity=Number(frame.capacity);
+        const valid=Number.isFinite(load)&&load>=0&&Number.isFinite(capacity)&&capacity>0;
+        const trip=frame.trips>1?`Trip ${frame.trip}/${frame.trips} · `:'';
+        const copyText=valid?`${trip}${load} / ${capacity} ${frame.unit??'rows'}`:'';
+        if(state.prevLoad!==copyText){
+          state.prevLoad=copyText;
+          view.cargoTag.textContent=copyText;
+          view.accessibleLoad.textContent=valid?`Shuttle payload and limit: ${copyText}.`:'';
+          view.cargo.setAttribute('width',String(valid?Math.min(32,32*load/capacity):0));
+        }
+        view.cargoTag.hidden=!valid;
+        view.accessibleLoad.hidden=!valid;
       }
       if(kind==='return')translate(view.stack,floorInterpolate(596,677,floorEase(t)),center);
       if(kind==='resident')translate(view.stack,dock,center);

@@ -1,5 +1,5 @@
 import { jobs } from './campaign.mjs';
-import { routesFor, runWorkload, workloadFloor } from './model.mjs';
+import { machine, routesFor, runWorkload, workloadFloor } from './model.mjs';
 import { makeFactoryFloor } from './floor.mjs';
 
 const shiftTake=(root,key)=>root.querySelector('[data-shift-'+key+']');
@@ -145,9 +145,10 @@ export function mountFactoryShift(root){
       const steps=plan.steps.map(step=>{
         let span=(step.end-step.start)*base/plan.end;
         if(!shown.has(step.kind)&&['copy','return','reuse','lookup','filter'].includes(step.kind)){
-          span=Math.max(span,step.kind==='copy'?540:310);
+          span=Math.max(span,step.kind==='copy'?980:310);
           shown.add(step.kind);
         }
+        if(step.kind==='copy')span=Math.max(span,740);
         const start=end;end+=span;return {step,start,end};
       });
       return {steps,end};
@@ -171,6 +172,9 @@ export function mountFactoryShift(root){
       states[device]={phase:kinds[step.kind]??'idle',progress:Math.max(0,Math.min(1,fraction)),
         active:step.units?.length??(['lookup','prepare','merge'].includes(step.kind)?1:0),
         label:labels[step.kind]??'Running',complete:done[device]};
+      if(step.kind==='copy')Object.assign(states.gpu,{
+        load:step.cells,capacity:machine.cellCapacity-(step.baseline??0),trip:step.index,trips:step.batches,unit:'cells',
+      });
       const cached=run.records[index-1]?.plan.nextCache;
       if(cached&&step.kind!=='reuse'&&!plan.evicted&&device==='cpu')states.gpu.label='West copy saved';
       floor.paint(states);

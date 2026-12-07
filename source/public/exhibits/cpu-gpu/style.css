@@ -293,3 +293,27 @@
 .qm-floor-ram-label{color:#3f3827;background:#f5ecd5;padding:.12em .18em;max-width:14%;white-space:normal;text-align:center}
 .qm-floor-diagram svg .qm-floor-direct{stroke:#9caeac;stroke-width:7}
 .qm-floor-diagram svg .qm-floor-direct-stencil{stroke:#516b71}
+
+/* The shuttle bed fills in proportion to the actual batch, not the row animation. */
+.qm-floor-cargo-bed{fill:#663e2c;stroke:#efc58d;stroke-width:.6;vector-effect:non-scaling-stroke}
+.qm-floor-cargo-fill{fill:#ffe1a3}
+.qm-floor-diagram svg .qm-floor-cargo-lines{stroke:#6e4e37;stroke-width:.55;stroke-opacity:.72}
+.qm-floor-load{
+ background:#f8edcf;color:#604225;border:1px solid #b59a68;border-radius:2px;
+ padding:.16em .44em;min-width:7.2ch;text-align:center;font-variant-numeric:tabular-nums
+}
+.qm-floor-accessible-load{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Six cases, without a horizontally scrolling menu. The floor still fits on a phone. */
+.qp-compare-cases{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.qp-compare-actions [data-floor-skip]{min-height:38px}
+@media(max-width:570px){
+ .qp-compare-cases{grid-template-columns:repeat(3,minmax(0,1fr));gap:.21rem}
+ .query-lab .qp-compare-cases button{min-height:44px;padding-inline:.22rem;font-size:.77rem}
+ .query-lab .qp-compare-play button{min-width:0;padding-inline:.4rem}
+}
+.qp-compare-play-controls{display:flex;gap:.2rem;flex:none}
+@media(max-width:570px){
+ .qp-compare-time{min-width:0}
+ .query-lab .qp-compare-play-controls button{min-height:44px;font-size:.76rem}
+}

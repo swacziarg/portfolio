@@ -3,18 +3,54 @@ import { makeFactoryFloor } from './floor.mjs';
 // Both sides process the same stream of independent jobs, one job at a time.
 // Ticks model the cost balance in this example, not real hardware.
 export const factoryCompareBudget=12;
+export const factoryCompareTickMs=740;
+const compareBusCapacity=24;
+const compareBusTicks=2;
+function compareCopy(load,trip=1,trips=1){
+  return [compareBusTicks,'copy',0,'Copy '+load+(load===1?' cell':' cells'),{load,capacity:compareBusCapacity,trip,trips,unit:'cells'}];
+}
+function compareWaves(rows,width){
+  return Array.from({length:Math.ceil(rows/width)},(_,i)=>{
+    const active=Math.min(width,rows-i*width);
+    return [1,'work',active,'Check '+active+(active===1?' price':' prices')];
+  });
+}
+function comparePackedScan(rows,cellsPerRow,{trim=false}={}){
+  // Preserve row boundaries, so each group starts on the GPU only after its copy.
+  const rowsPerTrip=Math.floor(compareBusCapacity/cellsPerRow);
+  const trips=Math.ceil(rows/rowsPerTrip);
+  const result=trim?[[1,'idle',0,'CPU picks Total']]:[];
+  for(let trip=1;trip<=trips;trip++){
+    const count=Math.min(rowsPerTrip,rows-(trip-1)*rowsPerTrip);
+    result.push(compareCopy(count*cellsPerRow,trip,trips),...compareWaves(count,9));
+  }
+  result.push([1,'return',0,'Return the matches']);
+  return result;
+}
 const compareSteps={
   lookup:{ title:'Find one order by ID', setup:'Every lookup needs a different row. Nothing is preloaded on the GPU.',
     cpu:[[1,'work',1,'Index lookup']],
-    gpu:[[2,'copy',0,'Copy one order'],[1,'work',1,'Index lookup'],[1,'return',0,'Return the order']],
+    gpu:[compareCopy(1),[1,'work',1,'Index lookup'],[1,'return',0,'Return the order']],
     cause:'One row uses one lane on either machine. The GPU spends the extra ticks moving it.' },
+  bulk:{ title:'Check 24 prices from scratch', setup:'One price per order. All 24 cells fit on a single bus.',
+    cpu:compareWaves(24,3),
+    gpu:comparePackedScan(24,1),
+    cause:'One copy is enough. The nine GPU lanes finish enough work to make up for that trip.' },
   scan:{ title:'Check 18 prices per scan', setup:'The same table is already in GPU memory.',
-    cpu:Array.from({length:6},()=>[1,'work',3,'Check 3 prices']),
-    gpu:[[1,'work',9,'Check 9 prices'],[1,'work',9,'Check 9 prices'],[1,'return',0,'Return the matches']],
+    cpu:compareWaves(18,3),
+    gpu:[...compareWaves(18,9),[1,'return',0,'Return the matches']],
     cause:'No input copy this time. Nine prices at once beats three, even after returning the result.' },
-  join:{ title:'Join orders and items', setup:'The join’s temporary rows fit in CPU memory. In this model, the GPU spills them to SSD.',
+  wide:{ title:'Check 18 prices, copying whole rows', setup:'Three cells per order × 18 orders = 54 cells. The 24-cell bus needs three trips.',
+    cpu:compareWaves(18,3),
+    gpu:comparePackedScan(18,3),
+    cause:'The GPU waits through three trips: 24, 24, then 6 cells. Sending fields it never checks costs more than the wider lanes save.' },
+  trim:{ title:'Check the same 18 prices, copying only Total', setup:'Same rows as Wide rows. Trim the other two fields: 18 cells fit on the 24-cell bus.',
+    cpu:compareWaves(18,3),
+    gpu:comparePackedScan(18,1,{trim:true}),
+    cause:'One tick to trim two fields avoids two bus trips. The GPU catches up to the CPU in this model.' },
+  join:{ title:'Join orders and items', setup:'Temporary rows fit in CPU memory. In this model, the GPU spills them to SSD.',
     cpu:[[4,'work',3,'Join in memory']],
-    gpu:[[1,'copy',0,'Copy input'],[2,'work',9,'Build join'],[5,'ssd',0,'Spill to storage'],[1,'work',9,'Finish join'],[1,'return',0,'Return the matches']],
+    gpu:[compareCopy(24),[2,'work',9,'Build join'],[4,'ssd',0,'Spill to storage'],[1,'work',9,'Finish join'],[1,'return',0,'Return the matches']],
     cause:'The GPU has more lanes, but this join waits on SSD. Fit the temporary data in memory and that penalty can go away.' },
 };
 const stepsDuration=steps=>steps.reduce((sum,step)=>sum+step[0],0);
@@ -23,8 +59,8 @@ function compareLane(steps,time,budget=factoryCompareBudget){
   const complete=Math.floor(time/jobTime);
   let within=time-complete*jobTime;
   if(time>=budget)return {phase:'done',progress:1,active:0,label:'Time’s up',complete};
-  for(const [duration,phase,active,label] of steps){
-    if(within<duration)return {phase,progress:within/duration,active,label,complete};
+  for(const [duration,phase,active,label,cargo] of steps){
+    if(within<duration)return {phase,progress:within/duration,active,label,complete,...cargo};
     within-=duration;
   }
   throw Error('Unreachable compare lane phase');
@@ -44,9 +80,9 @@ export function mountFactoryCompare(root){
   element('compare-floor').append(floor.node);
   const buttons=[...root.querySelectorAll('[data-floor-case]')];
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const toggle=element('floor-toggle');
+  const toggle=element('floor-toggle'), skip=element('floor-skip');
   let selected='lookup',active=false,running=false,frame=0,time=0,last=null;
-  const tickMs=270;
+
   function draw(){
     const state=simulateFactoryCompare(selected,time);
     floor.paint(state);
@@ -64,11 +100,12 @@ export function mountFactoryCompare(root){
     root.dataset.floorWinner=result.cpu.complete===result.gpu.complete?'tie':result.cpu.complete>result.gpu.complete?'cpu':'gpu';
     element('floor-result').textContent=compareSteps[selected].cause;
     toggle.textContent='Replay';
+    skip.disabled=true;
   }
   function run(now){
     if(!active||!running)return;
     if(reduced.matches){finish();return;}
-    if(last!==null)time+=Math.min(80,now-last)/tickMs;
+    if(last!==null)time+=Math.min(80,now-last)/factoryCompareTickMs;
     last=now;
     if(time>=factoryCompareBudget){finish();return;}
     draw();frame=requestAnimationFrame(run);
@@ -77,7 +114,7 @@ export function mountFactoryCompare(root){
     if(!active)return;
     if(reduced.matches){finish();return;}
     if(time>=factoryCompareBudget){time=0;draw();}
-    last=null;running=true;toggle.textContent='Pause';
+    last=null;running=true;toggle.textContent='Pause';skip.disabled=false;
     root.removeAttribute('data-floor-winner');
     element('floor-result').textContent='';
     frame=requestAnimationFrame(run);
@@ -114,6 +151,7 @@ export function mountFactoryCompare(root){
     if(running){stop();toggle.textContent='Resume';}
     else play();
   };
+  skip.onclick=finish;
   document.addEventListener('visibilitychange',()=>{
     if(active&&running&&document.hidden){stop();toggle.textContent='Resume';}
   });

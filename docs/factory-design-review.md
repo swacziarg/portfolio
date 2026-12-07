@@ -48,3 +48,9 @@ Every round rendered its JSX to HTML, mounted the module in Chromium, opened the
 ## One System RAM dock
 
 The diagram now makes the host-memory topology explicit. A direct conveyor branches from System RAM to the CPU belts. The shuttle takes a separate route from the same dock to GPU memory without crossing the CPU workers. Warm scans start at the GPU memory dock and do not show the shuttle. Compare and Factory use the same paths. Timing and game scoring are unchanged.
+
+## Six workloads and visible batch capacity
+
+Compare adds a cold bulk scan, a wide-row scan requiring three copies, and the same query with unused columns removed. The wide input takes 24, 24, and 6 of a possible 24 cells across its three trips; trimming fits the needed 18 cells in one. A cell here is one modeled field value, not a real byte count or hardware bus limit. In Factory, the same readout uses the actual modeled batch, available GPU capacity, and trip number after any reserved cells.
+
+Compare runs at about 8.9 seconds per 12-tick shift (around 1.5 seconds per copy), with pause and skip preserved. Factory copies also get more screen time without changing scored durations.

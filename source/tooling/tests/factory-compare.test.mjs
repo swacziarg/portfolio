@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { factoryCompareBudget, simulateFactoryCompare } from '../../public/exhibits/cpu-gpu/compare.mjs';
+import { factoryCompareBudget, factoryCompareTickMs, simulateFactoryCompare } from '../../public/exhibits/cpu-gpu/compare.mjs';
 
-const byCase={lookup:[12,3],scan:[2,4],join:[3,1]};
+const byCase={lookup:[12,3],bulk:[1,2],scan:[2,4],wide:[2,1],trim:[2,2],join:[3,1]};
 for(const [id,done] of Object.entries(byCase)){
   test(`compare: ${id} counts only completed jobs on the same clock`,()=>{
     const finish=simulateFactoryCompare(id,factoryCompareBudget);
@@ -29,6 +29,22 @@ test('warm rows bypass copying; the modeled large join actually spills',()=>{
   assert.equal(simulateFactoryCompare('lookup',.75).cpu.phase,'work');
   const warm=new Set(Array.from({length:120},(_,i)=>simulateFactoryCompare('scan',i/10).gpu.phase));
   assert.deepEqual([...warm],['work','return']);
-  assert.equal(simulateFactoryCompare('join',4).gpu.phase,'ssd');
-  assert.equal(simulateFactoryCompare('join',4).cpu.phase,'work');
+  assert.equal(simulateFactoryCompare('join',4.25).gpu.phase,'ssd');
+  assert.equal(simulateFactoryCompare('join',4.25).cpu.phase,'work');
+});
+
+test('cold batches carry exact payloads with fixed capacity and repeat per query',()=>{
+  const sample=(id,tick)=>{
+    const {phase,load,capacity,trip,trips,unit}=simulateFactoryCompare(id,tick).gpu;
+    return {phase,load,capacity,trip,trips,unit};
+  };
+  const expected=(load,trip,trips)=>({phase:'copy',load,capacity:24,trip,trips,unit:'cells'});
+  assert.deepEqual(sample('lookup',.5),expected(1,1,1));
+  assert.deepEqual(sample('bulk',.5),expected(24,1,1));
+  assert.deepEqual([sample('wide',.5),sample('wide',3.5),sample('wide',6.5)],[expected(24,1,3),expected(24,2,3),expected(6,3,3)]);
+  assert.deepEqual(sample('wide',10.5),expected(24,1,3));
+  assert.deepEqual(sample('trim',1.5),expected(18,1,1));
+  assert.equal(sample('scan',0).load,undefined);
+  assert.ok(factoryCompareTickMs*2>=1200);
+  assert.ok(factoryCompareTickMs*factoryCompareBudget>=8000 && factoryCompareTickMs*factoryCompareBudget<=10000);
 });

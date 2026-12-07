@@ -65,7 +65,10 @@ function Comparison() {
     </div>
     <div className="qp-compare-cases" role="group" aria-label="Choose jobs to compare">
       <button type="button" data-floor-case="lookup" aria-pressed="true">Tiny lookups</button>
+      <button type="button" data-floor-case="bulk" aria-pressed="false">Cold bulk</button>
       <button type="button" data-floor-case="scan" aria-pressed="false">Warm scans</button>
+      <button type="button" data-floor-case="wide" aria-pressed="false">Wide rows</button>
+      <button type="button" data-floor-case="trim" aria-pressed="false">Trim columns</button>
       <button type="button" data-floor-case="join" aria-pressed="false">Large joins</button>
     </div>
     <div className="qp-compare-scenario">
@@ -74,7 +77,10 @@ function Comparison() {
     </div>
     <div className="qp-compare-play">
       <div className="qp-compare-time" role="group" aria-label="Elapsed simulated ticks"><span>Same clock</span><strong><span data-floor-tick>0</span> / 12</strong></div>
-      <button type="button" data-floor-toggle>Pause</button>
+      <div className="qp-compare-play-controls">
+        <button type="button" data-floor-toggle>Pause</button>
+        <button type="button" data-floor-skip>Skip to result</button>
+      </div>
     </div>
     <div data-compare-floor />
     <div hidden><span data-floor-cpu-count>0</span><span data-floor-gpu-count>0</span></div>
