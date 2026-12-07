@@ -66,16 +66,46 @@ export function mount(root){
     game:()=>show('game'),
   });
 
+  function displayToModelTime(value,checkpoints){
+    for(let i=1;i<checkpoints.length;i++){
+      const [until,time]=checkpoints[i];
+      if(value<=until){
+        const [start,previous]=checkpoints[i-1];
+        return previous+(time-previous)*(value-start)/(until-start);
+      }
+    }
+    return checkpoints.at(-1)[1];
+  }
+  function modelToDisplayTime(value,checkpoints){
+    for(let i=1;i<checkpoints.length;i++){
+      const [until,time]=checkpoints[i];
+      if(value<=time){
+        const [start,previous]=checkpoints[i-1];
+        return start+(until-start)*(value-previous)/(time-previous);
+      }
+    }
+    return checkpoints.at(-1)[0];
+  }
   function prepareLesson(){
     const item=lessons[index];
     take(root,'position').textContent=(index+1)+' / '+lessons.length+' · '+item.title;
     take(root,'title').textContent=item.question;
     question.textContent=(item.query.type==='join'?'Count distinct West orders over $100 containing climbing products.':
       'Count '+(item.query.west?'West ':'')+'orders over $'+item.query.cutoff+'.')+' '+(item.size==='small'?'6':item.size==='large'?'24':'60')+' input rows.';
+    take(root,'compare-context').textContent=[
+      'CPU reads orders directly. GPU copies them first, then checks more at once.',
+      'CPU reads orders directly. GPU copies them first, then checks more at once.',
+      'Both use a GPU. If the orders don’t fit, the GPU checks one batch before the next batch is copied.',
+      'Both use a GPU. One sends every field; the other uses the CPU to cut the data down first.',
+      'Both use a GPU. Joining means looking up the items in an order. Filter first to do fewer lookups.',
+      'Both use a GPU. One copies orders from scratch; the other keeps the copy from an earlier query.',
+    ][index];
     const parts=queryParts(item.query);
     if(item.query.type==='join')parts.splice(1,2,'Join items and filter qualifying orders');
+    take(root,'query-parts').hidden=index<2;
     take(root,'query-parts').replaceChildren(...parts.map(part=>make('li','',part)));
-    reveal.textContent=index<2?'Run both':item.action;
+    const starts=['Run on CPU and GPU','Run on CPU and GPU','Run both memory sizes','Run both ways of copying','Run both join orders','Run with and without a saved copy'];
+    reveal.textContent=starts[index];
     const scale=take(root,'scale');
     scale.hidden=index>1;
     for(const button of scale.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.size===item.size));
@@ -126,7 +156,7 @@ export function mount(root){
     breakdown.append(...plans.map((plan,i)=>drawCard(plan,item.options[i].label,item.metric,max,plan.end===min)));
     detail.append(breakdown);
     const track=comparisonTrack(plans,item.options.map(option=>option.label));
-    reveal.textContent='Restart both';
+    reveal.textContent=index<2?'Restart CPU and GPU':'Restart comparison';
     lessonCards.replaceChildren(...demos.map(demo=>demo.panel),track.chart,detail);
     function renderFrame(time){
       for(const demo of demos)demo.frame(time);
@@ -154,9 +184,17 @@ export function mount(root){
       const selectors=[...beats.querySelectorAll('[data-beat]')];
       const player=take(root,'beat-play');
       const ends=moments.map(moment=>moment.end);
-      const travel=[1100,1450,900], hold=[340,350,0];
-      const starts=[0,travel[0]+hold[0],travel[0]+hold[0]+travel[1]+hold[1]];
-      const finished=starts[2]+travel[2];
+      const copyEnd=plans[1].steps.find(step=>step.kind==='copy').end;
+      const launchEnd=plans[1].steps.find(step=>step.kind==='launch').end;
+      const returnEnd=plans[1].steps.find(step=>step.kind==='return').end;
+      const returnStart=plans[1].steps.find(step=>step.kind==='return').start;
+      // Deliberately slow selected transitions without changing the shared model clock.
+      const holds=[
+        [0,0],[2000,ends[0]],[2700,ends[0]],[3200,copyEnd],[5050,launchEnd],
+        [6650,ends[1]],[7400,ends[1]],[8375,returnStart],[10375,returnEnd],
+      ];
+      const stops=[2000,6650,10375];
+      const finished=stops[2];
       let position=0, playing=false, lastCaption='';
       function mark(i,caption=moments[i].text){
         if(caption!==lastCaption){take(root,'beat-caption').textContent=caption;lastCaption=caption;}
@@ -167,24 +205,23 @@ export function mount(root){
       }
       function at(p){
         position=Math.min(p,finished);
-        const i=position>=starts[2]?2:position>=starts[1]?1:0;
-        const ratio=Math.min(1,(position-starts[i])/travel[i]);
-        const time=(ends[i-1]??0)+(ends[i]-(ends[i-1]??0))*ratio;
+        const i=position>=stops[2]?2:position>=stops[1]?1:0;
+        const time=displayToModelTime(position,holds);
         const gpuStage=plans[1].steps.find(step=>step.end>time)?.kind;
-        const caption=ratio>=1?moments[i].text:gpuStage==='return'?'GPU workers finished. The result still has to come back.':
+        const caption=position>=finished?moments[2].text:gpuStage==='return'?'GPU workers finished. The result still has to come back.':
           time>=plans[0].end?moments[1].text:gpuStage==='filter'?'Both machines are checking orders.':
           gpuStage==='launch'?'CPU is checking orders. The GPU is starting its workers.':moments[0].text;
-        mark(ratio>=1?i:Math.max(0,i-1),caption);
+        mark(i,caption);
         renderFrame(time);
       }
       function go(i){
         cancelAnimationFrame(playback);playing=false;
-        at(starts[i]+travel[i]);
+        at(stops[i]);
         player.textContent=i===2?'Replay':'Play';
       }
       function auto(){
         cancelAnimationFrame(playback);
-        if(reduced.matches){go(position>=finished?0:position>=starts[2]?2:position>=starts[1]?2:1);return;}
+        if(reduced.matches){go(position>=finished?0:position>=stops[1]?2:1);return;}
         if(position>=finished)at(0);
         playing=true;
         player.textContent='Pause';
@@ -211,10 +248,30 @@ export function mount(root){
         else auto();
       };
       if(reduced.matches)go(0);else {at(0);auto();}
-      if(event.isTrusted&&matchMedia('(max-width: 550px)').matches)selectors[0].focus({preventScroll:true});
+      if(event.isTrusted&&matchMedia('(max-width: 550px)').matches){
+        selectors[0].focus({preventScroll:true});
+        beats.scrollIntoView({block:'start',behavior:'instant'});
+      }
       return;
     }
     scrub.max=String(max);
+    const parallelWave=index===1?plans[1].steps.find(step=>step.kind==='filter'&&step.units.length===costs.gpuWorkers&&step.end<plans[0].end):null;
+    const keyStages=plans[1].steps.filter((step,i,steps)=>
+      step.kind==='copy'&&step.index===1||step.kind==='return'||step===parallelWave||
+      step.kind==='filter'&&steps[i-1]?.kind==='launch'&&!parallelWave).slice(0,5);
+    const baseLength=Math.min(14000,Math.max(9400,max*1.55));
+    const presentation=[[0,0]];
+    let lastTime=0,wall=0;
+    for(const stage of keyStages){
+      if(stage.start>lastTime){
+        wall+=(stage.start-lastTime)*baseLength/max;
+        presentation.push([wall,stage.start]);
+      }
+      wall+=Math.max(stage.kind==='filter'?1150:1750,(stage.end-stage.start)*baseLength/max);
+      presentation.push([wall,stage.end]);
+      lastTime=stage.end;
+    }
+    if(lastTime<max)presentation.push([wall+(max-lastTime)*baseLength/max,max]);
     const pause=take(root,'pause-motion');
     let cursor=0;
     function seek(time){
@@ -233,11 +290,11 @@ export function mount(root){
       let previous;
       if(cursor>=max)seek(0);
       pause.textContent='Pause';
-      const length=Math.min(5200,Math.max(2600,max*1.45));
+      let elapsed=modelToDisplayTime(cursor,presentation);
       const tick=now=>{
         const delta=previous==null?0:Math.min(90,now-previous);
         previous=now;
-        seek(cursor+delta*max/length);
+        elapsed+=delta;seek(displayToModelTime(elapsed,presentation));
         if(cursor<max)playback=requestAnimationFrame(tick);else stopPlayer();
       };
       playback=requestAnimationFrame(tick);
@@ -246,10 +303,13 @@ export function mount(root){
     scrub.oninput=()=>{seek(Number(scrub.value));stopPlayer();};
     take(root,'skip-motion').onclick=()=>{seek(max);stopPlayer();};
     const parallel=take(root,'parallel-frame');
-    const wave=index===1?plans[1].steps.find(step=>step.kind==='filter'&&step.units.length===costs.gpuWorkers&&step.end<plans[0].end):null;
+    const wave=parallelWave;
     parallel.hidden=!wave;
     parallel.onclick=wave?()=>{seek((wave.start+wave.end)/2);stopPlayer();}:null;
-    if(event.isTrusted&&matchMedia('(max-width: 550px)').matches)scrub.focus({preventScroll:true});
+    if(event.isTrusted&&matchMedia('(max-width: 550px)').matches){
+      scrub.focus({preventScroll:true});
+      take(root,'scrub-panel').scrollIntoView({block:'start',behavior:'instant'});
+    }
     if(reduced.matches){seek(max);stopPlayer();return;}
     seek(0);startPlayer();
   };

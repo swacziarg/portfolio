@@ -239,7 +239,11 @@ function makeOrderBench(plan,{prices=false}={}){
   const inlet=make('span','qp-bench-arrow qp-bench-inlet','→');
   const outlet=make('span','qp-bench-arrow qp-bench-outlet','→');
   const copy=make('span','qp-copy-ticket');
-  const returning=make('span','qp-return-token','Matches');
+  const copyValue=make('strong','');
+  copy.append(copyValue,make('small','','to GPU'));
+  const returning=make('span','qp-return-token');
+  const returnValue=make('strong','');
+  returning.append(returnValue,make('small','','back to CPU'));
   for(const decorative of [inlet,outlet,copy,returning])decorative.setAttribute('aria-hidden','true');
   graphic.append(input,work,output,inlet,outlet,copy,returning);
   wrapper.append(graphic);
@@ -258,10 +262,13 @@ function makeOrderBench(plan,{prices=false}={}){
     copy.hidden=kind!=='copy';
     returning.hidden=kind!=='return';
     if(kind==='copy'){
-      set(copy,step.rows+' rows');
+      set(copyValue,step.rows+(step.rows===1?' order':' orders'));
       slide(copy,ratio,14,50);
     }
-    if(kind==='return')slide(returning,ratio,52,85);
+    if(kind==='return'){
+      set(returnValue,plan.total+(plan.total===1?' match':' matches'));
+      slide(returning,ratio,52,85);
+    }
     set(sourceNote,kind==='copy'?'Copying to GPU':kind==='reuse'?'Copy already on GPU':'In CPU memory');
     set(workNote,busy?units.length+' at once':kind==='copy'?'Waiting for copy':kind==='launch'?'Starting up':
       kind==='return'?'Done checking':kind==='prepare'?'Preparing input':kind==='done'?'Finished':'');
@@ -305,8 +312,8 @@ export function makeDemonstration(plan,label,hot,{rows=false,input=null}={}){
     panel.dataset.phase=kind;
     input?.frame(step,ratio);
     flow.frame(kind,step,ratio,checked);
-    assign(badge,kind==='done'?'Done':kind==='copy'?'Waiting':kind==='filter'?'Checking':kind==='launch'?'Starting':kind==='prepare'?'Preparing':kind==='return'?'Returning':'Working');
-    assign(caption,kind==='copy'?'Transfer '+step.index+' of '+step.batches:
+    assign(badge,kind==='done'?'Done':kind==='copy'?'Copying input':kind==='filter'?'Checking':kind==='launch'?'Starting':kind==='prepare'?'Preparing':kind==='return'?'Returning':'Working');
+    assign(caption,kind==='copy'?'GPU copy '+step.index+' of '+step.batches:
       kind==='launch'?'Start workers':kind==='reuse'?'Reuse saved rows':kind==='prepare'?'Prepare input':
       kind==='filter'?'Check orders':kind==='return'?'Return results':kind==='done'?'Finished':names[kind]??'Working');
     assign(output,checked+' / '+plan.checked+' checked');

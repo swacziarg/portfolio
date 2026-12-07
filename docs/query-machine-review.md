@@ -114,3 +114,12 @@ GPU batch and returned result travel between stations; the worker slots stay in
 place, with one price in each active slot. The 24-order lesson offers a held
 frame where three CPU and nine GPU workers are checking at the same instant.
 The shared clock, simulation, and Factory animation are unchanged.
+
+## West funnel and readable playback
+
+The West exercise folds the steps into one illustration: scan 60 CPU orders,
+send 20 West orders through the funnel, leave 40 East orders on the CPU, and see
+the GPU tray's trip count drop to one. The actual orders and query answer have
+not changed. Compare names the two routes before running and uses larger order
+and result cards. Playback deliberately lingers on copy, check, and return;
+the displayed model timing and scoring still come from the same shared clock.

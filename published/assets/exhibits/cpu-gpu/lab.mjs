@@ -63,6 +63,12 @@ export function mountMemoryLab(root,actions){
     plan=memoryPuzzle({early,removed:stage>=2?['customer','region']:[]});
     batchIndex=0;inspect.open=false;
     take(root,'regions').toggleAttribute('data-west-only',early);
+    const funnel=take(root,'funnel-board');
+    funnel.dataset.stage=String(stage);
+    take(root,'funnel-label').textContent=early?'West filter':'West filter: off';
+    take(root,'funnel-count').textContent=early?'20 West orders':'60 unfiltered';
+    take(root,'funnel-east').textContent=early?'40 stay on CPU':'East stays';
+    take(root,'trip-goal').textContent=plan.solved?'Fits in one trip':'Goal: one trip';
     for(const [i,chip] of chips.entries()){
       const kept=plan.columns.includes(packFields[i].key);
       chip.toggleAttribute('data-left',!kept);
@@ -70,12 +76,12 @@ export function mountMemoryLab(root,actions){
     }
     drawBatch();
     note.textContent=[
-      'East orders can’t match. Leave them on the CPU.',
-      'Use Total to check the price and Order ID to say which order matched. The other fields can stay on the CPU.',
-      'The 20 West orders fit. The GPU will now check each price against $100.',
+      '48 cells per GPU trip. Keep West orders on the copy and leave East orders on the CPU.',
+      '20 West orders take two trips. Total checks the price. Order ID identifies matches.',
+      'The copy fits in one trip. Check the prices on the GPU.',
       'Same answer. One trip instead of five.',
     ][stage];
-    advance.textContent=['Keep only West orders','Copy only Order ID and Total','Run query on GPU',''][stage];
+    advance.textContent=['Keep 20 West orders','Keep only ID and Total','Check prices over $100',''][stage];
     advance.hidden=won;
     undo.hidden=stage===0;
     undo.textContent=won?'Start over':'Undo';

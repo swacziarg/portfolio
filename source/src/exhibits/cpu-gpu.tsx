@@ -61,27 +61,28 @@ function Comparison() {
   return <section className="qz-lesson" data-comparison hidden aria-labelledby="qm-lesson-title">
     <p className="qz-kicker" data-position aria-live="polite" />
     <h2 id="qm-lesson-title" data-title tabIndex={-1} />
-    <p data-question />
+    <p className="qp-compare-query" data-question />
+    <p className="qp-compare-context" data-compare-context />
     <ol className="qp-query-parts" aria-label="Query steps" data-query-parts />
     <div className="qp-compare-top">
       <div className="qp-scale" data-scale role="group" aria-label="Order count for both routes"><span className="qp-scale-label">Input size</span>
         <button type="button" data-size="small">6 orders</button>
         <button type="button" data-size="large">24 orders</button>
       </div>
-      <button type="button" className="qm-primary" data-reveal>Run both</button>
+      <button type="button" className="qm-primary" data-reveal>Run on CPU and GPU</button>
     </div>
     <div data-evidence hidden>
       <section className="qz-beats" data-beats hidden aria-label="Three moments in the small query">
         <p data-beat-caption role="status"></p>
         <div>
-          <button type="button" data-beat="0">Start</button>
+          <button type="button" data-beat="0">Copy to GPU</button>
           <button type="button" data-beat="1">CPU finishes</button>
           <button type="button" data-beat="2">Both finish</button>
           <button type="button" data-beat-play>Pause</button>
         </div>
       </section>
       <div className="qz-scrub" data-scrub-panel><label htmlFor="qz-time">Scrub the run <output data-clock /></label><input id="qz-time" type="range" min="0" max="1" step="any" defaultValue="0" data-scrub /><button type="button" data-pause-motion>Pause</button> <button type="button" data-skip-motion>Show result</button> <button type="button" data-parallel-frame hidden>See 3 vs. 9 working</button></div>
-      <p className="qp-flow-guide">Each card is one order. All filled slots are checking at the same time.</p>
+      <p className="qp-flow-guide">Every price on a worker is an order being checked at the same time.</p>
       <div className="qz-panes" data-panes />
       <p className="qz-explain" role="status" data-takeaway />
     </div>
@@ -94,30 +95,41 @@ function Comparison() {
 function MemoryPuzzle() {
   return <section className="qz-memory-lab" data-lab hidden aria-labelledby="qz-lab-title">
     <h2 id="qz-lab-title" tabIndex={-1}>Which West orders are over $100?</h2>
-    <QueryParts parts={["Scan Orders","Filter: West and total > $100","Return order IDs"]} />
-    <p className="qp-pack-purpose">The GPU can only check data you copy to it. Your goal: get everything needed for this query into one 48-cell trip.</p>
-    <p className="qz-current-action" data-pack-note role="status"></p>
-    <div className="qp-pack-actions">
-      <button type="button" className="qm-primary" data-pack-step>Keep only West orders</button>
-      <button type="button" data-undo-pack hidden>Undo</button>
-    </div>
-    <div className="qp-memory-stack qp-guided-pack">
+    <p className="qp-sr-only" data-pack-note role="status"></p>
+    <div className="qp-memory-stack qp-guided-pack qp-funnel-board" data-funnel-board>
       <div className="qz-bin">
-        <h3>Original stays here <span>60 orders on the CPU</span></h3>
+        <h3>Scan Orders <span>60 on the CPU</span></h3>
         <div className="qp-regions" data-regions><span>West <b>20</b></span><span>East <b>40</b></span></div>
         <div className="qp-original" data-original aria-hidden="true" />
       </div>
-      <div className="qp-copy-down" aria-hidden="true"><span>Copy</span> ↓</div>
+      <div className="qp-funnel" data-funnel>
+        <svg className="qp-funnel-drawing" viewBox="0 0 400 110" preserveAspectRatio="none" aria-hidden="true">
+          <path className="qp-funnel-body" d="M15 7H385L240 69V98H160V69Z" />
+          <path className="qp-funnel-divide" d="M136 7L177 56" />
+          <path className="qp-funnel-east" d="M278 41C310 47 320 62 348 68H371m-8-6 8 6-8 6" />
+          <path className="qp-funnel-west" d="M200 60V96m-6-7 6 7 6-7" />
+        </svg>
+        <span className="qp-funnel-label" data-funnel-label>West filter: off</span>
+        <span className="qp-funnel-kept" data-funnel-count>60 unfiltered</span>
+        <span className="qp-funnel-hold" data-funnel-east>East stays</span>
+      </div>
       <div className="qz-bin qp-copy">
-        <h3>GPU copy <span><span data-cell-count>0 / 48</span> cells</span></h3>
+        <h3>GPU tray <span><span data-cell-count>0 / 48</span> cells</span></h3>
         <div className="qp-field-key" data-field-key aria-label="Fields in the copy" />
         <div className="qz-cells" aria-hidden="true" data-gpu-cells>{Array.from({length:48},(_,i)=><i key={i} />)}</div>
-        <div className="qp-trip-line"><div><p className="qz-copy-count" data-batch-legend /><small data-copy-order-count /></div>
-          <details data-inspect-trips><summary>See each trip</summary>
-            <div className="qp-copy-picker" role="group" aria-label="Inspect a GPU copy" data-copy-indicators />
-          </details>
+        <div className="qp-trip-line">
+          <div><p className="qz-copy-count" data-batch-legend /><small data-copy-order-count /></div>
+          <div className="qp-trip-goal"><span data-trip-goal>Goal: one trip</span>
+            <details data-inspect-trips><summary>See each trip</summary>
+              <div className="qp-copy-picker" role="group" aria-label="Inspect a GPU copy" data-copy-indicators />
+            </details>
+          </div>
         </div>
       </div>
+    </div>
+    <div className="qp-pack-actions">
+      <button type="button" className="qm-primary" data-pack-step>Keep 20 West orders</button>
+      <button type="button" data-undo-pack hidden>Undo</button>
     </div>
     <div className="qp-pack-output" data-pack-output hidden>
       <p className="qz-pack-result" tabIndex={-1} data-pack-result />
