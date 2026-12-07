@@ -6,7 +6,7 @@
 - Build scripts, the local preview server, release scripts, and regression tests are grouped under `source/tooling/`.
 - Edit the portfolio-specific Trace theme in `source/trace/theme.css`. Gameplay lives in the [standalone Trace repository](https://github.com/swacziarg/trace-grid-memory). The exact upstream commit and file hashes are in `source/trace/release.json`. For an offline build, set `TRACE_SOURCE_DIR` to an exact checkout of that commit.
 - `published/pages/` contains rendered pages with Jekyll permalinks. Do not hand-edit them. `published/assets/` contains both generated styles/Trace files and the canonical media and fonts. The build copies the media and fonts; they are not duplicated under `source/`.
-- The PDF, icons, and sharing images at the root are canonical assets. Keep their filenames stable so existing links work. The old lab remains at `/lab/`; its HTML and JavaScript are a [frozen snapshot](https://github.com/swacziarg/portfolio/tree/8ccce85b7ca232b8616401ddc19979c79a1ae4f0/source/src/lab), not part of the portfolio app.
+- The PDF, icons, and sharing images at the root are canonical assets. Keep their filenames stable so existing links work.
 
 ## Verify and release
 
@@ -16,7 +16,7 @@ From `source/`:
 2. `npm run dev` starts a local preview. `npm run verify` runs lint, TypeScript, the build, and route/content tests without touching published files.
 3. `npm run release` builds with the production URL, validates the staged links and routes, and copies only generated files back into the checked-in Pages tree. It does not push, delete pages, or overwrite media.
 4. Run `git diff` and review both source and generated output. Commit them together. `npm run release:check` fails if the committed output disagrees with the build.
-5. After Pages deploys, verify the public URL and the pages changed. For desk changes, test a tap, a held burst, and a full rebuild on mouse and touch. Roll back a bad release with a revert commit so its source and HTML roll back together.
+5. Keep every public page reachable from the desk and sitemap entries limited to pages canonical to the portfolio. The portfolio copy of Trace remains playable and points to the standalone game as its canonical URL. After Pages deploys, verify the public URL and the pages changed. For desk changes, test a tap, a held burst, and a full rebuild on mouse and touch. Roll back a bad release with a revert commit so its source and HTML roll back together.
 
 Keep GitHub Pages set to `main`, root. The Jekyll front matter provides the existing URLs. Do not add a second copy of the site at the root or edit the generated HTML in GitHub.
 

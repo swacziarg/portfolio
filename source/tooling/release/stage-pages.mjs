@@ -25,7 +25,6 @@ function place(file) {
     const name=file.slice('media/'.length);
     return atRoot.has(name)?name:'published/assets/images/'+name;
   }
-  if (file.startsWith('assets/')) return 'published/assets/legacy/'+file.slice('assets/'.length);
   if (file.startsWith('trace/') || ['portfolio.css','about-gallery.css','desk-rattle.css'].includes(file)) return 'published/assets/'+file;
   return file;
 }
@@ -36,7 +35,6 @@ function relocateHtml(html,file) {
            .replaceAll(mount+'about-gallery.css',assets+'about-gallery.css')
            .replaceAll(mount+'desk-rattle.css',assets+'desk-rattle.css');
   for(const shared of atRoot) html=html.replaceAll(assets+'images/'+shared,mount+shared);
-  if(file==='lab/index.html') html=html.replaceAll(mount+'assets/',assets+'legacy/');
   if(file==='trace/index.html') {
     html=html.replace(/((?:href|src|data-paper-art|data-pigment-art)=")((?:style\.css|theme\.css|app\.mjs|paper\.webp|pigment\.webp)(?=[?"]))/g,
       (_,key,name)=>key+assets+'trace/'+name);

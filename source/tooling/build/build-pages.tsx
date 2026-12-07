@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Frame, pages, type Page, type Paths } from '../../src/portfolio/pages';
-import { person, projects, menuFit } from '../../src/portfolio/data';
+import { person, menuFit } from '../../src/portfolio/data';
 
 const index = process.env.SITE_INDEX === 'true';
 const site = process.env.SITE_URL ? new URL(process.env.SITE_URL) : undefined;
@@ -23,18 +23,15 @@ const localImage = (name:string) => url('/media/'+name+'.webp') ?? path('/media/
 const cssRevision = createHash('sha256').update(readFileSync('public/portfolio.css')).digest('hex').slice(0,12);
 const pdfPath='dist/simon-wacziarg-resume.pdf';
 const pdfRevision=existsSync(pdfPath)?createHash('sha256').update(readFileSync(pdfPath)).digest('hex').slice(0,12):'';
-const nodes = Object.fromEntries(projects.map(({slug})=>[slug,
- readFileSync('content/projects/'+slug+'.md','utf8').trim().split(/\n\s*\n/).map((block,i)=>block.startsWith('## ')?<h2 key={i}>{block.slice(3)}</h2>:<p key={i}>{block.replaceAll('\n',' ')}</p>)
-]));
+const shotzNotes = readFileSync('content/projects/shotz.md','utf8').trim().split(/\n\s*\n/).map((block,i)=>block.startsWith('## ')?<h2 key={i}>{block.slice(3)}</h2>:<p key={i}>{block.replaceAll('\n',' ')}</p>);
 const deskInkFiles=['desk-resume-paper.webp','desk-teal-wash.webp','desk-vermilion-bloom.webp'];
 const deskInkHash=createHash('sha256');
 for(const name of deskInkFiles)deskInkHash.update(readFileSync('dist/media/'+name));
 const deskInkRevision=deskInkHash.digest('hex').slice(0,12);
-const all = pages(path,nodes,pdfRevision,deskInkRevision);
+const all = pages(path,shotzNotes,pdfRevision,deskInkRevision);
 const publicPages=all.filter(p=>p.path!=='/404.html');
 const crumb = (p:Page) => [
  {name:'Home',item:url('/') ?? path('/')},
- ...(p.project ? [{name:'Projects',item:url('/projects/') ?? path('/projects/')}] : []),
  {name:p.name,item:url(p.path) ?? path(p.path)}
 ];
 function graph(p:Page) {
@@ -49,7 +46,7 @@ function graph(p:Page) {
   {'@type':p.kind==='ProfilePage'?'ProfilePage':'WebPage','@id':pageId,url:pageUrl,name:p.title,description:p.description,isPartOf:{'@id':siteId},inLanguage:'en',...(breadcrumbs?{breadcrumb:{'@id':breadcrumbs}}:{}),...(project?{mainEntity:{'@id':pageUrl+'#case-study'}}:p.kind?{mainEntity:{'@id':personId}}:{about:{'@id':personId}})},
   ...(breadcrumbs?[{'@type':'BreadcrumbList','@id':breadcrumbs,itemListElement:crumb(p).map((x,i)=>({'@type':'ListItem',position:i+1,...x}))}]:[]),
   ...(project?[{'@type':'Article','@id':pageUrl+'#case-study',headline:p.title,description:p.description,author:{'@id':personId},about:{'@id':projectId},mainEntityOfPage:{'@id':pageId},inLanguage:'en',image:project.images[0]?localImage(project.images[0][0]):articleFallbackImage},
-  {'@type':'SoftwareApplication','@id':projectId,name:project.name,description:project.summary,operatingSystem:project.slug==='trace'?'Web browser':'iOS',url:project.links[0][1],creator:{'@id':personId},...(project.images[0]?{screenshot:localImage(project.images[0][0])}:{})}]:[])
+  {'@type':'SoftwareApplication','@id':projectId,name:project.name,description:project.summary,operatingSystem:'iOS',url:project.links[0][1],creator:{'@id':personId},...(project.images[0]?{screenshot:localImage(project.images[0][0])}:{})}]:[])
  ]};
 }
 // Arm before paint, then start when the desk image can be shown. Reload can
@@ -103,4 +100,4 @@ for (const page of all) {
 const xml = (str:string) => str.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 write('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+(index? publicPages.map(p=>'<url><loc>'+xml(url(p.path)!)+'</loc></url>').join(''):'')+'</urlset>\n');
 write('robots.txt', index?'User-agent: *\nAllow: /\n\nSitemap: '+url('/sitemap.xml')+'\n':'User-agent: *\nDisallow: /\n');
-console.log('Generated '+all.length+' HTML pages plus the preserved interactive lab '+(index?'with indexable production metadata.':'in private preview mode.'));
+console.log('Generated '+all.length+' HTML pages '+(index?'with indexable production metadata.':'in private preview mode.'));

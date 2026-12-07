@@ -1,13 +1,13 @@
-import React from 'react';
+import React from "react";
 import type { ReactNode } from 'react';
 import { DeskEffects } from '../desk/effects';
-import { person, projects, jobs, type Project } from './data';
+import { person, shotz } from './data';
 
 export type Paths = (path: string) => string;
-export type Page = { path:string; title:string; description:string; name:string; kind?:'ProfilePage'|'Article'; project?:Project; view:ReactNode };
+export type Page = { path:string; title:string; description:string; name:string; kind?:'ProfilePage'|'Article'; project?:typeof shotz; view:ReactNode };
 const intro = 'Simon Wacziarg. CS and philosophy at UW–Madison. Shotz and Trace.';
 export function Frame({path, route, children}:{path:Paths; route:string; children:ReactNode}) {
- return <>
+ return <React.Fragment>
    {route==='/'&&<canvas className="paper-rip" aria-hidden="true"/>}
    <div className="page-surface">
    <a className="skip" href="#main">Skip to main content</a>
@@ -19,24 +19,10 @@ export function Frame({path, route, children}:{path:Paths; route:string; childre
     <a href={path('/resume/')}>Résumé</a><a href={person.github}>GitHub</a><a href={person.linkedin}>LinkedIn</a>
    </footer>}
    </div>
- </>;
+ </React.Fragment>;
 }
 function Intro({label,title,desc,children}:{label:string;title:string;desc:string;children?:ReactNode}) {
  return <div className="intro">{label==='404'&&<p className="error-code">404</p>}<h1>{title}</h1>{desc&&<p className="lead">{desc}</p>}{children}</div>;
-}
-function Tags({items}:{items:readonly string[]}){return <ul className="tags" aria-label="Technologies">{items.map(item=><li key={item}>{item}</li>)}</ul>;}
-function ShotzImage({p,path,eager=false}:{p:Project;path:Paths;eager?:boolean}) {
- const image=p.images[0];
- if (!image) return null;
- return <figure className="shotz-image"><img src={path('/media/'+image[0]+'.webp')} alt={image[1]} width="554" height="1200" loading={eager?'eager':'lazy'} decoding="async"/></figure>;
-}
-function Work({p,path,heading:Heading="h2",eager=false,compact=false}:{p:Project;path:Paths;heading?:"h2"|"h3";eager?:boolean;compact?:boolean}) {
- return <article className={p.images.length?'work featured-work':'work text-work'}>
-  <div className="work-copy"><Heading>{p.name}</Heading><p>{p.summary}</p>
-   {!compact&&p.images.length>0&&<Tags items={p.stack}/>}
-   <div className="links"><a className="primary-link" href={path('/projects/'+p.slug+'/')} aria-label={p.name+' case study'}>Case study</a><a href={p.slug==='trace'?path('/trace/'):p.links[0][1]}>{p.slug==='shotz'?'App Store':'Play Trace'}</a></div></div>
-   {p.images.length>0&&<ShotzImage p={p} path={path} eager={eager}/>}
- </article>;
 }
 function Home({path,deskInkRevision}:{path:Paths;deskInkRevision:string}) {
  const ink=(name:string)=>path('/media/'+name)+'?wash='+deskInkRevision;
@@ -105,12 +91,6 @@ function About({path}:{path:Paths}) {
    </dialog>
  </article>;
 }
-function JobList({heading:Heading="h3"}:{heading?:"h2"|"h3"}) {
- return <div className="job-list">{jobs.map(j=><article id={j.company.toLowerCase().replaceAll(' ','-')} className="job" key={j.company}>
-  <div className="job-date">{j.when}{j.where&&<span>{j.where}</span>}</div>
-  <div><Heading>{j.link?<a href={j.link}>{j.company}</a>:j.company}</Heading>{j.role&&<p className="job-role">{j.role}</p>}<p>{j.summary}</p>{j.stack&&<p className="job-stack">{j.stack}</p>}</div>
- </article>)}</div>;
-}
 function Resume({path,pdfRevision}:{path:Paths;pdfRevision:string}) {
  const experience = [
   {id:'menufit', company:'MenuFit', role:'Backend engineering', when:'Jun 2026–present', result:'Cut restaurant-deal lookups from 17 seconds to under 2.'},
@@ -145,8 +125,9 @@ function Resume({path,pdfRevision}:{path:Paths;pdfRevision:string}) {
   </section>
  </article>;
 }
-function ProjectPage({p,path,content}:{p:Project;path:Paths;content:ReactNode}){
- if(p.slug==='shotz') return <article className="shotz-page" aria-labelledby="shotz-title">
+function Shotz({path,content}:{path:Paths;content:ReactNode}){
+ const p=shotz;
+ return <article className="shotz-page" aria-labelledby="shotz-title">
   <header className="shotz-hero">
    <div className="shotz-intro">
     <h1 id="shotz-title">Shotz</h1>
@@ -166,27 +147,16 @@ function ProjectPage({p,path,content}:{p:Project;path:Paths;content:ReactNode}){
    </figure>}
   </div>
  </article>;
- return <div className="project-sheet"><Intro label={p.label} title={p.name} desc={p.summary}><div className="links"><a className="btn dark" href={path('/trace/')}>{p.links[0][0]}</a>{p.links[1]&&<a className="text-link" href={p.links[1][1]}>{p.links[1][0]}</a>}</div></Intro>
- <article className="case"><div className="case-meta"><div><p className="meta-title">Status</p><p>{p.status}</p></div><div><p className="meta-title">Technology</p><Tags items={p.stack}/></div></div>
- <div className="prose">{content}</div></article></div>;
 }
-export function pages(path:Paths, articles:Record<string,ReactNode>, pdfRevision:string, deskInkRevision:string):Page[]{
+export function pages(path:Paths, shotzNotes:ReactNode, pdfRevision:string, deskInkRevision:string):Page[]{
  const a:Page[]=[
   {path:'/',name:'Home',title:'Simon Wacziarg | Software Engineer & Product Builder | UW–Madison',description:intro,kind:'ProfilePage',
    view:<Home path={path} deskInkRevision={deskInkRevision}/>},
-  {path:'/projects/',name:'Projects',title:'Software Projects | Simon Wacziarg',description:'Explore Shotz and Trace, with technical decisions, release evidence, and links to the live products or public source.',
-   view:<React.Fragment><Intro label="Selected work" title="Projects" desc=""/><div className="work-list">{projects.map(p=><Work key={p.slug} p={p} path={path} heading="h2"/>)}</div></React.Fragment>},
   {path:'/about/',name:'About',title:'About Simon Wacziarg',description:aboutIntro,view:<About path={path}/>},
-  {path:'/experience/',name:'Experience',title:'Engineering & Data Experience | Simon Wacziarg',description:'Simon Wacziarg’s experience includes backend engineering at MenuFit, product analytics at Shoptimus AI, and reporting automation at Aristotle.',
-   view:<React.Fragment><Intro label="Professional experience" title="Experience" desc=""/><JobList heading="h2"/><div className="read-next"><a href={path('/resume/')}>Résumé</a><a href={path('/projects/')}>Projects</a></div></React.Fragment>},
-  {path:'/writing/',name:'Writing',title:'Technical Case Studies | Simon Wacziarg',description:'Engineering case studies on Shotz’s subscription app and Trace’s spatial memory experiment.',
-   view:<React.Fragment><Intro label="Engineering notes" title="Writing" desc=""/><div className="index-links">{projects.map(p=><article key={p.slug}><h2><a href={path('/projects/'+p.slug+'/')}>{p.title}</a></h2><p>{p.summary}</p></article>)}</div></React.Fragment>},
   {path:'/resume/',name:'Résumé',title:'Résumé | Simon Wacziarg',description:'Simon Wacziarg’s printable résumé, with MenuFit, Shoptimus AI, UW–Madison, Shotz, and more.',
    view:<Resume path={path} pdfRevision={pdfRevision}/>},
-  {path:'/contact/',name:'Contact',title:'Contact Simon Wacziarg',description:'Contact Simon Wacziarg on LinkedIn about engineering, startup products, and software collaboration.',
-   view:<Intro label="Contact" title="Contact" desc=""><div className="links"><a href={person.linkedin}>LinkedIn</a><a href={person.github}>GitHub</a></div></Intro>},
-  ...projects.map(p=>({path:'/projects/'+p.slug+'/',name:p.name,title:p.name+' Engineering Case Study | Simon Wacziarg',description:p.slug==='shotz'?'Shotz is a paid iOS dose tracker co-founded and built by Simon Wacziarg. Notes on early sales, subscriptions, and offline logging.':p.summary,kind:'Article' as const,project:p,view:<ProjectPage p={p} path={path} content={articles[p.slug]}/>})),
-  {path:'/404.html',name:'Not found',title:'Page Not Found | Simon Wacziarg',description:'Find projects, experience, or contact information on Simon Wacziarg’s website.',view:<Intro label="404" title="Page not found" desc=""><div className="links"><a className="btn dark" href={path('/')}>Home</a><a className="text-link" href={path('/projects/')}>Projects</a></div></Intro>}
+  {path:'/projects/shotz/',name:'Shotz',title:'Shotz Engineering Case Study | Simon Wacziarg',description:'Shotz is a paid iOS dose tracker co-founded and built by Simon Wacziarg. Notes on early sales, subscriptions, and offline logging.',kind:'Article',project:shotz,view:<Shotz path={path} content={shotzNotes}/>},
+  {path:'/404.html',name:'Not found',title:'Page Not Found | Simon Wacziarg',description:'Return to Simon Wacziarg’s portfolio.',view:<Intro label="404" title="Page not found" desc=""><div className="links"><a className="btn dark" href={path('/')}>Home</a></div></Intro>}
  ];
  return a;
 }

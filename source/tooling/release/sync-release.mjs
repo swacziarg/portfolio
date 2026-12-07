@@ -24,7 +24,7 @@ function run(args) {
 
 function generated(name) {
  if (name === 'sitemap.xml' || name === 'robots.txt') return true;
- if (name.startsWith('published/pages/')) return name.endsWith('.html') && name !== 'published/pages/lab.html';
+ if (name.startsWith('published/pages/')) return name.endsWith('.html');
  return /^published\/assets\/(?:[^/]+\.css|trace\/(?:app\.mjs|engine\.mjs|style\.css|theme\.css))$/.test(name);
 }
 

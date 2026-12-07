@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-const routes=['/','/about/','/projects/','/projects/shotz/','/projects/trace/','/experience/','/writing/','/resume/','/contact/'];
+const routes=['/','/about/','/resume/','/projects/shotz/'];
 const base=process.env.SITE_BASE || (process.env.SITE_URL?new URL(process.env.SITE_URL).pathname:'/');
 const own=(ref)=>ref.startsWith(base)?ref.slice(base.length):null;
 const read=(route)=>readFileSync(join('dist',route.replace(/^\//,'')+(route.endsWith('/')?'index.html':'')),'utf8');
@@ -40,7 +40,7 @@ for (const route of routes) {
   const graph=payload['@graph'];const person=graph.find(n=>n['@type']==='Person');
   assert.equal(person.name,'Simon Wacziarg');assert.equal(person.sameAs.length,2);
   assert.equal(new Set(graph.map(n=>n['@id'])).size,graph.length);
-  if(route.startsWith('/projects/')&&route!=='/projects/') {
+  if(route==='/projects/shotz/') {
    const article=graph.find(n=>n['@type']==='Article');
    assert.equal(article.author['@id'],person['@id']);
    assert.ok(graph.some(n=>n['@type']==='SoftwareApplication'&&n['@id']===article.about['@id']));
@@ -60,13 +60,11 @@ for (const route of routes) {
   }
  });
 }
-test('Sitemap, robots, custom 404, social image, PDF, and lab',()=>{
+test('Sitemap, robots, custom 404, social image, and PDF',()=>{
  assert.match(sitemap,/^<\?xml version="1.0" encoding="UTF-8"\?>/);
  assert.equal((sitemap.match(/<loc>/g)||[]).length,index?routes.length:0);
  assert.match(robots,index?/Allow: \/\n[\s\S]*Sitemap: https:\/\//:/Disallow: \//);
  assert.match(read('/404.html'),/Page not found/);assert.match(read('/404.html'),/noindex/);
- assert.match(read('/lab/'),/Back to Simon’s engineering portfolio/);
- assert.match(read('/lab/'),/<script[^>]+src="[^"]+\.js"/);
  assert.ok(existsSync('dist/media/social.png'));
  const shareImage=readFileSync('dist/media/watercolor-share.png');
  assert.equal(shareImage.readUInt32BE(16),1200);
@@ -101,7 +99,6 @@ test('Trace is available on the portfolio with a separate theme and the standalo
  assert.match(game,/portfolio-turn-destination/);
  assert.match(readFileSync('dist/trace/theme.css','utf8'),/turning-page .trace-surface dialog\[open\][\s\S]*?--turn-cut-right/);
  assert.match(game,/<a class="trace-desk" href="\.\.\/"/);
- assert.match(read('/projects/trace/'),/class="btn dark" href="[^"]*trace\/">Play Trace/);
  assert.ok(existsSync('dist/trace/engine.mjs'));
 });
 
@@ -214,17 +211,6 @@ test('No Work navigation; Shotz shows the real screen and key links',()=>{
  assert.doesNotMatch(shotz,/Gemini|Scheduled doses and logged doses/);
 });
 
-
-test('MenuFit leads experience with confirmed role and results',()=>{
- const experience=read('/experience/');
- const resume=read('/resume/');
- assert.match(experience,/<article id="menufit" class="job"><div class="job-date">Jun 2026–present/);
- assert.match(experience,/>Back End Developer<\/p><p>Built an API/);
- assert.match(experience,/from 17 seconds to under 2/);
- assert.match(experience,/two hours to five minutes/);
- assert.match(experience,/40\+ Power BI assets/);
- assert.ok(resume.includes('id="menufit"'));
-});
 
 test('Web résumé stays short and links straight to five projects and one PDF',()=>{
  const resume=read('/resume/');
