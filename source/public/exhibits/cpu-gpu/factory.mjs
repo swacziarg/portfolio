@@ -1,5 +1,5 @@
 import { jobs } from './campaign.mjs';
-import { machine, routesFor, runWorkload, workloadFloor } from './model.mjs';
+import { machine, planQuery, routesFor, runWorkload, workloadFloor } from './model.mjs';
 import { makeFactoryFloor } from './floor.mjs';
 
 const shiftTake=(root,key)=>root.querySelector('[data-shift-'+key+']');
@@ -13,14 +13,51 @@ const shiftTitles={
   lookup:'Find #3',sales100:'West >$100',catalog:'Climbing',scan:'Rank orders',sales125:'West >$125',
 };
 const shiftVariants={
-  'full rows':'Copy full orders',
+  'full rows':'Copy everything',
   'needed fields':'Copy only needed fields',
-  'evict, then stream':'Clear GPU memory, then copy',
-  'narrow first':'Filter West on CPU first',
-  'narrow + keep':'Filter West and save GPU copy',
+  'evict, then stream':'Clear the saved copy first',
+  'narrow first':'Keep only qualifying orders',
+  'narrow + keep':'Keep a West copy for later',
 };
 const idleLane={phase:'idle',progress:0,active:0,label:'Waiting',complete:0};
 const shiftRoutes=new Map(jobs.map(job=>[job.id,routesFor(job)]));
+
+function describeGpuChoice(job,route,cache,following){
+  const plan=planQuery(job,route,cache);
+  const copied=plan.steps.reduce((cells,step)=>cells+(step.kind==='copy'?step.cells:0),0);
+  const size=copied+' cells · '+plan.copyCount+(plan.copyCount===1?' trip':' trips');
+  const choice=route.label.split(' · ')[1];
+  const saved=job.query.west&&job.query.type==='filter'?'West copy':'copy';
+  const title=route.early&&!route.pin&&job.query.type!=='join'?'Copy only West orders':shiftVariants[choice]??choice;
+  let explanation;
+  if(route.evict){
+    if(!cache)explanation='Nothing saved to clear. Same as copying only needed fields.';
+    else {
+      const keeping=planQuery(job,{...route,evict:false},cache);
+      const fewer=keeping.copyCount-plan.copyCount;
+      explanation=fewer>0?'Save '+fewer+(fewer===1?' trip':' trips')+' now, but erase the saved West orders.':
+        'Erase the saved West orders without reducing trips for this job.';
+    }
+  }else if(route.pin){
+    const later=following(plan.nextCache);
+    const reuse=later.find(entry=>entry.plan.warm);
+    if(plan.warm)explanation='The West orders are already on the GPU. Check prices without sending them again.';
+    else if(reuse)explanation='Keep '+(plan.nextCache?.cells??0)+' cells so '+shiftTitles[reuse.job.id]+' won’t copy them again.';
+    else if(plan.nextCache){
+      const losesCopy=later.some((entry,i)=>planQuery(entry.job,entry.route,plan.nextCache).warm&&
+        later.slice(0,i).some(({plan})=>plan.steps.some(step=>step.kind==='evict')));
+      explanation='Save '+plan.nextCache.cells+' cells. '+(losesCopy?'The copy is cleared before it can be reused.':'No later job uses this copy with the current routes.');
+    }else explanation='Filter West on the CPU before sending prices to the GPU.';
+  }else if(plan.warm){
+    explanation='Reuse the saved '+saved+'. No need to copy the same orders again.';
+  }else if(route.early){
+    const selection=job.query.type==='join'?'West and price filters':'West filter';
+    explanation='The CPU applies the '+selection+' first. Send '+plan.checked+' of '+plan.source.length+' orders and only needed fields.';
+  }else if(route.project){
+    explanation='The CPU removes unused fields first; all '+plan.checked+' orders still go.';
+  }else explanation='No CPU prep. Send every field'+(job.query.type==='join'?', including linked item data.':'.');
+  return {title,size,explanation};
+}
 
 export function mountFactoryShift(root){
   const ui=Object.fromEntries(['floor','status','tickets','editor','name','cpu','gpu','variant-wrap','variant','hint','place','earlier','later','run','stop','reset','score','result'].map(key=>[key,shiftTake(root,key)]));
@@ -65,22 +102,40 @@ export function mountFactoryShift(root){
     const gpu=route.device==='gpu';
     ui.cpu.setAttribute('aria-pressed',String(!gpu));
     ui.gpu.setAttribute('aria-pressed',String(gpu));
-    ui['variant-wrap'].hidden=!gpu||variants.length<=2;
-    ui.variant.replaceChildren(...variants.slice(1).map((option,i)=>{
-      const label=option.label.split(' · ')[1];
-      const entry=shiftNode('option',shiftVariants[label]??label);
-      entry.value=String(i+1);return entry;
-    }));
-    ui.variant.value=String(Math.max(1,choices[job.id]??0));
+    const optionOnGPU=gpu&&variants.length>2;
+    ui['variant-wrap'].hidden=!optionOnGPU;
+    ui['variant-wrap'].disabled=running;
+    const retained=optionOnGPU?runWorkload(queue.slice(0,index),Object.fromEntries(queue.slice(0,index).map(previous=>[previous.id,routeFor(previous)]))).cache:null;
+    const after=cache=>queue.slice(index+1).map(next=>{
+      const route=routeFor(next),plan=planQuery(next,route,cache);
+      cache=plan.nextCache;return {job:next,route,plan};
+    });
+    const activeChoice=ui.variant.contains(document.activeElement)?document.activeElement.value:null;
+    ui.variant.replaceChildren(...(optionOnGPU?variants.slice(1).map((option,i)=>{
+      const summary=describeGpuChoice(job,option,retained,after);
+      const row=shiftNode('label');
+      const input=shiftNode('input');
+      input.type='radio';input.name='factory-gpu-input';input.value=String(i+1);
+      input.checked=choices[job.id]===i+1;
+      const title=shiftNode('strong',summary.title);
+      title.id='qp-shift-policy-'+(i+1);
+      const metric=shiftNode('b',summary.size);
+      const note=shiftNode('span',summary.explanation);
+      note.id=title.id+'-note';metric.id=title.id+'-metric';
+      input.setAttribute('aria-labelledby',title.id);
+      input.setAttribute('aria-describedby',metric.id+' '+note.id);
+      row.append(input,title,metric,note);
+      return row;
+    }):[]));
+    if(activeChoice)ui.variant.querySelector('input[value="'+activeChoice+'"]')?.focus({preventScroll:true});
     ui.place.textContent='Runs '+(index+1)+' of '+queue.length;
     ui.earlier.setAttribute('aria-label','Move '+job.name+' earlier');
     ui.later.setAttribute('aria-label','Move '+job.name+' later');
     ui.earlier.disabled=running||index===0;
     ui.later.disabled=running||index===queue.length-1;
-    for(const control of [ui.cpu,ui.gpu,ui.variant,ui.reset])control.disabled=running;
-    ui.hint.textContent=gpu?route.pin?'Save a West copy for the next West job.':
-      job.id==='lookup'?'One order still needs the GPU copy and startup.':
-      'The GPU has more workers, but it needs orders in its own memory.':
+    for(const control of [ui.cpu,ui.gpu,ui.reset])control.disabled=running;
+    ui.hint.hidden=optionOnGPU;
+    ui.hint.textContent=gpu?'The GPU copies one order (4 cells, 1 trip), then starts its workers; there’s only one order to check.':
       job.id==='lookup'?'The CPU can find one order without a copy.':'The CPU reads orders directly without a GPU copy.';
   }
   function changed(){
@@ -91,7 +146,10 @@ export function mountFactoryShift(root){
   }
   ui.cpu.onclick=()=>{choices[chosen]=0;changed();};
   ui.gpu.onclick=()=>{choices[chosen]=remembered[chosen]??1;changed();};
-  ui.variant.onchange=()=>{remembered[chosen]=Number(ui.variant.value);choices[chosen]=remembered[chosen];changed();};
+  ui.variant.onchange=event=>{
+    if(!event.target.matches('input[type=radio]'))return;
+    remembered[chosen]=Number(event.target.value);choices[chosen]=remembered[chosen];changed();
+  };
   function reorder(move){
     const i=queue.findIndex(job=>job.id===chosen), next=i+move;
     if(next<0||next>=queue.length)return;

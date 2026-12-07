@@ -58,3 +58,9 @@ Compare runs at about 8.9 seconds per 12-tick shift (around 1.5 seconds per copy
 ## Query plans with relational algebra
 
 Three new Compare workloads execute against the 60-order sample store: selection, order-item equijoin and grouping/sum in Sales rollup; selection, bag projection, duplicate elimination and a name join in Unique buyers; and explicit intersection of two buyer sets followed by a name join in Buyer overlap. CPU and GPU highlights follow each operation on their own modeled clocks. Operator counts and result rows come from the evaluator; the timing assumptions only illustrate the flows. The new examples model preloaded inputs, leaving the existing cold-copy and capacity cases intact.
+
+## Clear choices before running
+
+Compare groups its nine workloads and labels the operation and input situation on every button before the run. The two column-transfer examples now ask the same question, with three fields versus one as the visible difference. Arrow keys navigate the three-column grid, and on narrow screens the Compare heading and floor are scrolled into view without moving focus into the animation.
+
+Factory compares available GPU routes inline. Each radio row shows the actual cells and trips for that selected job in the current queue, along with the tradeoff. The preview uses the cache produced by earlier jobs; it checks later modeled jobs before claiming a saved West copy will be reused or cleared. Running the shift still uses the same scoring model. Chromium verified the Compare picker at 320/1440 and Factory route/reuse/eviction behavior at 320/390/1440; the full production build and all 75 automated tests passed.

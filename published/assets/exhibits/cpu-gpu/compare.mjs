@@ -39,29 +39,29 @@ function comparePackedScan(rows,cellsPerRow,{trim=false,waveTicks=1,returnTicks=
   return result;
 }
 const compareSteps={
-  lookup:{ title:'Find one order by ID', setup:'DuckDB uses an ART index here. The alternative is a cold GPU scan over 24 ID values.',
+  lookup:{ title:'Find one order by ID', setup:'The CPU uses an index to go straight to the order. The GPU example scans 24 IDs from RAM.',
     cpu:[[1,'work',1,'Index lookup']],
     gpu:[compareCopy(24),...compareWaves(24,9),[1,'return',0,'Return the order']],
     cause:'DuckDB can probe an eligible ART index without scanning the column. The modeled GPU scan reads the IDs in batches. This does not claim Sirius offloads the ART probe.' },
-  bulk:{ title:'Check 24 prices from scratch', setup:'Cold host-memory scan. Only Total is read; all 24 values fit in one modeled batch.',
+  bulk:{ title:'How many of the 24 orders cost more than $100?', setup:'The prices start in RAM. The GPU can bring all 24 across in one trip.',
     cpu:compareWaves(24,3,{ticks:compareCalibration.bulk.cpuTicks/8}),
     gpu:comparePackedScan(24,1,{waveTicks:compareCalibration.bulk.gpuWave,
       returnTicks:compareTargetTicks('bulk')-compareBusTicks-3*compareCalibration.bulk.gpuWave}),
     cause:'One copy is enough. The nine GPU lanes finish enough work to make up for that trip.' },
-  scan:{ title:'Count distinct prices in a warm scan', setup:'The price column is already in VRAM. A host-memory cache would still need an upload.',
+  scan:{ title:'How many different prices are there?', setup:'Each price counts once. The prices are already in GPU memory, so there’s no shuttle.',
     cpu:[...compareWaves(18,3,{ticks:(compareCalibration.scan.cpuTicks-.6)/6,action:'Dedup'}),[.6,'return',0,'Merge distinct counts']],
     gpu:[...compareWaves(18,9,{ticks:compareCalibration.scan.gpuWave,action:'Dedup'}),
       [compareTargetTicks('scan')-2*compareCalibration.scan.gpuWave,'return',0,'Merge and return count']],
     cause:'The resident column skips the upload. Each machine deduplicates its batches, then combines the distinct values.' },
-  wide:{ title:'Check 18 prices, copying whole rows', setup:'If a host-staged path copies whole rows, 54 cells need three trips on the modeled 24-cell bus.',
+  wide:{ title:'How many of the 18 orders cost more than $100?', setup:'This version copies three fields per order. That’s 54 cells, or three shuttle trips.',
     cpu:compareWaves(18,3),
     gpu:comparePackedScan(18,3),
     cause:'Copying whole rows takes 24, 24, then 6 cells here. That is a comparison baseline, not a claim that Sirius always reads or transfers unused columns.' },
-  trim:{ title:'Check the same 18 prices, copying only Total', setup:'Same rows as Wide rows. Trim the other two fields: 18 cells fit on the 24-cell bus.',
+  trim:{ title:'How many of the 18 orders cost more than $100?', setup:'Same query as Copy whole orders. Send only the price: 18 cells fit in one trip.',
     cpu:compareWaves(18,3),
     gpu:comparePackedScan(18,1,{trim:true}),
     cause:'Reading only Total avoids two bus trips here. Column pruning can happen during a real scan; it does not require a separate CPU pass.' },
-  join:{ title:'Join orders and items', setup:'DuckDB’s join fits in RAM. This Sirius scenario also exhausts its pinned-host tier and uses SSD.',
+  join:{ title:'Match orders to their line items', setup:'DuckDB fits its working data in RAM. In this scenario Sirius runs out of GPU and pinned host memory, so it uses SSD.',
     cpu:[[4,'work',3,'Join in memory']],
     gpu:[compareCopy(24),[2,'work',9,'Build join'],[4,'ssd',0,'Spill to storage'],[1,'work',9,'Finish join'],[1,'return',0,'Return the matches']],
     cause:'Sirius can keep batches in pinned host RAM before falling back to disk. A full GPU alone does not imply an SSD spill. DuckDB can also spill if its memory is insufficient.' },
@@ -202,10 +202,11 @@ export function mountFactoryCompare(root){
   for(const [index,button] of buttons.entries()){
     button.onclick=()=>choose(button.dataset.floorCase);
     button.onkeydown=event=>{
-      if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+      if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key))return;
       event.preventDefault();
+      const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-3,ArrowDown:3}[event.key];
       const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:
-        (index+buttons.length+(event.key==='ArrowLeft'?-1:1))%buttons.length;
+        (index+buttons.length+delta)%buttons.length;
       buttons[next].focus();choose(buttons[next].dataset.floorCase);
     };
   }

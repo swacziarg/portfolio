@@ -304,11 +304,8 @@
 }
 .qm-floor-accessible-load{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-/* Six cases, without a horizontally scrolling menu. The floor still fits on a phone. */
-.qp-compare-cases{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
 .qp-compare-actions [data-floor-skip]{min-height:38px}
 @media(max-width:570px){
- .qp-compare-cases{grid-template-columns:repeat(3,minmax(0,1fr));gap:.21rem}
  .query-lab .qp-compare-cases button{min-height:44px;padding-inline:.22rem;font-size:.77rem}
  .query-lab .qp-compare-play button{min-width:0;padding-inline:.4rem}
 }
@@ -319,7 +316,6 @@
 }
 
 /* Operator plans share the floor's CPU blue and GPU green. */
-.qp-algebra-choice{grid-column:span 2}
 .query-lab .qp-algebra-plan {margin:.38rem 0 .55rem}
 .query-lab .qp-algebra-plan p {
  display:flex;align-items:baseline;justify-content:space-between;gap:.25rem;
@@ -339,7 +335,6 @@
 .qp-algebra-plan li[data-gpu] { border-bottom:3px solid #32614c;background:#e2ebd7;padding-bottom:calc(.21rem - 2px) }
 .qp-algebra-plan li[data-cpu][data-gpu] { background:#e4eadc }
 .query-lab .qp-algebra-output { margin:.32rem 0;color:#344b39;font-size:.79rem;font-weight:690 }
-@media(max-width:570px){ .qp-algebra-choice{grid-column:span 1} }
 @media(max-width:410px){
  .qp-algebra-plan li{padding-inline:.16rem;font-size:.63rem;overflow-wrap:anywhere}
  .qp-algebra-plan li strong,.qp-algebra-plan li small{font-size:.67rem}
@@ -350,3 +345,39 @@
 .qp-algebra-key b:last-child{border-bottom:2px solid #32614c}
 
 .query-lab .qp-calibrated-ratio{margin:.29rem 0;color:#354e40;font-size:.81rem;font-weight:740;font-variant-numeric:tabular-nums}
+
+/* A workload describes the decision before the run starts. */
+.qp-compare-picker{display:grid;gap:.33rem;margin:.55rem 0 .58rem}
+.qp-compare-heading h2{scroll-margin-top:.55rem}
+.qp-compare-group h3{color:#5b503f;font-size:.71rem;font-weight:750;margin:0 0 .16rem;line-height:1.14}
+.qp-compare-group .qp-compare-cases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.24rem;margin:0}
+.query-lab .qp-compare-group .qp-compare-cases button{
+ display:grid;align-content:start;text-align:left;gap:.19em;padding:.31rem .43rem;min-height:3rem;
+ background:#f7eedb;border-color:#c5b79a;font-size:clamp(.71rem,2.5vw,.88rem);line-height:1.14
+}
+.qp-compare-group .qp-compare-cases strong{font:inherit;font-weight:750;overflow-wrap:anywhere}
+.qp-compare-group .qp-compare-cases small{color:#554a37;font-size:.83em;font-weight:590;line-height:1.14;overflow-wrap:anywhere}
+.query-lab .qp-compare-group .qp-compare-cases button[aria-pressed=true]{background:#344e43;border-color:#344e43;color:#fffaf0}
+.qp-compare-group .qp-compare-cases button[aria-pressed=true] small{color:#e8e8d1}
+@media(max-width:410px){
+ .qp-compare-picker{gap:.28rem;margin:.4rem 0}
+ .query-lab .qp-compare-group .qp-compare-cases button{padding:.25rem .28rem;min-height:44px}
+}
+
+/* Show the transfer work for every GPU route, without opening a dropdown. */
+.qp-shift-settings { grid-column:1/-1;min-width:0;margin:.15rem 0;padding:0;border:0;color:#382f21 }
+.qp-shift-settings legend { margin:0 0 .24rem;padding:0;font-size:.78rem;font-weight:740 }
+.qp-shift-settings label {
+  display:grid;grid-template-columns:1rem minmax(0,1fr) auto;align-items:center;
+  gap:.08rem .39rem;padding:.26rem .35rem;min-height:44px;line-height:1.19;
+  border-block-end:1px solid #e0d2b8;cursor:pointer
+}
+.qp-shift-settings label:last-child { border-block-end-color:transparent }
+.qp-shift-settings input { width:.9rem;height:.9rem;margin:0;accent-color:#385744 }
+.qp-shift-settings label:has(input:checked) { background:#e5eadb;border-color:#c2cbb2 }
+.qp-shift-settings label:focus-within { outline:2px solid #6d714a;outline-offset:-2px }
+.qp-shift-settings strong { font-size:.8rem }
+.qp-shift-settings b { text-align:right;font-size:.72rem;font-variant-numeric:tabular-nums;color:#43573c }
+.qp-shift-settings span { grid-column:2/-1;font-size:.74rem;color:#554a38 }
+@media(max-width:370px){.qp-shift-settings label { gap:.09rem .24rem }.qp-shift-settings strong,.qp-shift-settings b { font-size:.72rem }}
+.qp-shift-settings .qp-shift-unit { color:#695d48;font-size:.71rem;line-height:1.2;margin:0 0 .16rem!important }

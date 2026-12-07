@@ -30,7 +30,7 @@ export function mount(root){
     if(focus){
       const heading=pages[page].querySelector('h2');
       heading.focus({preventScroll:true});
-      heading.scrollIntoView({block:'nearest'});
+      heading.scrollIntoView({block:name==='lesson'&&matchMedia('(max-width: 570px)').matches?'start':'nearest'});
     }
   }
   for(const button of nav){button.disabled=false;button.onclick=()=>show(button.dataset.mode);}

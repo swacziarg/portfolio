@@ -57,26 +57,43 @@ function FirstQuery() {
   </section>;
 }
 
+const compareWorkloads = [
+  { title: "Look up and scan", choices: [
+    ["lookup", "Find one order", "Look up an order ID"],
+    ["bulk", "Count orders over $100", "Read 24 prices from RAM"],
+    ["scan", "Count different prices", "Prices already on the GPU"],
+  ] },
+  { title: "Move data", choices: [
+    ["wide", "Copy whole orders", "18 orders, 3 fields each"],
+    ["trim", "Copy only prices", "Same 18 orders, 1 field each"],
+    ["join", "Join orders and items", "Working data spills to SSD"],
+  ] },
+  { title: "Answer store questions", choices: [
+    ["rollup", "Units by product", "West orders over $100"],
+    ["buyers", "Who bought in the West?", "Orders over $100, no repeats"],
+    ["overlap", "Who bought big and small?", "One order >$150, another <$75"],
+  ] },
+] as const;
+
 function Comparison() {
   return <section className="qz-lesson qp-compare-floor" data-comparison hidden aria-labelledby="qm-lesson-title">
     <div className="qp-compare-heading">
       <h2 id="qm-lesson-title" tabIndex={-1}>Same time. How much gets done?</h2>
       <p>DuckDB CPU vs. DuckDB with Sirius. Simulated, not benchmarked.</p>
     </div>
-    <div className="qp-compare-cases" role="group" aria-label="Choose jobs to compare">
-      <button type="button" data-floor-case="lookup" aria-pressed="true">Tiny lookups</button>
-      <button type="button" data-floor-case="bulk" aria-pressed="false">Cold bulk</button>
-      <button type="button" data-floor-case="scan" aria-pressed="false">Warm scans</button>
-      <button type="button" data-floor-case="wide" aria-pressed="false">Wide rows</button>
-      <button type="button" data-floor-case="trim" aria-pressed="false">Trim columns</button>
-      <button type="button" data-floor-case="join" aria-pressed="false">Large joins</button>
-      <button type="button" className="qp-algebra-choice" data-floor-case="rollup" aria-pressed="false">Sales rollup</button>
-      <button type="button" className="qp-algebra-choice" data-floor-case="buyers" aria-pressed="false">Unique buyers</button>
-      <button type="button" className="qp-algebra-choice" data-floor-case="overlap" aria-pressed="false">Buyer overlap</button>
+    <div className="qp-compare-picker" role="group" aria-label="Choose a workload">
+      {compareWorkloads.map(({title,choices},index)=><div key={title} className="qp-compare-group" role="group" aria-labelledby={"qp-case-group-"+index}>
+        <h3 id={"qp-case-group-"+index}>{title}</h3>
+        <div className="qp-compare-cases">
+          {choices.map(([id,label,note])=><button key={id} type="button" data-floor-case={id} aria-pressed={id==="lookup"}>
+            <strong>{label}</strong><small>{note}</small>
+          </button>)}
+        </div>
+      </div>)}
     </div>
     <div className="qp-compare-scenario">
       <h3 data-floor-task>Find one order by ID</h3>
-      <p data-floor-setup>An indexed CPU lookup and a modeled cold GPU scan.</p>
+      <p data-floor-setup>The CPU uses an index to go straight to the order. The GPU example scans 24 IDs from RAM.</p>
     </div>
     <section className="qp-algebra-plan" data-algebra-plan aria-label="Relational algebra plan" hidden>
       <p>Query plan <span className="qp-algebra-key">Rows in → out <b>CPU</b><b>GPU</b></span></p>
@@ -154,7 +171,11 @@ function Workload() {
         <button type="button" data-shift-cpu>CPU</button>
         <button type="button" data-shift-gpu>GPU</button>
       </div>
-      <label className="qp-shift-variant" data-shift-variant-wrap hidden>GPU input <select data-shift-variant /></label>
+      <fieldset className="qp-shift-settings" data-shift-variant-wrap hidden>
+        <legend>What should the GPU get?</legend>
+        <p className="qp-shift-unit">One cell is one field value, like an order’s price.</p>
+        <div data-shift-variant />
+      </fieldset>
       <p className="qp-shift-hint" data-shift-hint />
       <div className="qp-shift-reorder" role="group" aria-label="When to run the selected job">
         <span data-shift-place />
