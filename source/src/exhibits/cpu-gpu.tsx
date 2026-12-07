@@ -96,39 +96,41 @@ function MemoryPuzzle() {
   return <section className="qz-memory-lab" data-lab hidden aria-labelledby="qz-lab-title">
     <h2 id="qz-lab-title" tabIndex={-1}>Which West orders are over $100?</h2>
     <p className="qp-sr-only" data-pack-note role="status"></p>
-    <div className="qp-memory-stack qp-guided-pack qp-funnel-board" data-funnel-board>
-      <div className="qz-bin">
-        <h3>Scan Orders <span>60 on the CPU</span></h3>
-        <div className="qp-regions" data-regions><span>West <b>20</b></span><span>East <b>40</b></span></div>
-        <div className="qp-original" data-original aria-hidden="true" />
-      </div>
-      <div className="qp-funnel" data-funnel>
-        <svg className="qp-funnel-drawing" viewBox="0 0 400 110" preserveAspectRatio="none" aria-hidden="true">
-          <path className="qp-funnel-body" d="M15 7H385L240 69V98H160V69Z" />
-          <path className="qp-funnel-divide" d="M136 7L177 56" />
-          <path className="qp-funnel-east" d="M278 41C310 47 320 62 348 68H371m-8-6 8 6-8 6" />
-          <path className="qp-funnel-west" d="M200 60V96m-6-7 6 7 6-7" />
-        </svg>
-        <span className="qp-funnel-label" data-funnel-label>West filter: off</span>
-        <span className="qp-funnel-kept" data-funnel-count>60 unfiltered</span>
-        <span className="qp-funnel-hold" data-funnel-east>East stays</span>
-      </div>
-      <div className="qz-bin qp-copy">
-        <h3>GPU tray <span><span data-cell-count>0 / 48</span> cells</span></h3>
-        <div className="qp-field-key" data-field-key aria-label="Fields in the copy" />
-        <div className="qz-cells" aria-hidden="true" data-gpu-cells>{Array.from({length:48},(_,i)=><i key={i} />)}</div>
-        <div className="qp-trip-line">
-          <div><p className="qz-copy-count" data-batch-legend /><small data-copy-order-count /></div>
-          <div className="qp-trip-goal"><span data-trip-goal>Goal: one trip</span>
-            <details data-inspect-trips><summary>See each trip</summary>
-              <div className="qp-copy-picker" role="group" aria-label="Inspect a GPU copy" data-copy-indicators />
-            </details>
-          </div>
+    <div className="qp-region-demo" data-region-demo>
+      <div className="qp-region-source">
+        <span>60 orders</span>
+        <div className="qp-region-split">
+          <div><strong>20</strong> West</div><div><strong>40</strong> East</div>
         </div>
       </div>
+      <div className="qp-filter-chute">
+        <svg viewBox="0 0 400 112" preserveAspectRatio="none" aria-hidden="true">
+          <path className="qp-chute-body" d="M12 5H388L245 68V101H155V68Z" />
+          <path className="qp-chute-pass" d="M200 60v29m-6-6 6 6 6-6" />
+          <path className="qp-chute-skip" d="M282 46Q318 49 366 73m-11 1 11-1-4-10" />
+        </svg>
+        <span className="qp-chute-label">Filter by region</span>
+      </div>
+      <div className="qp-region-output">
+        <strong data-funnel-count aria-live="polite">West only</strong>
+        <span data-funnel-east hidden>40 East skipped</span>
+      </div>
+    </div>
+    <div className="qp-capacity-scene" data-capacity-scene hidden>
+      <div className="qp-capacity-head">
+        <strong data-payload-count>80 fields</strong>
+        <strong data-batch-legend>2 copies</strong>
+      </div>
+      <p data-payload-equation>20 West orders × 4 fields</p>
+      <div className="qp-capacity-meter" data-capacity-meter role="img">
+        <div className="qp-capacity-kept" data-capacity-kept></div>
+        <div className="qp-capacity-extra" data-capacity-extra></div>
+        <div className="qp-capacity-limit" data-capacity-limit aria-hidden="true"><span>48 fit in one copy</span></div>
+      </div>
+      <div className="qp-pack-legend" data-field-key aria-label="Fields to copy" />
     </div>
     <div className="qp-pack-actions">
-      <button type="button" className="qm-primary" data-pack-step>Keep 20 West orders</button>
+      <button type="button" className="qm-primary" data-pack-step>Keep West orders</button>
       <button type="button" data-undo-pack hidden>Undo</button>
     </div>
     <div className="qp-pack-output" data-pack-output hidden>
@@ -209,7 +211,7 @@ export function CpuGpu() {
     <header className="qm-head"><span className="qp-eyebrow" data-chapter>01 / 04 · Store</span><h1>The Query Machine</h1><p className="qp-intro-purpose" data-exhibit-purpose>Find orders, then see what makes a CPU or GPU faster.</p></header>
     <nav className="qz-nav" aria-label="Exhibit pages" data-secondary-nav hidden>
       <button type="button" data-mode="intro" aria-pressed="true" disabled>Store</button>
-      <button type="button" data-mode="lab" aria-pressed="false" disabled>GPU copy</button>
+      <button type="button" data-mode="lab" aria-pressed="false" disabled>West orders</button>
       <button type="button" data-mode="lesson" aria-pressed="false" disabled>Compare</button>
       <button type="button" data-mode="game" aria-pressed="false" disabled>Factory</button>
     </nav>

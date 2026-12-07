@@ -123,3 +123,11 @@ the GPU tray's trip count drop to one. The actual orders and query answer have
 not changed. Compare names the two routes before running and uses larger order
 and result cards. Playback deliberately lingers on copy, check, and return;
 the displayed model timing and scoring still come from the same shared clock.
+
+## Separate filter and capacity steps
+
+The West funnel now shows only the region split: 20 orders kept, 40 skipped.
+There is no GPU tray or capacity control on that screen. The next screen uses
+one capacity line to show 80 fields taking two copies and 40 fields fitting
+in one. The example still returns the same 17 orders. Compare and the factory
+use the same plans and playback as before.

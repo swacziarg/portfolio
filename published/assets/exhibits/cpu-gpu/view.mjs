@@ -21,7 +21,7 @@ export function mount(root){
   function show(name,{focus=true}={}){
     cancelAnimationFrame(playback);
     page=name;
-    take(root,'chapter').textContent={intro:'01 / 04 · Store',lab:'02 / 04 · GPU copy',lesson:'03 / 04 · Compare',game:'04 / 04 · Factory'}[name];
+    take(root,'chapter').textContent={intro:'01 / 04 · Store',lab:'02 / 04 · Filter & copy',lesson:'03 / 04 · Compare',game:'04 / 04 · Factory'}[name];
     for(const [key,node] of Object.entries(pages))node.hidden=key!==page;
     take(root,'store').hidden=page!=='intro';
     take(root,'exhibit-purpose').hidden=page!=='intro';
@@ -58,7 +58,7 @@ export function mount(root){
     take(root,'example-output').hidden=false;
     take(root,'example-answer').textContent=demo.total+' orders match.';
     exampleShown=true;
-    example.textContent='Next: try a query on the GPU →';
+    example.textContent='Next: filter by region →';
   };
   mountMemoryLab(pages.lab,{
     solved:()=>{packSolved=true;},
@@ -109,7 +109,7 @@ export function mount(root){
     const scale=take(root,'scale');
     scale.hidden=index>1;
     for(const button of scale.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.size===item.size));
-    take(root,'back').textContent=index===0?'← GPU copy':'← '+lessons[index-1].title;
+    take(root,'back').textContent=index===0?'← West orders':'← '+lessons[index-1].title;
     take(root,'next').textContent=index===lessons.length-1?'Optimize workload →':lessons[index+1].title+' →';
     take(root,'evidence').hidden=true;
     lessonCards.replaceChildren();
