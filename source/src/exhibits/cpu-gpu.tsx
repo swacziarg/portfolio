@@ -61,7 +61,7 @@ function Comparison() {
   return <section className="qz-lesson qp-compare-floor" data-comparison hidden aria-labelledby="qm-lesson-title">
     <div className="qp-compare-heading">
       <h2 id="qm-lesson-title" tabIndex={-1}>Same time. How much gets done?</h2>
-      <p>Both machines get 12 ticks to run the same jobs.</p>
+      <p>DuckDB CPU vs. DuckDB with Sirius. Simulated, not benchmarked.</p>
     </div>
     <div className="qp-compare-cases" role="group" aria-label="Choose jobs to compare">
       <button type="button" data-floor-case="lookup" aria-pressed="true">Tiny lookups</button>
@@ -76,7 +76,7 @@ function Comparison() {
     </div>
     <div className="qp-compare-scenario">
       <h3 data-floor-task>Find one order by ID</h3>
-      <p data-floor-setup>Each lookup asks for a fresh row.</p>
+      <p data-floor-setup>An indexed CPU lookup and a modeled cold GPU scan.</p>
     </div>
     <section className="qp-algebra-plan" data-algebra-plan aria-label="Relational algebra plan" hidden>
       <p>Query plan <span className="qp-algebra-key">Rows in → out <b>CPU</b><b>GPU</b></span></p>
@@ -95,8 +95,10 @@ function Comparison() {
     <p className="qp-algebra-output" data-algebra-output hidden />
     <div className="qp-compare-actions">
       <details className="qp-compare-assumptions">
-        <summary>Model rules</summary>
-        <p>These are teaching ticks, not benchmarks. Each side repeats the same job, one at a time. Incomplete jobs do not count. This does not assume equal hardware price. In the operator plans, row counts are evaluated on the store data; tick costs are illustrative.</p>
+        <summary>Model rules and engine notes</summary>
+        <p>Both sides get 12 teaching ticks. The lanes, fixed batch limit and sequential jobs are illustrations, not real hardware or an equal-price benchmark. The operator plans use actual sample rows but do not reproduce the optimizer’s exact plan.</p>
+        <p>Sirius is a DuckDB extension. Operator support depends on the backend build and data types. If Sirius cannot run a plan, DuckDB runs it on CPU. The shuttle only shows a host-staged copy: real scans may prune columns and overlap transfer with compute. Preloaded VRAM skips that upload.</p>
+        <p><a href="https://duckdb.org/docs/2.0/core_extensions/sirius">DuckDB’s Sirius extension</a> · <a href="https://github.com/sirius-db/sirius/blob/f213cd7d6db610f5226823f93603c93ce872ec58/docs/super-sirius/physical-plan-generation.md">Sirius plan coverage</a> · <a href="https://github.com/sirius-db/sirius/blob/f213cd7d6db610f5226823f93603c93ce872ec58/docs/super-sirius/memory-management.md">Sirius memory tiers</a></p>
         <p data-floor-costs />
       </details>
     </div>
@@ -137,7 +139,7 @@ function Workload() {
   return <section className="qm-workload qp-shift" aria-labelledby="qm-workload-title" data-workload hidden>
     <p className="qz-kicker">Final challenge</p>
     <h2 id="qm-workload-title" tabIndex={-1}>The order factory</h2>
-    <p className="qp-shift-goal">Send each job to CPU or GPU. Beat the CPU-only shift.</p>
+    <p className="qp-shift-goal">Choose CPU or GPU for each job. Beat the CPU-only shift in this model.</p>
     <div data-shift-floor />
     <p className="qp-shift-status" data-shift-status role="status">Choose a job below to set its route.</p>
     <ol className="qp-shift-tickets" aria-label="Jobs in dispatch order" data-shift-tickets />

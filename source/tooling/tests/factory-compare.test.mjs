@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { factoryCompareBudget, factoryCompareTickMs, simulateFactoryCompare } from '../../public/exhibits/cpu-gpu/compare.mjs';
 
-const byCase={lookup:[12,3],bulk:[1,2],scan:[2,4],wide:[2,1],trim:[2,2],join:[3,1]};
+const byCase={lookup:[12,2],bulk:[1,2],scan:[2,4],wide:[2,1],trim:[2,2],join:[3,1]};
 for(const [id,done] of Object.entries(byCase)){
   test(`compare: ${id} counts only completed jobs on the same clock`,()=>{
     const finish=simulateFactoryCompare(id,factoryCompareBudget);
@@ -39,7 +39,7 @@ test('cold batches carry exact payloads with fixed capacity and repeat per query
     return {phase,load,capacity,trip,trips,unit};
   };
   const expected=(load,trip,trips)=>({phase:'copy',load,capacity:24,trip,trips,unit:'cells'});
-  assert.deepEqual(sample('lookup',.5),expected(1,1,1));
+  assert.deepEqual(sample('lookup',.5),expected(24,1,1));
   assert.deepEqual(sample('bulk',.5),expected(24,1,1));
   assert.deepEqual([sample('wide',.5),sample('wide',3.5),sample('wide',6.5)],[expected(24,1,3),expected(24,2,3),expected(6,3,3)]);
   assert.deepEqual(sample('wide',10.5),expected(24,1,3));

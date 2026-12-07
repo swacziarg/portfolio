@@ -23,7 +23,7 @@ function relGroupSum(rows,group,field){
   return [...sums].map(([key,total])=>({[group]:key,total}));
 }
 
-const relRow=(name,symbol,detail,from,to,cpu,gpu)=>({name,symbol,detail,from,to,cpu,gpu});
+const relRow=(name,symbol,detail,from,to,cpu,gpu,sirius)=>({name,symbol,detail,from,to,cpu,gpu,sirius});
 const relNames=rows=>relJoin(rows,customers,'customer_id','id',(_,person)=>person.name).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
 function relRollup(){
   const selected=relSelect(orders,row=>row.region==='West'&&row.total>100);
@@ -36,8 +36,8 @@ function relRollup(){
     cause:'A selection cuts the orders before the join. The join fans out one order into multiple items; grouping then folds those items into one total per product.',
     steps:[
       relRow('Select','σ','West and Total > $100',orders.length,selected.length,2,1),
-      relRow('Join','⋈','Order ID = item order ID',selected.length,joinedItems.length,3,2),
-      relRow('Group + sum','γ','Product ID; sum Quantity',joinedItems.length,grouped.length,3,2),
+      relRow('Join','⋈','Order ID = item order ID',selected.length,joinedItems.length,3,2,'Hash join'),
+      relRow('Group + sum','γ','Product ID; sum Quantity',joinedItems.length,grouped.length,3,2,'Hash group + sum'),
     ],
     labels,
   };
@@ -53,7 +53,7 @@ function relUniqueBuyers(){
     steps:[
       relRow('Select','σ','West and Total > $100',orders.length,selected.length,2,1),
       relRow('Project','π','Customer ID only',selected.length,keys.length,1,1),
-      relRow('Distinct','δ','One row per customer',keys.length,unique.length,2,1),
+      relRow('Distinct','δ','One row per customer',keys.length,unique.length,2,1,'Hash deduplicate'),
       relRow('Join','⋈','Look up customer names',unique.length,unique.length,1,1),
     ],
     labels:relNames(unique),
@@ -66,10 +66,10 @@ function relOverlap(){
   return {
     title:'Who placed an order over $150 and another under $75?',
     setup:'Both inputs are preloaded. Keep customer IDs that appear in both buyer sets.',
-    cause:'Intersection matches customer IDs across two sets. It can find a customer with two different orders, which one AND filter on individual orders cannot do.',
+    cause:'Intersection matches customer IDs across two sets. It can find a customer with two different orders, which one AND filter on individual orders cannot do. Current upstream Sirius can use a semi join plus deduplication for these integer keys; older builds can fall back to DuckDB.',
     steps:[
       relRow('Two buyer sets','σ / π / δ','IDs: Total > $150 or Total < $75',orders.length,high.length+' + '+low.length,2,1),
-      relRow('Intersect','∩','Keep IDs present in both sets',high.length+' + '+low.length,both.length,1,2),
+      relRow('Intersect','∩','Keep IDs present in both sets',high.length+' + '+low.length,both.length,1,2,'Semi join + dedup'),
       relRow('Join','⋈','Look up customer names',both.length,both.length,1,1),
     ],
     labels:relNames(both),

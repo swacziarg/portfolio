@@ -29,37 +29,38 @@ function comparePackedScan(rows,cellsPerRow,{trim=false}={}){
   return result;
 }
 const compareSteps={
-  lookup:{ title:'Find one order by ID', setup:'Every lookup needs a different row. Nothing is preloaded on the GPU.',
+  lookup:{ title:'Find one order by ID', setup:'DuckDB uses an ART index here. The alternative is a cold GPU scan over 24 ID values.',
     cpu:[[1,'work',1,'Index lookup']],
-    gpu:[compareCopy(1),[1,'work',1,'Index lookup'],[1,'return',0,'Return the order']],
-    cause:'One row uses one lane on either machine. The GPU spends the extra ticks moving it.' },
-  bulk:{ title:'Check 24 prices from scratch', setup:'One price per order. All 24 cells fit on a single bus.',
+    gpu:[compareCopy(24),...compareWaves(24,9),[1,'return',0,'Return the order']],
+    cause:'DuckDB can probe an eligible ART index without scanning the column. The modeled GPU scan reads the IDs in batches. This does not claim Sirius offloads the ART probe.' },
+  bulk:{ title:'Check 24 prices from scratch', setup:'Cold host-memory scan. Only Total is read; all 24 values fit in one modeled batch.',
     cpu:compareWaves(24,3),
     gpu:comparePackedScan(24,1),
     cause:'One copy is enough. The nine GPU lanes finish enough work to make up for that trip.' },
-  scan:{ title:'Check 18 prices per scan', setup:'The same table is already in GPU memory.',
+  scan:{ title:'Check 18 prices per scan', setup:'The needed columns are already in VRAM. A host-memory cache would still need an upload.',
     cpu:compareWaves(18,3),
     gpu:[...compareWaves(18,9),[1,'return',0,'Return the matches']],
     cause:'No input copy this time. Nine prices at once beats three, even after returning the result.' },
-  wide:{ title:'Check 18 prices, copying whole rows', setup:'Three cells per order × 18 orders = 54 cells. The 24-cell bus needs three trips.',
+  wide:{ title:'Check 18 prices, copying whole rows', setup:'If a host-staged path copies whole rows, 54 cells need three trips on the modeled 24-cell bus.',
     cpu:compareWaves(18,3),
     gpu:comparePackedScan(18,3),
-    cause:'The GPU waits through three trips: 24, 24, then 6 cells. Sending fields it never checks costs more than the wider lanes save.' },
+    cause:'Copying whole rows takes 24, 24, then 6 cells here. That is a comparison baseline, not a claim that Sirius always reads or transfers unused columns.' },
   trim:{ title:'Check the same 18 prices, copying only Total', setup:'Same rows as Wide rows. Trim the other two fields: 18 cells fit on the 24-cell bus.',
     cpu:compareWaves(18,3),
     gpu:comparePackedScan(18,1,{trim:true}),
-    cause:'One tick to trim two fields avoids two bus trips. The GPU catches up to the CPU in this model.' },
-  join:{ title:'Join orders and items', setup:'Temporary rows fit in CPU memory. In this model, the GPU spills them to SSD.',
+    cause:'Reading only Total avoids two bus trips here. Column pruning can happen during a real scan; it does not require a separate CPU pass.' },
+  join:{ title:'Join orders and items', setup:'DuckDB’s join fits in RAM. This Sirius scenario also exhausts its pinned-host tier and uses SSD.',
     cpu:[[4,'work',3,'Join in memory']],
     gpu:[compareCopy(24),[2,'work',9,'Build join'],[4,'ssd',0,'Spill to storage'],[1,'work',9,'Finish join'],[1,'return',0,'Return the matches']],
-    cause:'The GPU has more lanes, but this join waits on SSD. Fit the temporary data in memory and that penalty can go away.' },
+    cause:'Sirius can keep batches in pinned host RAM before falling back to disk. A full GPU alone does not imply an SSD spill. DuckDB can also spill if its memory is insufficient.' },
 };
 for(const id of relationalQueryIds){
   const algebra=evaluateRelationalQuery(id);
   const lane=device=>algebra.steps.map((step,operator)=>{
     const limit=device==='cpu'?3:9;
     const work=typeof step.from==='number'?step.from:limit;
-    return [step[device],'work',Math.min(limit,work),step.name,{operator}];
+    const label=device==='gpu'?(step.sirius??step.name):step.name;
+    return [step[device],'work',Math.min(limit,work),label,{operator}];
   });
   compareSteps[id]={...algebra,algebra:true,cpu:lane('cpu'),gpu:[...lane('gpu'),[1,'return',0,'Return result rows']]};
 }
