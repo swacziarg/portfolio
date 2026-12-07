@@ -3,7 +3,7 @@ import { basic, west, lessons, jobs } from './campaign.mjs';
 import { fmt, costs, planQuery, runWorkload, routesFor, workloadFloor, smallQueryMoments, compareScanCosts } from './model.mjs';
 import { take, make, duration, drawStore, drawCard, drawJob, queueRows, makeDemonstration, comparisonTrack, comparisonInput, queryParts } from './board.mjs';
 
-import { mountMemoryLab } from './lab.mjs';
+import { mountWestOrders } from './lab.mjs';
 
 export function mount(root){
   if(!root||root.dataset.mounted!==undefined)return;
@@ -21,7 +21,7 @@ export function mount(root){
   function show(name,{focus=true}={}){
     cancelAnimationFrame(playback);
     page=name;
-    take(root,'chapter').textContent={intro:'01 / 04 · Store',lab:'02 / 04 · Filter & copy',lesson:'03 / 04 · Compare',game:'04 / 04 · Factory'}[name];
+    take(root,'chapter').textContent={intro:'01 / 04 · Store',lab:'02 / 04 · West orders',lesson:'03 / 04 · Compare',game:'04 / 04 · Factory'}[name];
     for(const [key,node] of Object.entries(pages))node.hidden=key!==page;
     take(root,'store').hidden=page!=='intro';
     take(root,'exhibit-purpose').hidden=page!=='intro';
@@ -58,9 +58,9 @@ export function mount(root){
     take(root,'example-output').hidden=false;
     take(root,'example-answer').textContent=demo.total+' orders match.';
     exampleShown=true;
-    example.textContent='Next: filter by region →';
+    example.textContent='Next: West orders →';
   };
-  mountMemoryLab(pages.lab,{
+  mountWestOrders(pages.lab,{
     solved:()=>{packSolved=true;},
     compare:()=>{index=0;show('lesson');},
     game:()=>show('game'),

@@ -131,3 +131,11 @@ There is no GPU tray or capacity control on that screen. The next screen uses
 one capacity line to show 80 fields taking two copies and 40 fields fitting
 in one. The example still returns the same 17 orders. Compare and the factory
 use the same plans and playback as before.
+
+## One-click West query
+
+The West scenario is now one order sheet. One action excludes 40 East orders
+and then marks 17 qualifying prices among 20 West orders on the same view.
+The next action opens Compare. No separate funnel, capacity step or field
+selection gates this route. GPU capacity is still demonstrated in Compare’s
+Limited memory lesson; Compare and Factory retain their existing behavior.

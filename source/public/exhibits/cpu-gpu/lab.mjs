@@ -1,85 +1,51 @@
-import { packFields, memoryPuzzle } from './model.mjs';
+import { planQuery } from './model.mjs';
 import { orders } from './store.mjs';
 import { take, make } from './board.mjs';
 
-export function mountMemoryLab(root,actions){
-  const heading=root.querySelector('h2');
-  const region=take(root,'region-demo'), capacity=take(root,'capacity-scene');
-  const note=take(root,'pack-note'), verdict=take(root,'pack-result');
-  const matches=take(root,'pack-matches'), matchList=take(root,'pack-match-list');
-  const advance=take(root,'pack-step'), undo=take(root,'undo-pack');
-  const orderById=new Map(orders.map(order=>[order.id,order]));
-  const initial=memoryPuzzle({early:true});
-  const narrow=memoryPuzzle({early:true,removed:['customer','region']});
-  const width=initial.gpu.inputCells;
-  take(root,'capacity-limit').style.left=(48/width*100)+'%';
-  const key=take(root,'field-key');
-  const chips=packFields.map(field=>{
-    const chip=make('span','qp-field-chip',field.label);
-    chip.dataset.field=field.key;
-    chip.toggleAttribute('data-optional',!narrow.columns.includes(field.key));
-    key.append(chip);
-    return chip;
+export function mountWestOrders(root,actions){
+  const sheet=take(root,'order-sheet'), result=take(root,'pack-result');
+  const eastCount=take(root,'east-count'), button=take(root,'pack-step');
+  const westOrders=orders.filter(order=>order.region==='West');
+  const otherOrders=orders.length-westOrders.length;
+  const plan=planQuery({query:{type:'filter',west:true,cutoff:100},size:'warehouse'},{device:'cpu'});
+  const matches=new Set(plan.ids);
+  const cards=westOrders.map(order=>{
+    const card=make('li','','$'+order.total);
+    card.dataset.orderId=String(order.id);
+    return {card,order};
   });
-  let stage=0;
+  take(root,'west-prices').append(...cards.map(({card})=>card));
+  take(root,'east-marks').append(...Array.from({length:otherOrders},()=>make('i','')));
+  let stage='ready';
 
-  function render(){
-    const filtered=stage>=1;
-    const packing=stage===2||stage===3;
-    const won=stage===4;
-    const trimmed=stage>=3;
-    const plan=trimmed?narrow:initial;
-    const cells=plan.gpu.inputCells;
-    const trips=plan.batches.length;
-    heading.textContent=packing?'Fit the West orders in one GPU copy':won?'West orders over $100':'Which West orders are over $100?';
-    region.hidden=packing||won;
-    capacity.hidden=!packing;
-    region.toggleAttribute('data-filtered',filtered);
-    take(root,'funnel-count').textContent=filtered?'20 West orders':'West only';
-    take(root,'funnel-east').hidden=!filtered;
-    capacity.toggleAttribute('data-fits',trips===1);
-    take(root,'payload-count').textContent=cells+' fields';
-    take(root,'payload-equation').textContent=plan.gpu.checked+' West orders × '+plan.columns.length+' fields';
-    take(root,'batch-legend').textContent=trips===1?'1 copy':trips+' copies';
-    take(root,'capacity-kept').style.width=(narrow.gpu.inputCells/width*100)+'%';
-    take(root,'capacity-extra').style.width=((cells-narrow.gpu.inputCells)/width*100)+'%';
-    take(root,'capacity-meter').setAttribute('aria-label',cells+' fields to copy; 48 fit at once');
-    for(const [i,chip] of chips.entries()){
-      const kept=plan.columns.includes(packFields[i].key);
-      chip.toggleAttribute('data-left',!kept);
-      chip.setAttribute('aria-label',packFields[i].label+(kept?', copied':', left behind'));
-    }
-    note.textContent=[
-      'There are 20 West orders and 40 East orders.',
-      '20 West orders kept. 40 East orders skipped.',
-      '80 fields take two copies. Only 48 fit at once.',
-      'Order ID and Total take 40 fields and fit in one copy.',
-      '',
-    ][stage];
-    advance.textContent=['Keep West orders','Prepare GPU copy','Keep only ID and Total','Check prices over $100',''][stage];
-    advance.hidden=won;
-    undo.hidden=stage===0;
-    undo.textContent=won?'Start over':'Undo';
-    root.toggleAttribute('data-pack-solvable',trimmed);
-    verdict.textContent=won?plan.gpu.total+' West orders are over $100.':'';
-    take(root,'pack-output').hidden=!won;
-    matches.open=false;
-    matchList.replaceChildren(...(won?plan.gpu.ids.map(id=>make('li','','#'+id+' · $'+orderById.get(id).total)):[]));
-    take(root,'after-pack').hidden=!won;
+  function showRegion(){
+    sheet.dataset.state='west';
+    eastCount.textContent=otherOrders+' skipped';
+    result.textContent='Checking '+westOrders.length+' West prices…';
   }
 
-  advance.onclick=()=>{
-    if(stage>=4||(stage===3&&!narrow.solved))return;
-    stage++;
-    render();
-    if(stage===4){actions.solved();verdict.focus();}
-    else if(stage===2)heading.focus({preventScroll:true});
+  function showResult(){
+    stage='done';
+    sheet.dataset.state=stage;
+    for(const {card,order} of cards){
+      const match=matches.has(order.id);
+      card.dataset.match=String(match);
+      card.setAttribute('aria-label','Order '+order.id+', $'+order.total+(match?', matches':', does not match'));
+    }
+    result.textContent=plan.total+' West orders match';
+    button.textContent='Compare CPU and GPU →';
+    button.dataset.openCompare='';
+    button.removeAttribute('aria-disabled');
+    actions.solved();
+  }
+
+  button.onclick=()=>{
+    if(stage==='done'){actions.compare();return;}
+    if(stage!=='ready')return;
+    stage='running';
+    button.setAttribute('aria-disabled','true');
+    showRegion();
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)showResult();
+    else setTimeout(showResult,820);
   };
-  undo.onclick=()=>{
-    stage=stage===4?0:Math.max(0,stage-1);
-    render();advance.focus({preventScroll:true});
-  };
-  take(root,'open-compare').onclick=actions.compare;
-  take(root,'open-game').onclick=actions.game;
-  render();
 }

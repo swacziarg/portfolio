@@ -92,55 +92,23 @@ function Comparison() {
   </section>;
 }
 
-function MemoryPuzzle() {
+function WestOrders() {
   return <section className="qz-memory-lab" data-lab hidden aria-labelledby="qz-lab-title">
     <h2 id="qz-lab-title" tabIndex={-1}>Which West orders are over $100?</h2>
-    <p className="qp-sr-only" data-pack-note role="status"></p>
-    <div className="qp-region-demo" data-region-demo>
-      <div className="qp-region-source">
-        <span>60 orders</span>
-        <div className="qp-region-split">
-          <div><strong>20</strong> West</div><div><strong>40</strong> East</div>
-        </div>
+    <figure className="qp-order-sheet" data-order-sheet data-state="ready">
+      <div className="qp-sheet-ledgers">
+        <section className="qp-west-ledger" aria-labelledby="qp-west-label">
+          <h3 id="qp-west-label">West <span>20 orders</span></h3>
+          <ul className="qp-west-prices" data-west-prices />
+        </section>
+        <section className="qp-east-ledger" aria-labelledby="qp-east-label">
+          <h3 id="qp-east-label">East <span data-east-count>40 orders</span></h3>
+          <div className="qp-east-marks" data-east-marks aria-hidden="true" />
+        </section>
       </div>
-      <div className="qp-filter-chute">
-        <svg viewBox="0 0 400 112" preserveAspectRatio="none" aria-hidden="true">
-          <path className="qp-chute-body" d="M12 5H388L245 68V101H155V68Z" />
-          <path className="qp-chute-pass" d="M200 60v29m-6-6 6 6 6-6" />
-          <path className="qp-chute-skip" d="M282 46Q318 49 366 73m-11 1 11-1-4-10" />
-        </svg>
-        <span className="qp-chute-label">Filter by region</span>
-      </div>
-      <div className="qp-region-output">
-        <strong data-funnel-count aria-live="polite">West only</strong>
-        <span data-funnel-east hidden>40 East skipped</span>
-      </div>
-    </div>
-    <div className="qp-capacity-scene" data-capacity-scene hidden>
-      <div className="qp-capacity-head">
-        <strong data-payload-count>80 fields</strong>
-        <strong data-batch-legend>2 copies</strong>
-      </div>
-      <p data-payload-equation>20 West orders × 4 fields</p>
-      <div className="qp-capacity-meter" data-capacity-meter role="img">
-        <div className="qp-capacity-kept" data-capacity-kept></div>
-        <div className="qp-capacity-extra" data-capacity-extra></div>
-        <div className="qp-capacity-limit" data-capacity-limit aria-hidden="true"><span>48 fit in one copy</span></div>
-      </div>
-      <div className="qp-pack-legend" data-field-key aria-label="Fields to copy" />
-    </div>
-    <div className="qp-pack-actions">
-      <button type="button" className="qm-primary" data-pack-step>Keep West orders</button>
-      <button type="button" data-undo-pack hidden>Undo</button>
-    </div>
-    <div className="qp-pack-output" data-pack-output hidden>
-      <p className="qz-pack-result" tabIndex={-1} data-pack-result />
-      <details data-pack-matches><summary>See matching orders</summary><ul data-pack-match-list /></details>
-    </div>
-    <div className="qz-actions" data-after-pack hidden>
-      <button type="button" className="qm-primary" data-open-compare>See how CPU and GPU run it →</button>
-      <button type="button" data-open-game>Optimize a workload →</button>
-    </div>
+      <figcaption className="qp-sheet-result" role="status" data-pack-result>60 orders</figcaption>
+    </figure>
+    <button type="button" className="qm-primary qp-sheet-action" data-pack-step>Show matches</button>
   </section>;
 }
 
@@ -216,7 +184,7 @@ export function CpuGpu() {
       <button type="button" data-mode="game" aria-pressed="false" disabled>Factory</button>
     </nav>
     <div data-store><Store /></div>
-    <React.Fragment><FirstQuery /><MemoryPuzzle /><Comparison /><Workload /></React.Fragment>
+    <React.Fragment><FirstQuery /><WestOrders /><Comparison /><Workload /></React.Fragment>
     <p className="qm-model-note" data-model-note hidden>These timings explain the trade-offs. They’re not hardware benchmarks.</p>
     <noscript><p>Enable JavaScript to explore the store and run a query.</p></noscript>
   </article>;
