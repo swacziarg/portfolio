@@ -305,7 +305,14 @@ export function mount(root){
     const parallel=take(root,'parallel-frame');
     const wave=parallelWave;
     parallel.hidden=!wave;
-    parallel.onclick=wave?()=>{seek((wave.start+wave.end)/2);stopPlayer();}:null;
+    const sharedWork=wave&&plans[0].steps.flatMap(step=>{
+      if(step.kind!=='filter'||step.units.length!==costs.cpuWorkers)return [];
+      const held=stage=>[stage.start+.24*(stage.end-stage.start),stage.start+.82*(stage.end-stage.start)];
+      const [cpuIn,cpuOut]=held(step),[gpuIn,gpuOut]=held(wave);
+      const start=Math.max(cpuIn,gpuIn),end=Math.min(cpuOut,gpuOut);
+      return start<=end?[(start+end)/2]:[];
+    })[0];
+    parallel.onclick=wave?()=>{seek(sharedWork??(wave.start+wave.end)/2);stopPlayer();}:null;
     if(event.isTrusted&&matchMedia('(max-width: 550px)').matches){
       scrub.focus({preventScroll:true});
       take(root,'scrub-panel').scrollIntoView({block:'start',behavior:'instant'});

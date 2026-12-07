@@ -82,7 +82,7 @@ function Comparison() {
         </div>
       </section>
       <div className="qz-scrub" data-scrub-panel><label htmlFor="qz-time">Scrub the run <output data-clock /></label><input id="qz-time" type="range" min="0" max="1" step="any" defaultValue="0" data-scrub /><button type="button" data-pause-motion>Pause</button> <button type="button" data-skip-motion>Show result</button> <button type="button" data-parallel-frame hidden>See 3 vs. 9 working</button></div>
-      <p className="qp-flow-guide">Every price on a worker is an order being checked at the same time.</p>
+      <p className="qp-flow-guide">One order per active belt.</p>
       <div className="qz-panes" data-panes />
       <p className="qz-explain" role="status" data-takeaway />
     </div>

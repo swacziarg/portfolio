@@ -145,3 +145,8 @@ Limited memory lesson; Compare and Factory retain their existing behavior.
 - One run animates the same 60 rows as the query model. At the first gate, an East order above $100 still goes straight to the East bin; only West tickets reach the price gate. Then the other orders follow the same routes as compact tickets, not as fake benchmark traffic.
 - Live bin counts explain predicate order: 40 skip the price check, 3 fail it, and 17 return their IDs. Reduced-motion users get the same result immediately, and the running animation can be skipped using the same control.
 - The staged export changes only the exhibit. The CPU/GPU comparison, the workload game, and the live portfolio are unmodified.
+
+### Compare: parallel assembly lines
+
+- The same visual language as the West sorter now runs across all six comparisons. Each working ticket follows its SVG belt on the existing model clock. CPU has three belts; GPU has nine, but no tickets reach those belts during a copy. Return crosses back as a result ticket. Non-matching records stop at the worker instead of entering the result.
+- The larger query's “See 3 vs. 9 working” holds a time where all twelve tickets are visibly on separate belts. Other scenarios retain their batch counts, data sizes, cache state, and exact timing breakdowns. This is a visual metaphor for simultaneous work, not a hardware schematic.
