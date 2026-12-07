@@ -102,11 +102,11 @@ export function mountFactoryCompare(root){
   const floor=makeFactoryFloor();
   element('compare-floor').append(floor.node);
   const buttons=[...root.querySelectorAll('[data-floor-case]')];
-  const plan=element('algebra-plan'), result=element('algebra-output');
+  const plan=element('algebra-plan'), algebraOutput=element('algebra-output');
   let operatorNodes=[];
   function renderAlgebra(model){
     plan.hidden=!model.algebra;
-    result.hidden=true;
+    algebraOutput.hidden=true;
     operatorNodes=[];
     if(!model.algebra)return;
     operatorNodes=model.steps.map(step=>{
@@ -121,7 +121,7 @@ export function mountFactoryCompare(root){
       return node;
     });
     element('algebra-ops').replaceChildren(...operatorNodes);
-    result.textContent=(model.labels.length?model.labels.length+' output '+(model.labels.length===1?'row':'rows')+': '+model.labels.join(' · '):'No matching rows.');
+    algebraOutput.textContent=(model.labels.length?model.labels.length+' output '+(model.labels.length===1?'row':'rows')+': '+model.labels.join(' · '):'No matching rows.');
   }
   function markAlgebra(state){
     for(const [i,node] of operatorNodes.entries()){
@@ -148,14 +148,14 @@ export function mountFactoryCompare(root){
   }
   function finish(){
     stop();time=factoryCompareBudget;draw();
-    const result=simulateFactoryCompare(selected,time);
-    root.dataset.floorWinner=result.cpu.complete===result.gpu.complete?'tie':result.cpu.complete>result.gpu.complete?'cpu':'gpu';
+    const outcome=simulateFactoryCompare(selected,time);
+    root.dataset.floorWinner=outcome.cpu.complete===outcome.gpu.complete?'tie':outcome.cpu.complete>outcome.gpu.complete?'cpu':'gpu';
     element('floor-result').textContent=compareSteps[selected].cause;
     const ratio=element('floor-ratio'), model=compareSteps[selected];
     ratio.hidden=!compareCalibration[selected];
     if(!ratio.hidden)ratio.textContent=(stepsDuration(model.cpu)/stepsDuration(model.gpu)).toFixed(2)+'× modeled speedup per query';
 
-    result.hidden=!compareSteps[selected].algebra;
+    algebraOutput.hidden=!compareSteps[selected].algebra;
     toggle.textContent='Replay';
     skip.disabled=true;
   }
@@ -175,7 +175,7 @@ export function mountFactoryCompare(root){
     root.removeAttribute('data-floor-winner');
     element('floor-result').textContent='';
     element('floor-ratio').hidden=true;
-    result.hidden=true;
+    algebraOutput.hidden=true;
     frame=requestAnimationFrame(run);
   }
   function explain(steps){
