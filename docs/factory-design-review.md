@@ -44,3 +44,7 @@ Every round rendered its JSX to HTML, mounted the module in Chromium, opened the
 - The comparison is a teaching simulation. One clock, same job on both sides, partial jobs excluded. It is not a benchmark or evidence of equal dollar hardware cost. The game still checks actual results against its reference query evaluator.
 - Removed the superseded chart, per-operation viewer and one-job gate from the client UI, while retaining tested model utilities. The release manifest includes new modules and fingerprints the standalone build.
 - Production build, lint, typecheck, and all 64 automated tests passed. Chromium covered first navigation, three cases, the GPU copy bus, editing and scoring a five-job shift, no overflow, and the original Store and West sorter. In a 390 CSS px Chromium emulation, a 45-frame sample during Compare autoplay showed p95 frame interval of 16.8 ms. This is a local sample, not a device-wide performance guarantee.
+
+## One System RAM dock
+
+The diagram now makes the host-memory topology explicit. A direct conveyor branches from System RAM to the CPU belts. The shuttle takes a separate route from the same dock to GPU memory without crossing the CPU workers. Warm scans start at the GPU memory dock and do not show the shuttle. Compare and Factory use the same paths. Timing and game scoring are unchanged.

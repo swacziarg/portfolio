@@ -175,7 +175,7 @@
 .qm-floor-green{fill:#eee9d6;fill-opacity:.79}
 .qm-floor-hall{stroke:#9d926e;stroke-dasharray:2 4}
 .qm-floor-machine{fill:#b4b99d;fill-opacity:.30;stroke:var(--floor-lane);stroke-opacity:.52;vector-effect:non-scaling-stroke}
-.qm-floor-intake,.qm-floor-outlet{fill:#d9d0b2;stroke:#8c8368;vector-effect:non-scaling-stroke}
+.qm-floor-outlet{fill:#d9d0b2;stroke:#8c8368;vector-effect:non-scaling-stroke}
 .qm-floor-rail{stroke:#bbb597;stroke-width:4.2}
 .qm-floor-stencil{stroke:#776f57;stroke-width:1;stroke-dasharray:1.8 4}
 .qm-floor-rail[data-loaded]{stroke:var(--floor-lane);stroke-opacity:.56;stroke-width:5}
@@ -196,7 +196,7 @@
 .qm-floor-tag{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:clamp(.62rem,2.3vw,.79rem);font-weight:740;line-height:1.04;pointer-events:none}
 .qm-floor-device{padding:.16em .36em;border-radius:2px;background:#f8f1da;color:#2c4441;border:1px solid #9e9679}
 .qm-floor-device-cpu{color:#264e65}
-.qm-floor-dock,.qm-floor-memory-stop{color:#584a32;background:#f5edd8;padding:.15em .25em}
+.qm-floor-dock{color:#584a32;background:#f5edd8;padding:.15em .25em}
 .qm-floor-dock[data-resident]{background:#dce7cb;color:#305440}
 .qm-floor-out-tag{color:#5c513a}
 .qm-floor-disk-label{color:#783d24}
@@ -286,3 +286,10 @@
  .query-lab .qp-shift-routes button,.query-lab .qp-shift-reorder button,.query-lab .qp-shift-actions button { min-height:44px }
  .qp-shift .qp-scoreboard { margin-top:.29rem }
 }
+
+/* One host-memory loading dock, with two visibly distinct routes. */
+.qm-floor-ram-house{fill:#f5ecd5;stroke:#8e805c;stroke-width:1.15;vector-effect:non-scaling-stroke}
+.qm-floor-diagram svg .qm-floor-ram-seam{stroke:#a29573;stroke-width:.7;stroke-dasharray:2 2}
+.qm-floor-ram-label{color:#3f3827;background:#f5ecd5;padding:.12em .18em;max-width:14%;white-space:normal;text-align:center}
+.qm-floor-diagram svg .qm-floor-direct{stroke:#9caeac;stroke-width:7}
+.qm-floor-diagram svg .qm-floor-direct-stencil{stroke:#516b71}

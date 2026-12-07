@@ -33,7 +33,9 @@ export function simulateFactoryCompare(id,tick,budget=factoryCompareBudget){
   const selected=compareSteps[id];
   if(!selected)throw RangeError('Unknown compare case');
   const time=Math.min(budget,Math.max(0,tick));
-  return {cpu:compareLane(selected.cpu,time,budget),gpu:compareLane(selected.gpu,time,budget)};
+  const gpu=compareLane(selected.gpu,time,budget);
+  if(id==='scan')gpu.resident=true;
+  return {cpu:compareLane(selected.cpu,time,budget),gpu};
 }
 
 export function mountFactoryCompare(root){
