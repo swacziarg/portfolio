@@ -7,25 +7,35 @@ export const factoryCompareBudget=12;
 export const factoryCompareTickMs=740;
 const compareBusCapacity=24;
 const compareBusTicks=2;
+// Anchor only workload analogues, not unrelated lookup, spill, or join cases.
+// Whole-suite cold TPC-H SF10000 (NVIDIA/Sirius), and warm ClickBench Q5.
+export const compareCalibration={
+  bulk:{cpuSeconds:2369.4,gpuSeconds:729.9,cpuTicks:12,gpuWave:.45},
+  scan:{cpuSeconds:.091,gpuSeconds:.019,cpuTicks:9.6,gpuWave:.7},
+};
+const compareTargetTicks=id=>{
+  const anchor=compareCalibration[id];
+  return anchor.cpuTicks*anchor.gpuSeconds/anchor.cpuSeconds;
+};
 function compareCopy(load,trip=1,trips=1){
   return [compareBusTicks,'copy',0,'Copy '+load+(load===1?' cell':' cells'),{load,capacity:compareBusCapacity,trip,trips,unit:'cells'}];
 }
-function compareWaves(rows,width){
+function compareWaves(rows,width,{ticks=1,action='Check'}={}){
   return Array.from({length:Math.ceil(rows/width)},(_,i)=>{
     const active=Math.min(width,rows-i*width);
-    return [1,'work',active,'Check '+active+(active===1?' price':' prices')];
+    return [ticks,'work',active,action+' '+active+(active===1?' price':' prices')];
   });
 }
-function comparePackedScan(rows,cellsPerRow,{trim=false}={}){
+function comparePackedScan(rows,cellsPerRow,{trim=false,waveTicks=1,returnTicks=1}={}){
   // Preserve row boundaries, so each group starts on the GPU only after its copy.
   const rowsPerTrip=Math.floor(compareBusCapacity/cellsPerRow);
   const trips=Math.ceil(rows/rowsPerTrip);
   const result=trim?[[1,'idle',0,'CPU picks Total']]:[];
   for(let trip=1;trip<=trips;trip++){
     const count=Math.min(rowsPerTrip,rows-(trip-1)*rowsPerTrip);
-    result.push(compareCopy(count*cellsPerRow,trip,trips),...compareWaves(count,9));
+    result.push(compareCopy(count*cellsPerRow,trip,trips),...compareWaves(count,9,{ticks:waveTicks}));
   }
-  result.push([1,'return',0,'Return the matches']);
+  result.push([returnTicks,'return',0,'Return the matches']);
   return result;
 }
 const compareSteps={
@@ -34,13 +44,15 @@ const compareSteps={
     gpu:[compareCopy(24),...compareWaves(24,9),[1,'return',0,'Return the order']],
     cause:'DuckDB can probe an eligible ART index without scanning the column. The modeled GPU scan reads the IDs in batches. This does not claim Sirius offloads the ART probe.' },
   bulk:{ title:'Check 24 prices from scratch', setup:'Cold host-memory scan. Only Total is read; all 24 values fit in one modeled batch.',
-    cpu:compareWaves(24,3),
-    gpu:comparePackedScan(24,1),
+    cpu:compareWaves(24,3,{ticks:compareCalibration.bulk.cpuTicks/8}),
+    gpu:comparePackedScan(24,1,{waveTicks:compareCalibration.bulk.gpuWave,
+      returnTicks:compareTargetTicks('bulk')-compareBusTicks-3*compareCalibration.bulk.gpuWave}),
     cause:'One copy is enough. The nine GPU lanes finish enough work to make up for that trip.' },
-  scan:{ title:'Check 18 prices per scan', setup:'The needed columns are already in VRAM. A host-memory cache would still need an upload.',
-    cpu:compareWaves(18,3),
-    gpu:[...compareWaves(18,9),[1,'return',0,'Return the matches']],
-    cause:'No input copy this time. Nine prices at once beats three, even after returning the result.' },
+  scan:{ title:'Count distinct prices in a warm scan', setup:'The price column is already in VRAM. A host-memory cache would still need an upload.',
+    cpu:[...compareWaves(18,3,{ticks:(compareCalibration.scan.cpuTicks-.6)/6,action:'Dedup'}),[.6,'return',0,'Merge distinct counts']],
+    gpu:[...compareWaves(18,9,{ticks:compareCalibration.scan.gpuWave,action:'Dedup'}),
+      [compareTargetTicks('scan')-2*compareCalibration.scan.gpuWave,'return',0,'Merge and return count']],
+    cause:'The resident column skips the upload. Each machine deduplicates its batches, then combines the distinct values.' },
   wide:{ title:'Check 18 prices, copying whole rows', setup:'If a host-staged path copies whole rows, 54 cells need three trips on the modeled 24-cell bus.',
     cpu:compareWaves(18,3),
     gpu:comparePackedScan(18,3),
@@ -139,6 +151,10 @@ export function mountFactoryCompare(root){
     const result=simulateFactoryCompare(selected,time);
     root.dataset.floorWinner=result.cpu.complete===result.gpu.complete?'tie':result.cpu.complete>result.gpu.complete?'cpu':'gpu';
     element('floor-result').textContent=compareSteps[selected].cause;
+    const ratio=element('floor-ratio'), model=compareSteps[selected];
+    ratio.hidden=!compareCalibration[selected];
+    if(!ratio.hidden)ratio.textContent=(stepsDuration(model.cpu)/stepsDuration(model.gpu)).toFixed(2)+'× modeled speedup per query';
+
     result.hidden=!compareSteps[selected].algebra;
     toggle.textContent='Replay';
     skip.disabled=true;
@@ -158,6 +174,7 @@ export function mountFactoryCompare(root){
     last=null;running=true;toggle.textContent='Pause';skip.disabled=false;
     root.removeAttribute('data-floor-winner');
     element('floor-result').textContent='';
+    element('floor-ratio').hidden=true;
     result.hidden=true;
     frame=requestAnimationFrame(run);
   }
@@ -168,7 +185,7 @@ export function mountFactoryCompare(root){
       if(previous?.label===label)previous.duration+=duration;
       else phases.push({duration,label});
     }
-    return phases.map(({duration,label})=>label+' '+duration).join(' + ');
+    return phases.map(({duration,label})=>label+' '+Number(duration.toFixed(2))).join(' + ');
   }
   function choose(id){
     stop();selected=id;time=0;root.dataset.activeFloorCase=id;
@@ -178,6 +195,8 @@ export function mountFactoryCompare(root){
     element('floor-task').textContent=model.title;
     element('floor-setup').textContent=model.setup;
     element('floor-costs').textContent='Ticks per job: CPU '+explain(model.cpu)+'. GPU '+explain(model.gpu)+'.';
+    element('floor-calibration').hidden=!compareCalibration[id];
+    for(const anchor of root.querySelectorAll('[data-calibration-case]'))anchor.hidden=anchor.dataset.calibrationCase!==id;
     draw();play();
   }
   for(const [index,button] of buttons.entries()){

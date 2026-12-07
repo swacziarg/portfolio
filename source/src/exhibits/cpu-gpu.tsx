@@ -92,6 +92,7 @@ function Comparison() {
     <div data-compare-floor />
     <div hidden><span data-floor-cpu-count>0</span><span data-floor-gpu-count>0</span></div>
     <p className="qp-compare-result" data-floor-result aria-live="polite"></p>
+    <p className="qp-calibrated-ratio" data-floor-ratio hidden />
     <p className="qp-algebra-output" data-algebra-output hidden />
     <div className="qp-compare-actions">
       <details className="qp-compare-assumptions">
@@ -100,6 +101,10 @@ function Comparison() {
         <p>Sirius is a DuckDB extension. Operator support depends on the backend build and data types. If Sirius cannot run a plan, DuckDB runs it on CPU. The shuttle only shows a host-staged copy: real scans may prune columns and overlap transfer with compute. Preloaded VRAM skips that upload.</p>
         <p><a href="https://duckdb.org/docs/2.0/core_extensions/sirius">DuckDB’s Sirius extension</a> · <a href="https://github.com/sirius-db/sirius/blob/f213cd7d6db610f5226823f93603c93ce872ec58/docs/super-sirius/physical-plan-generation.md">Sirius plan coverage</a> · <a href="https://github.com/sirius-db/sirius/blob/f213cd7d6db610f5226823f93603c93ce872ec58/docs/super-sirius/memory-management.md">Sirius memory tiers</a></p>
         <p data-floor-costs />
+        <div data-floor-calibration hidden>
+          <p data-calibration-case="bulk" hidden><strong>What sets the ratio:</strong> the large cold-analytics example uses the scale of the <a href="https://developer.nvidia.com/blog/get-started-with-gpu-accelerated-duckdb-analytics-using-the-sirius-core-extension/">published 10 TB TPC-H comparison</a>. It was a whole suite on different tuned AWS instances, not this query. DuckDB included CSV output and Sirius excluded result export.</p>
+          <p data-calibration-case="scan" hidden><strong>What sets the ratio:</strong> this warm DISTINCT example uses the scale of ClickBench Q5, using the faster of the last two reported times per engine. <a href="https://github.com/ClickHouse/ClickBench/blob/4603a432c459034383a12c0e46b0b19a1d21bc2e/duckdb/results/20261110/c7a.metal-48xl.json">DuckDB CPU data</a> and <a href="https://github.com/ClickHouse/ClickBench/blob/4603a432c459034383a12c0e46b0b19a1d21bc2e/sirius/results/20260309/lambda-GH200.json">Sirius GPU data</a> are different machines, dates, and software builds.</p>
+        </div>
       </details>
     </div>
   </section>;

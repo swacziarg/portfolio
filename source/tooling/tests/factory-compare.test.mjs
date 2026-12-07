@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { factoryCompareBudget, factoryCompareTickMs, simulateFactoryCompare } from '../../public/exhibits/cpu-gpu/compare.mjs';
+import { compareCalibration, factoryCompareBudget, factoryCompareTickMs, simulateFactoryCompare } from '../../public/exhibits/cpu-gpu/compare.mjs';
 
-const byCase={lookup:[12,2],bulk:[1,2],scan:[2,4],wide:[2,1],trim:[2,2],join:[3,1]};
+const byCase={lookup:[12,2],bulk:[1,3],scan:[1,5],wide:[2,1],trim:[2,2],join:[3,1]};
 for(const [id,done] of Object.entries(byCase)){
   test(`compare: ${id} counts only completed jobs on the same clock`,()=>{
     const finish=simulateFactoryCompare(id,factoryCompareBudget);
@@ -47,4 +47,19 @@ test('cold batches carry exact payloads with fixed capacity and repeat per query
   assert.equal(sample('scan',0).load,undefined);
   assert.ok(factoryCompareTickMs*2>=1200);
   assert.ok(factoryCompareTickMs*factoryCompareBudget>=8000 && factoryCompareTickMs*factoryCompareBudget<=10000);
+});
+
+test('calibrated cases reproduce the published ratio but retain their own timing units',()=>{
+  function completion(id,device){
+    let lo=0,hi=factoryCompareBudget;
+    for(let i=0;i<48;i++){
+      const probe=(lo+hi)/2;
+      if(simulateFactoryCompare(id,probe)[device].complete>0)hi=probe;else lo=probe;
+    }
+    return hi;
+  }
+  for(const [id,{cpuSeconds,gpuSeconds}] of Object.entries(compareCalibration)){
+    const modelRatio=completion(id,'cpu')/completion(id,'gpu');
+    assert.ok(Math.abs(modelRatio-cpuSeconds/gpuSeconds)<1e-9,id);
+  }
 });
