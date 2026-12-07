@@ -155,3 +155,5 @@ Limited memory lesson; Compare and Factory retain their existing behavior.
 
 - During each modeled inbound copy, a shuttle shows the actual batch order count and travels from CPU memory to GPU memory. The worker belts wait until the batch arrives and launch completes. The result return remains separate.
 - The last comparison now shows identical queries starting with rows in CPU memory versus already resident in GPU memory. It illustrates one GPU-native optimization, not a claim that GPU-native systems never move data. See [Kinetica’s memory-tier architecture](https://kineticadb.github.io/charts/latest/Architecture/db_architecture/).
+
+The shared factory-floor redesign and its 25+ applied rounds are recorded in [the factory design review](factory-design-review.md).

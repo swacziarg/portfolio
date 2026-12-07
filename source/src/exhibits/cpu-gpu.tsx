@@ -58,36 +58,33 @@ function FirstQuery() {
 }
 
 function Comparison() {
-  return <section className="qz-lesson" data-comparison hidden aria-labelledby="qm-lesson-title">
-    <p className="qz-kicker" data-position aria-live="polite" />
-    <h2 id="qm-lesson-title" data-title tabIndex={-1} />
-    <p className="qp-compare-query" data-question />
-    <p className="qp-compare-context" data-compare-context />
-    <ol className="qp-query-parts" aria-label="Query steps" data-query-parts />
-    <div className="qp-compare-top">
-      <div className="qp-scale" data-scale role="group" aria-label="Order count for both routes"><span className="qp-scale-label">Input size</span>
-        <button type="button" data-size="small">6 orders</button>
-        <button type="button" data-size="large">24 orders</button>
-      </div>
-      <button type="button" className="qm-primary" data-reveal>Run on CPU and GPU</button>
+  return <section className="qz-lesson qp-compare-floor" data-comparison hidden aria-labelledby="qm-lesson-title">
+    <div className="qp-compare-heading">
+      <h2 id="qm-lesson-title" tabIndex={-1}>Same time. How much gets done?</h2>
+      <p>Both machines get 12 ticks to run the same jobs.</p>
     </div>
-    <div data-evidence hidden>
-      <section className="qz-beats" data-beats hidden aria-label="Three moments in the small query">
-        <p data-beat-caption role="status"></p>
-        <div>
-          <button type="button" data-beat="0">Copy to GPU</button>
-          <button type="button" data-beat="1">CPU finishes</button>
-          <button type="button" data-beat="2">Both finish</button>
-          <button type="button" data-beat-play>Pause</button>
-        </div>
-      </section>
-      <div className="qz-scrub" data-scrub-panel><label htmlFor="qz-time">Scrub the run <output data-clock /></label><input id="qz-time" type="range" min="0" max="1" step="any" defaultValue="0" data-scrub /><button type="button" data-pause-motion>Pause</button> <button type="button" data-skip-motion>Show result</button> <button type="button" data-parallel-frame hidden>See 3 vs. 9 working</button></div>
-      <p className="qp-flow-guide">One order per active belt.</p>
-      <div className="qz-panes" data-panes />
-      <p className="qz-explain" role="status" data-takeaway />
+    <div className="qp-compare-cases" role="group" aria-label="Choose jobs to compare">
+      <button type="button" data-floor-case="lookup" aria-pressed="true">Tiny lookups</button>
+      <button type="button" data-floor-case="scan" aria-pressed="false">Warm scans</button>
+      <button type="button" data-floor-case="join" aria-pressed="false">Large joins</button>
     </div>
-    <div className="qz-navigation">
-      <button type="button" data-back>← Back</button><button type="button" className="qm-primary" data-next>Next →</button>
+    <div className="qp-compare-scenario">
+      <h3 data-floor-task>Find one order by ID</h3>
+      <p data-floor-setup>Each lookup asks for a fresh row.</p>
+    </div>
+    <div className="qp-compare-play">
+      <div className="qp-compare-time" role="group" aria-label="Elapsed simulated ticks"><span>Same clock</span><strong><span data-floor-tick>0</span> / 12</strong></div>
+      <button type="button" data-floor-toggle>Pause</button>
+    </div>
+    <div data-compare-floor />
+    <div hidden><span data-floor-cpu-count>0</span><span data-floor-gpu-count>0</span></div>
+    <p className="qp-compare-result" data-floor-result aria-live="polite"></p>
+    <div className="qp-compare-actions">
+      <details className="qp-compare-assumptions">
+        <summary>Model rules</summary>
+        <p>These are teaching ticks, not benchmarks. Each side repeats the same job, one at a time. Incomplete jobs do not count. This does not assume equal hardware price.</p>
+        <p data-floor-costs />
+      </details>
     </div>
   </section>;
 }
@@ -123,71 +120,41 @@ function WestOrders() {
 }
 
 function Workload() {
-  return <section className="qm-workload qp-factory" aria-labelledby="qm-workload-title" data-workload hidden>
+  return <section className="qm-workload qp-shift" aria-labelledby="qm-workload-title" data-workload hidden>
     <p className="qz-kicker">Final challenge</p>
     <h2 id="qm-workload-title" tabIndex={-1}>The order factory</h2>
-    <p>Try one lookup. Then route five jobs and beat the CPU-only time.</p>
-    <div className="qp-factory-frame">
-      <ol data-dispatch-tickets className="qp-dispatch-tickets" aria-label="Jobs in dispatch order" hidden />
-      <div className="qp-factory-belt" data-factory-belt>
-        <span className="qp-factory-input">Incoming jobs</span>
-        <svg className="qp-factory-pipes" viewBox="0 0 400 186" preserveAspectRatio="none" aria-hidden="true">
-          <path className="qp-belt-cpu" d="M200 18V30 Q200 41 184 41H106 Q94 41 94 55V126 Q94 141 110 141H185 Q200 141 200 154V170" />
-          <path className="qp-belt-gpu" d="M200 18V30 Q200 41 216 41H294 Q306 41 306 55V126 Q306 141 290 141H215 Q200 141 200 154V170" />
-        </svg>
-        <div className="qp-factory-machines">
-          <div className="qp-factory-machine" data-machine="cpu">
-            <strong>CPU</strong>
-            <div className="qp-machine-slots" aria-hidden="true"><i /><i /><i /></div>
-            <small>Reads orders directly</small>
-          </div>
-          <div className="qp-factory-machine" data-machine="gpu">
-            <strong>GPU</strong>
-            <div className="qp-machine-slots" aria-hidden="true">{Array.from({length:9},(_,i)=><i key={i} />)}</div>
-            <small data-factory-memory>No saved copy</small>
-            <span className="qp-cache-meter" data-cache-meter aria-hidden="true" />
-          </div>
-        </div>
-        <span className="qp-factory-output" data-factory-output>Results</span>
-        <span className="qp-belt-packet" data-factory-packet aria-hidden="true" hidden>1</span>
+    <p className="qp-shift-goal">Send each job to CPU or GPU. Beat the CPU-only shift.</p>
+    <div data-shift-floor />
+    <p className="qp-shift-status" data-shift-status role="status">Choose a job below to set its route.</p>
+    <ol className="qp-shift-tickets" aria-label="Jobs in dispatch order" data-shift-tickets />
+    <div className="qp-shift-editor" data-shift-editor aria-labelledby="qp-shift-job-name">
+      <h3 id="qp-shift-job-name" data-shift-name />
+      <div className="qp-shift-routes" role="group" aria-label="Machine for the selected job">
+        <button type="button" data-shift-cpu>CPU</button>
+        <button type="button" data-shift-gpu>GPU</button>
       </div>
-      <div className="qp-factory-readout">
-        <p data-factory-phase>Pick a machine for the first job.</p>
-        <button type="button" data-factory-skip hidden>Skip animation</button>
+      <label className="qp-shift-variant" data-shift-variant-wrap hidden>GPU input <select data-shift-variant /></label>
+      <p className="qp-shift-hint" data-shift-hint />
+      <div className="qp-shift-reorder" role="group" aria-label="When to run the selected job">
+        <span data-shift-place />
+        <button type="button" data-shift-earlier>← Earlier</button>
+        <button type="button" data-shift-later>Later →</button>
       </div>
     </div>
-    <div className="qz-first-job" data-first-job>
-      <p className="qz-kicker">First job</p>
-      <h3>Find order #3 <span className="qp-request-mark" aria-hidden="true">#03</span></h3>
-      <QueryParts parts={["Index lookup: order #3","Return the order"]} />
-      <p>Pick a machine to see what one lookup costs.</p>
-      <div className="qz-actions">
-        <button type="button" className="qm-primary" data-first-route="cpu">Run on CPU</button>
-        <button type="button" className="qm-primary" data-first-route="gpu">Run on GPU</button>
-      </div>
-      <p role="status" data-first-score />
-      <button type="button" className="qm-primary" data-open-queue hidden>Open the full queue →</button>
+    <div className="qp-shift-actions">
+      <button type="button" className="qm-primary" data-shift-run>Run shift</button>
+      <button type="button" data-shift-stop hidden>Show result</button>
+      <button type="button" data-shift-reset>Reset routes</button>
     </div>
-    <div data-full-queue hidden>
-      <p className="qz-constraint">Jobs run top to bottom. If you keep a GPU copy, a later job can reuse it.</p>
-      <div className="qz-actions"><button type="button" className="qm-primary" data-run-queue>Run shift</button><button type="button" data-reset-plan>Reset to CPU</button></div>
-      <p className="qm-score" role="status" data-queue-score />
-      <dl className="qp-scoreboard" data-scoreboard hidden />
-      <ol data-jobs className="qm-jobs" />
-      <button type="button" className="qp-back-to-run" data-back-to-run>Back to Run shift ↑</button>
-      <div className="qz-job-detail" data-job-detail hidden />
-      <details className="qp-factory-history" data-factory-history hidden>
-        <summary>Recent shifts</summary>
-        <ol data-attempts className="qm-attempts" aria-label="Recent workload attempts" />
-      </details>
-    </div>
+    <dl className="qp-scoreboard" data-shift-score aria-label="Shift times" />
+    <p className="qp-shift-result" data-shift-result role="status" />
   </section>;
 }
 
 export function CpuGpu() {
   return <article className="query-lab" data-query-lab>
     <header className="qm-head"><span className="qp-eyebrow" data-chapter>01 / 04 · Store</span><h1>The Query Machine</h1><p className="qp-intro-purpose" data-exhibit-purpose>Find orders, then see what makes a CPU or GPU faster.</p></header>
-    <nav className="qz-nav" aria-label="Exhibit pages" data-secondary-nav hidden>
+    <nav className="qz-nav" aria-label="Exhibit pages" data-secondary-nav>
       <button type="button" data-mode="intro" aria-pressed="true" disabled>Store</button>
       <button type="button" data-mode="lab" aria-pressed="false" disabled>West orders</button>
       <button type="button" data-mode="lesson" aria-pressed="false" disabled>Compare</button>
@@ -195,7 +162,6 @@ export function CpuGpu() {
     </nav>
     <div data-store><Store /></div>
     <React.Fragment><FirstQuery /><WestOrders /><Comparison /><Workload /></React.Fragment>
-    <p className="qm-model-note" data-model-note hidden>These timings explain the trade-offs. They’re not hardware benchmarks.</p>
     <noscript><p>Enable JavaScript to explore the store and run a query.</p></noscript>
   </article>;
 }
