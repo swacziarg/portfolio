@@ -490,46 +490,57 @@ button[data-guide]{outline:2px solid #8a5c2c;outline-offset:2px}
 }
 
 
-/* One printed order sheet; no change of screen between the two predicates. */
-.qp-order-sheet {
- --ledger-line:#ad997b;--ledger-green:#2e533b;
- margin:.8rem 0 0;max-width:43rem;border-block:1px solid var(--ledger-line);
- padding:clamp(.65rem,2vw,1.09rem) 0 .51rem;color:#302c23
+/* Two predicates, one conveyor. All three outcomes stay in view. */
+.qp-sorter {
+ --sort-east:#72594b;--sort-low:#8a5b25;--sort-match:#3a664a;
+ margin:.8rem 0 0;max-width:46rem;color:#302c23;
 }
-.qp-sheet-ledgers { display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);gap:clamp(.44rem,2.2vw,1.25rem) }
-.qp-sheet-ledgers section { min-width:0 }
-.qp-sheet-ledgers section+section { border-left:1px solid #c6b69b;padding-left:clamp(.45rem,2vw,1.06rem) }
-.qp-sheet-ledgers h3 {
- display:flex;justify-content:space-between;align-items:baseline;gap:.12rem .25rem;flex-wrap:wrap;
- margin:0 0 .41rem;font:500 clamp(1.25rem,3.2vw,1.8rem)/1 Georgia,serif
+.qp-sort-board {
+ position:relative;height:clamp(9.1rem,25vw,13rem);isolation:isolate;
+ border:1px solid #baac8a;border-bottom:0;border-radius:5px 5px 0 0;
+ background-color:#f3ebd8;background-image:radial-gradient(#bcae92 .7px,transparent .85px);background-size:10px 10px;
 }
-.qp-sheet-ledgers h3 span { font:600 .69rem/1.25 system-ui,sans-serif;color:#5a5142;white-space:nowrap }
-.qp-west-prices,.qp-east-marks { display:grid;list-style:none;padding:0;margin:0 }
-.qp-west-prices { grid-template-columns:repeat(5,minmax(0,1fr));gap:.18rem .11rem }
-.qp-west-prices li {
- display:grid;place-items:center;min-height:clamp(1.25rem,4vw,2rem);min-width:0;
- border-radius:2px;background:#efe5d0;border:1px solid #ceb997;color:#463826;
- font-size:clamp(.64rem,2.05vw,.9rem);font-weight:690;line-height:1;font-variant-numeric:tabular-nums
+.qp-sort-tracks,.qp-sort-tickets { position:absolute;inset:0;width:100%;height:100%;pointer-events:none }
+.qp-sort-tracks path { fill:none;stroke-linecap:round;vector-effect:non-scaling-stroke }
+.qp-sort-belt { stroke:#d5c7a7;stroke-width:clamp(10px,3vw,18px) }
+.qp-sort-track { stroke-width:2;stroke-dasharray:3 4 }
+.qp-sort-main,.qp-sort-arrows { stroke:#7e7059 }
+.qp-sort-east { stroke:var(--sort-east) }
+.qp-sort-low { stroke:var(--sort-low) }
+.qp-sort-yes { stroke:var(--sort-match) }
+.qp-sort-arrows { stroke-width:1.5 }
+.qp-sort-intake,.qp-sort-gate {
+ position:absolute;z-index:1;top:7%;transform:translateX(-50%);
+ color:#443b2b;font-size:clamp(.73rem,2.8vw,.94rem);font-weight:750;white-space:nowrap;
 }
-.qp-east-marks { grid-template-columns:repeat(10,minmax(0,1fr));gap:clamp(.09rem,1vw,.36rem);width:100%;max-width:16rem;justify-items:center;padding:.36rem 0 .21rem }
-.qp-east-marks i { display:block;width:88%;max-width:12px;aspect-ratio:1;border-radius:50%;background:#a88c67 }
-.qp-east-marks i:nth-child(3n) { opacity:.67 }
-.qp-east-marks i:nth-child(7n) { opacity:.82 }
-[data-state=west] .qp-east-marks,[data-state=done] .qp-east-marks { opacity:.26 }
-[data-state=done] .qp-west-prices [data-match=true] { background:#dce9d3;border-color:#8da582;color:#2d4f34 }
-[data-state=done] .qp-west-prices [data-match=false] { background:transparent;border-color:transparent;color:#6a6050;text-decoration:line-through }
-.qp-sheet-result {
- margin-top:.64rem;min-height:1.42em;color:#5d503d;font:500 clamp(1.04rem,3.4vw,1.55rem)/1.42 Georgia,serif
+.qp-sort-intake { left:3.5%;transform:none;font-weight:620 }
+.qp-sort-gate { padding:.17em .47em;background:#fcf7eb;border:1px solid #ae9a75;border-radius:3px }
+.qp-sort-region { left:36% }
+.qp-sort-price { left:66% }
+.qp-sort-gate[data-active] { color:#fff;background:#554832;border-color:#554832 }
+.qp-sort-tickets { z-index:2 }
+.qp-sort-ticket {
+ position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;min-width:2.45rem;
+ padding:.17rem .21rem;border:1px solid #8c7653;border-radius:3px;background:#fcf7e9;
+ font-variant-numeric:tabular-nums;line-height:1.04;color:#302a21;white-space:nowrap;
 }
-[data-state=done] .qp-sheet-result { color:var(--ledger-green) }
+.qp-sort-ticket small { font-size:.63rem;font-weight:680 }
+.qp-sort-ticket strong { font-size:clamp(.82rem,3vw,1rem);margin-top:.15em }
+.qp-sort-ticket[data-phase=drop][data-kind=east],.qp-sort-chip[data-kind=east] { color:#4c392e;background:#ead9cd;border-color:var(--sort-east) }
+.qp-sort-ticket[data-phase=drop][data-kind=low],.qp-sort-chip[data-kind=low] { color:#553a1b;background:#f1dfbd;border-color:var(--sort-low) }
+.qp-sort-ticket[data-phase=drop][data-kind=match],.qp-sort-chip[data-kind=match] { color:#284633;background:#deead5;border-color:var(--sort-match) }
+.qp-sort-chip { min-width:0;width:10px;height:8px;padding:0;border-radius:1px }
+.qp-sort-chip:not([data-phase=drop]) { background:#fcf7e9;border-color:#8c7653 }
+.qp-sort-bins { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#baac8a;border:1px solid #baac8a;border-radius:0 0 5px 5px }
+.qp-sort-bin { display:grid;gap:.1rem;align-content:center;text-align:center;padding:.4rem .08rem;color:var(--bin-ink);background:var(--bin-paper) }
+.qp-sort-bin-east { --bin-ink:#554135;--bin-paper:#eee4d9 }
+.qp-sort-bin-low { --bin-ink:#67421a;--bin-paper:#f3e8cf }
+.qp-sort-bin-yes { --bin-ink:#31503a;--bin-paper:#e7eee0 }
+.qp-sort-bin-yes[data-filled] { --bin-paper:#dce9d3 }
+.qp-sort-bin strong { font-size:clamp(.75rem,2.65vw,1rem) }
+.qp-sort-bin span { font-size:clamp(.7rem,2.55vw,.92rem);font-variant-numeric:tabular-nums }
+.qp-sort-result { margin:.58rem 0 0;color:#514735;font-size:clamp(.83rem,2.7vw,.97rem);line-height:1.35 }
+.qp-sort-ids { margin:.23rem 0 0;font-size:.78rem;color:#514735 }
+.qp-sort-ids summary { cursor:pointer;width:fit-content;text-decoration:underline;text-underline-offset:.15em }
+.qp-sort-ids p { margin:.24rem 0 0 }
 .qp-sheet-action { min-height:44px;margin-top:.62rem }
-.qp-sheet-action[aria-disabled=true] { opacity:.67 }
-@media(max-width:365px){
- .qp-sheet-ledgers { grid-template-columns:minmax(0,1.34fr) minmax(0,1fr) }
- .qp-west-prices { grid-template-columns:repeat(4,minmax(0,1fr)) }
- .qp-east-marks { grid-template-columns:repeat(8,minmax(0,1fr)) }
-}
-@media(prefers-reduced-motion:no-preference){
- .qp-east-marks { transition:opacity .36s }
- .qp-west-prices li { transition:background .23s,border-color .23s,color .23s }
-}

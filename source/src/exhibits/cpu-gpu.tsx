@@ -95,20 +95,30 @@ function Comparison() {
 function WestOrders() {
   return <section className="qz-memory-lab" data-lab hidden aria-labelledby="qz-lab-title">
     <h2 id="qz-lab-title" tabIndex={-1}>Which West orders are over $100?</h2>
-    <figure className="qp-order-sheet" data-order-sheet data-state="ready">
-      <div className="qp-sheet-ledgers">
-        <section className="qp-west-ledger" aria-labelledby="qp-west-label">
-          <h3 id="qp-west-label">West <span>20 orders</span></h3>
-          <ul className="qp-west-prices" data-west-prices />
-        </section>
-        <section className="qp-east-ledger" aria-labelledby="qp-east-label">
-          <h3 id="qp-east-label">East <span data-east-count>40 orders</span></h3>
-          <div className="qp-east-marks" data-east-marks aria-hidden="true" />
-        </section>
+    <figure className="qp-sorter" data-order-sheet data-state="ready">
+      <div className="qp-sort-board" aria-hidden="true">
+        <span className="qp-sort-intake">60 orders in</span>
+        <span className="qp-sort-gate qp-sort-region" data-sort-region>West?</span>
+        <span className="qp-sort-gate qp-sort-price" data-sort-price>Over $100?</span>
+        <svg className="qp-sort-tracks" viewBox="0 0 600 210" preserveAspectRatio="none">
+          <path className="qp-sort-belt" d="M0 76H396 M216 76C216 125 100 119 100 188 M396 76C396 125 300 120 300 188 M396 76C464 76 500 124 500 188" />
+          <path className="qp-sort-track qp-sort-main" d="M0 76H396" />
+          <path className="qp-sort-track qp-sort-east" d="M216 76C216 125 100 119 100 188" />
+          <path className="qp-sort-track qp-sort-low" d="M396 76C396 125 300 120 300 188" />
+          <path className="qp-sort-track qp-sort-yes" d="M396 76C464 76 500 124 500 188" />
+          <path className="qp-sort-arrows" d="m142 71 6 5-6 5m144-10 6 5-6 5 M95 179l5 6 5-6m190 0 5 6 5-6m190 0 5 6 5-6" />
+        </svg>
+        <div className="qp-sort-tickets" data-sort-tickets />
       </div>
-      <figcaption className="qp-sheet-result" role="status" data-pack-result>60 orders</figcaption>
+      <div className="qp-sort-bins">
+        <div className="qp-sort-bin qp-sort-bin-east"><strong>East</strong><span><b data-east-count>0</b> skipped</span></div>
+        <div className="qp-sort-bin qp-sort-bin-low"><strong>$100 or less</strong><span><b data-low-count>0</b> skipped</span></div>
+        <div className="qp-sort-bin qp-sort-bin-yes"><strong>Matches</strong><span><b data-match-count>0</b> kept</span></div>
+      </div>
+      <figcaption className="qp-sort-result" role="status" data-pack-result>Skip East orders before checking prices.</figcaption>
+      <details className="qp-sort-ids" data-sort-ids hidden><summary>Matching order IDs</summary><p data-sort-answer /></details>
     </figure>
-    <button type="button" className="qm-primary qp-sheet-action" data-pack-step>Show matches</button>
+    <button type="button" className="qm-primary qp-sheet-action" data-pack-step>Run the sorter</button>
   </section>;
 }
 

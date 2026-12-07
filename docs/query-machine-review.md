@@ -139,3 +139,9 @@ and then marks 17 qualifying prices among 20 West orders on the same view.
 The next action opens Compare. No separate funnel, capacity step or field
 selection gates this route. GPU capacity is still demonstrated in Compare’s
 Limited memory lesson; Compare and Factory retain their existing behavior.
+
+### West orders: a working sorter
+
+- One run animates the same 60 rows as the query model. At the first gate, an East order above $100 still goes straight to the East bin; only West tickets reach the price gate. Then the other orders follow the same routes as compact tickets, not as fake benchmark traffic.
+- Live bin counts explain predicate order: 40 skip the price check, 3 fail it, and 17 return their IDs. Reduced-motion users get the same result immediately, and the running animation can be skipped using the same control.
+- The staged export changes only the exhibit. The CPU/GPU comparison, the workload game, and the live portfolio are unmodified.
