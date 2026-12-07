@@ -204,7 +204,7 @@ export function comparisonInput(plan,metric,limit){
   }else{
     piece.style.setProperty('--fill','100%');
     piece.toggleAttribute('data-saved',plan.warm);
-    figure.append(make('small','',plan.warm?plan.inputCells+' cells already here':plan.inputCells+' cells travel again'));
+    figure.append(make('small','',plan.warm?plan.inputCells+' cells in GPU memory':plan.inputCells+' cells copied in'));
   }
   piece.setAttribute('aria-hidden','true');
   tiles.append(piece);
@@ -254,8 +254,14 @@ function makeOrderConveyor(plan,{prices=false}={}){
   const output=make('span','qp-conveyor-out','Matches');
   const live=make('span','qp-conveyor-count','–');
   output.prepend(live);
-  const port=make('span','qp-conveyor-port',gpu?'GPU':'CPU');
-  port.setAttribute('aria-hidden','true');
+  const port=make('span','qp-conveyor-port',plan.warm?'In GPU memory':gpu?'GPU':'CPU');
+  const shuttle=make('div','qp-shuttle');
+  shuttle.hidden=true;
+  shuttle.setAttribute('aria-hidden','true');
+  const road=make('div','qp-shuttle-road');
+  const depots=make('div','qp-shuttle-depots');
+  depots.append(make('span','','CPU memory'),make('span','','GPU memory'));
+  shuttle.append(road,depots);
   const workers=routes.map(()=>make('span','qp-processor qp-conveyor-order'));
   const amounts=make('span','qp-conveyor-answer','');
   const priced=new Map(plan.source.map(row=>[row.id,row.total]));
@@ -264,12 +270,17 @@ function makeOrderConveyor(plan,{prices=false}={}){
     packet.append(label,make('small','',suffix));packet.setAttribute('aria-hidden','true');
     return [packet,label];
   };
-  const [copy,copyValue]=decorated('qp-copy-ticket','to GPU');
+  const bus=make('div','qp-copy-ticket qp-shuttle-bus');
+  const copyValue=make('strong','qp-shuttle-cargo');
+  const busBody=make('span','qp-shuttle-body');
+  busBody.append(...Array.from({length:3},()=>make('i','')));
+  bus.append(copyValue,busBody);
+  shuttle.append(bus);
   const [returning,returnValue]=decorated('qp-return-token','back to CPU');
   const workerLayer=make('div','qp-conveyor-tickets');
   workerLayer.setAttribute('aria-hidden','true');
-  workerLayer.append(...workers,copy,returning);
-  graphic.append(belts,input,gate,output,port,workerLayer);
+  workerLayer.append(...workers,returning);
+  graphic.append(belts,input,gate,output,port,workerLayer,shuttle);
   wrapper.append(graphic,amounts);
 
   function set(node,label){if(node.textContent!==label)node.textContent=label;}
@@ -281,11 +292,12 @@ function makeOrderConveyor(plan,{prices=false}={}){
     const busy=kind==='filter'||kind==='sort';
     const units=busy?step.units:[];
     graphic.dataset.flow=kind;
-    copy.hidden=kind!=='copy';
+    shuttle.hidden=kind!=='copy';
     returning.hidden=kind!=='return';
     if(kind==='copy'){
       set(copyValue,step.rows+(step.rows===1?' order':' orders'));
-      place(copy,conveyorLerp(g.feed+26,g.split,conveyorEase(ratio)),g.mid);
+      place(bus,conveyorLerp(88,510,conveyorEase(ratio)),g.mid);
+      set(gate,'Belts waiting');
     }
     if(kind==='return'){
       set(returnValue,plan.total+(plan.total===1?' match':' matches'));
@@ -313,7 +325,7 @@ function makeOrderConveyor(plan,{prices=false}={}){
       node.style.opacity=drop?String(1-(ratio-exit)/(1-exit)):'1';
       set(node,'$'+unit.total);
     }
-    set(gate,busy?units.length+' checking together':n+' worker belts');
+    set(gate,kind==='copy'?'Belts waiting':busy?units.length+' checking together':n+' worker belts');
     graphic.setAttribute('aria-label',kind==='copy'?'Copying orders from CPU to GPU':busy?
       units.length+' orders on separate belts, '+checked+' checked so far':landed?
       plan.total+' matches returned':n+' worker belts');

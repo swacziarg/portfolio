@@ -98,13 +98,13 @@ export function mount(root){
       'Both use a GPU. If the orders don’t fit, the GPU checks one batch before the next batch is copied.',
       'Both use a GPU. One sends every field; the other uses the CPU to cut the data down first.',
       'Both use a GPU. Joining means looking up the items in an order. Filter first to do fewer lookups.',
-      'Both use a GPU. One copies orders from scratch; the other keeps the copy from an earlier query.',
+      'Same query. On the right, the West orders are already in GPU memory.',
     ][index];
     const parts=queryParts(item.query);
     if(item.query.type==='join')parts.splice(1,2,'Join items and filter qualifying orders');
     take(root,'query-parts').hidden=index<2;
     take(root,'query-parts').replaceChildren(...parts.map(part=>make('li','',part)));
-    const starts=['Run on CPU and GPU','Run on CPU and GPU','Run both memory sizes','Run both ways of copying','Run both join orders','Run with and without a saved copy'];
+    const starts=['Run on CPU and GPU','Run on CPU and GPU','Run both memory sizes','Run both ways of copying','Run both join orders','Compare copied vs. resident rows'];
     reveal.textContent=starts[index];
     const scale=take(root,'scale');
     scale.hidden=index>1;

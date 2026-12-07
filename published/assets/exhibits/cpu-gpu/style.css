@@ -513,3 +513,38 @@ button[data-guide]{outline:2px solid #8a5c2c;outline-offset:2px}
 .qp-sort-ids summary { cursor:pointer;width:fit-content;text-decoration:underline;text-underline-offset:.15em }
 .qp-sort-ids p { margin:.24rem 0 0 }
 .qp-sheet-action { min-height:44px;margin-top:.62rem }
+
+/* The transfer phase has its own road. The waiting belts stay behind it. */
+.qp-conveyor[data-flow=copy] .qp-conveyor-rails { opacity:.26 }
+.qp-conveyor[data-flow=copy] .qp-conveyor-port { visibility:hidden }
+.qp-shuttle { position:absolute;inset:0;z-index:3;pointer-events:none }
+.qp-shuttle-road {
+ position:absolute;left:13%;right:13%;top:54.55%;height:14px;transform:translateY(-50%);
+ border-block:1px solid #b69663;background:#e4cda0;border-radius:4px
+}
+.qp-shuttle-road::after { content:'';position:absolute;inset:50% 0 auto;border-top:1px dashed #806644 }
+.qp-shuttle-depots {
+ position:absolute;left:5%;right:5%;top:calc(54.55% + 1.05rem);display:flex;justify-content:space-between;
+ font-size:clamp(.67rem,2.35vw,.8rem);font-weight:750;white-space:nowrap
+}
+.qp-shuttle-depots span { background:#f7edd8;padding:.12em .34em;border:1px solid #bea780;border-radius:2px }
+.qp-conveyor .qp-shuttle-bus {
+ background:none;border:0;padding:0;min-width:2.4rem;line-height:1;
+ transform:translate(-50%,-78%);color:#4b3722;display:grid;justify-items:center;gap:2px
+}
+.qp-conveyor .qp-shuttle-cargo {
+ font-size:clamp(.74rem,2.6vw,.9rem);background:#fcf2d9;border:1px solid #ba9862;border-radius:2px;
+ padding:.18em .33em
+}
+.qp-shuttle-body {
+ position:relative;display:flex;align-items:center;justify-content:flex-end;gap:3px;
+ width:43px;height:17px;padding:2px 4px 4px;background:#ad6638;border:1.5px solid #6f4429;
+ border-radius:3px 7px 3px 3px
+}
+.qp-shuttle-body i { width:7px;height:6px;border-radius:1px;background:#f7e6b7 }
+.qp-shuttle-body::before,.qp-shuttle-body::after {
+ content:'';position:absolute;bottom:-4px;width:7px;height:7px;background:#423b2e;border-radius:50%;
+ border:1px solid #f4ddb0
+}
+.qp-shuttle-body::before { left:5px }
+.qp-shuttle-body::after { right:5px }

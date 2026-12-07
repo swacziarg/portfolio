@@ -150,3 +150,8 @@ Limited memory lesson; Compare and Factory retain their existing behavior.
 
 - The same visual language as the West sorter now runs across all six comparisons. Each working ticket follows its SVG belt on the existing model clock. CPU has three belts; GPU has nine, but no tickets reach those belts during a copy. Return crosses back as a result ticket. Non-matching records stop at the worker instead of entering the result.
 - The larger query's “See 3 vs. 9 working” holds a time where all twelve tickets are visibly on separate belts. Other scenarios retain their batch counts, data sizes, cache state, and exact timing breakdowns. This is a visual metaphor for simultaneous work, not a hardware schematic.
+
+### GPU memory shuttle and resident rows
+
+- During each modeled inbound copy, a shuttle shows the actual batch order count and travels from CPU memory to GPU memory. The worker belts wait until the batch arrives and launch completes. The result return remains separate.
+- The last comparison now shows identical queries starting with rows in CPU memory versus already resident in GPU memory. It illustrates one GPU-native optimization, not a claim that GPU-native systems never move data. See [Kinetica’s memory-tier architecture](https://kineticadb.github.io/charts/latest/Architecture/db_architecture/).
